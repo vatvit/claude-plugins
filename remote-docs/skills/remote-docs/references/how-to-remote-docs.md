@@ -355,6 +355,9 @@ connectors differ in what they can do, and in how well they protect a teammate's
    - `PROPOSE`: show the exact change and apply it only when the user approves (`writes: propose`, or a
      team or company folder, where `writes: free` still proposes).
    - `OK`: write, and say what you changed.
+
+   When a write is allowed, a second line, `WRITE GUARD: revision | none | no in-place edit`, names the
+   row of the table below that applies to the card's `remote-type`.
 4. **Write, guarded by the connector where it can:**
 
    | File | Edit in place with | Guard against a teammate's change |
@@ -379,6 +382,40 @@ complex formatting, macros and tracked changes may not survive. Then:
   (`plan.docx.gdrive.md` becomes `plan.gdrive.md`); its local copy follows.
 - **Ask what to do with the original.** Keep it unless the user says otherwise; trash cannot be undone
   through the connector. Tell teammates the link changed if the file was shared.
+
+**Creating a file on Drive.** Where a folder's purpose allows Claude to add a file, create a **native
+Google file**: a Google Doc for text, a Google Sheet for tables, Google Slides for a deck. Never upload a
+`.docx`, `.xlsx`, `.md` or plain-text file instead unless the user asks for that format. The reasons:
+- only a Google Doc's writes are guarded against another session's (`requiredRevisionId`);
+- an Office or `.md` upload can't be edited in place later (`WRITE GUARD: no in-place edit`);
+- converting it later gives a new file with a new link (*Converting* above).
+Text Claude has written as markdown goes into the Doc as formatted text, not as a `.md` attachment. Then
+card the new file as in *Attaching* and `stamp` it with its `modifiedTime`.
+
+### Several sessions at once
+
+Several Claude sessions, the user's or teammates', may work on the same attachment. What keeps them
+from overwriting each other:
+
+| What is written | Protected by | When two sessions collide |
+|---|---|---|
+| Google Doc | `requiredRevisionId` (`WRITE GUARD: revision`) | the later write is rejected: read again, re-plan, retry |
+| Google Sheet, Slides | nothing (`WRITE GUARD: none`) | last write wins, silently: append, keep off what another session edits, `guard` right before |
+| Office file, PDF, `.md` on Drive | not editable in place | no race; convert to Google format first |
+| Cards on Drive (`cards-at: drive`) | the cards doc's revision | the push is rejected: pull again, re-apply, push (*Cards on Drive*) |
+| Local cards and local copies in the repo | nothing: written atomically, but not locked | last write wins: see below |
+
+- **Every write starts from a fresh read.** `guard` with the time just read catches a change made since
+  the card was stamped. It cannot catch one made between that read and the write: only the revision
+  guard does, which is why a new file is a Google Doc (*Creating a file on Drive*).
+- **Local cards: one session refreshes or stamps an attachment at a time.** Two sessions running
+  *Refreshing* on the same folder would both rewrite and `stamp` its cards. Agree which session does it.
+  With the crew plugin installed, hold the attachment's folder before refreshing it. Without it, tell the
+  user another session may be on it.
+- **Never stamp from someone else's read.** `stamp` takes the `modifiedTime` *you* read the card from. A
+  time taken from another session, or reused after a rejected write, hides a change from `guard`.
+- **A `STALE` card may be another session's work.** Read what changed before re-planning, and never
+  restore your version over it.
 
 ### Cards on Drive
 

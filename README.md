@@ -116,7 +116,9 @@ the docs without being copied into the repo, and written back where each folder 
 - **A purpose per folder:** reference, agreements, collaboration, output, or your own words. It says
   whether Claude reads only, proposes changes, or writes freely, and whether decisions live there.
 - **Guarded writes:** Claude re-reads a file before changing it and stops when a teammate changed it
-  first; an Office file is converted to Google format on your say-so before any edit.
+  first; an Office file is converted to Google format on your say-so before any edit. A file Claude
+  creates on Drive is a Google Doc (Sheet, Slides), never a `.docx` or `.md` upload, so edits stay
+  guarded when several sessions work at once.
 - **Decisions never stuck in a draft:** a decision made in working material or an artifact is proposed
   into the doc where decisions live, and `check` reminds you until it is.
 - **Cards shared on Drive:** the map of a folder can live on Drive itself, so every teammate's Claude

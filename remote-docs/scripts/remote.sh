@@ -587,7 +587,21 @@ cmd_guard() {
   elif wider_than_project "$card"; then
     echo "PROPOSE (scope $(src_val "$card" scope /): wider than the project): show the change; apply it only when the user approves"
   else echo OK; fi
+  write_guard "$(fm_field "$card" remote-type)"
   return 0
+}
+
+# write_guard <remote-type> — how the provider protects a write to a file of that type against
+# another session's write in between (PLUG-155). Printed by `guard` once a write is allowed.
+write_guard() {
+  case "$1" in
+    application/vnd.google-apps.document)
+      echo "WRITE GUARD: revision (send requiredRevisionId from the read just done; rejected -> read again, re-plan)" ;;
+    application/vnd.google-apps.*)
+      echo "WRITE GUARD: none (last write wins: append where you can, keep off what another session edits)" ;;
+    *)
+      echo "WRITE GUARD: no in-place edit (${1:-unknown type}: convert it to Google format first, on the user's say-so)" ;;
+  esac
 }
 
 # office_ext <name> -> the Office extension kept in a card's name (`plan.docx.gdrive.md` -> docx), if any

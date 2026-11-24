@@ -509,14 +509,32 @@ out=$(gd "$A/spec.gdrive.md" "$W1"); rc=$?
 check "WG3 writes: propose -> PROPOSE, exit 0" "0:yes" "$rc:$(has "$out" "PROPOSE")"
 src "$A" "provider: gdrive" "purpose: output"
 out=$(gd "$A/spec.gdrive.md" "$W1"); rc=$?
-check "WG4 writes: free, project scope -> OK" "0:OK" "$rc:$out"
+check "WG4 writes: free, project scope -> OK" "0:OK" "$rc:$(echo "$out" | head -n 1)"
 rcard "$A/sub/deep.gdrive.md" "Deep" - ID2 "$W1"
-check "WG5 a sub-folder card inherits writes" "OK" "$(gd "$A/sub/deep.gdrive.md" "$W1")"
+check "WG5 a sub-folder card inherits writes" "OK" "$(gd "$A/sub/deep.gdrive.md" "$W1" | head -n 1)"
 src "$A" "provider: gdrive" "purpose: output" "scope: team"
 out=$(gd "$A/spec.gdrive.md" "$W1"); rc=$?
 check "WG6 writes: free in a team folder still proposes" "0:yes" "$rc:$(has "$out" "PROPOSE (scope team")"
 gd "$A/spec.gdrive.md" "yesterday" >/dev/null; check "WG7 a bad time is refused" "1" "$?"
 gd "$A/nope.gdrive.md" "$W1" >/dev/null; check "WG8 a missing card is refused" "1" "$?"
+
+# --- WT: guard names how the write is protected, by the card's remote-type (PLUG-155) -----------
+R=$(fresh wt); A="$R/external/team"
+src "$A" "provider: gdrive" "purpose: output"
+wt() { # wt <name> <remote-type> -> the guard's WRITE GUARD line for a current card of that type
+    rcard "$A/$1.gdrive.md" "$1" - "ID-$1" "$W1"
+    ( . "$(dirname "$RD")/lib.sh"; fm_set "$A/$1.gdrive.md" remote-type "$2" )
+    gd "$A/$1.gdrive.md" "$W1" | grep '^WRITE GUARD' || true
+}
+check "WT1 Google Doc -> revision guard" "yes" "$(has "$(wt doc application/vnd.google-apps.document)" "WRITE GUARD: revision")"
+check "WT2 Google Sheet -> none" "yes" "$(has "$(wt sheet application/vnd.google-apps.spreadsheet)" "WRITE GUARD: none")"
+check "WT3 Google Slides -> none" "yes" "$(has "$(wt deck application/vnd.google-apps.presentation)" "WRITE GUARD: none")"
+check "WT4 .docx -> no in-place edit" "yes" "$(has "$(wt word application/vnd.openxmlformats-officedocument.wordprocessingml.document)" "WRITE GUARD: no in-place edit")"
+check "WT5 uploaded .md -> no in-place edit" "yes" "$(has "$(wt notes text/markdown)" "WRITE GUARD: no in-place edit")"
+check "WT6 exactly two lines when allowed" "2" "$(gd "$A/doc.gdrive.md" "$W1" | wc -l | tr -d ' ')"
+check "WT7 STALE has no WRITE GUARD line" "no" "$(has "$(gd "$A/doc.gdrive.md" "$W2")" "WRITE GUARD")"
+src "$A" "provider: gdrive" "purpose: reference"
+check "WT8 READ-ONLY has no WRITE GUARD line" "no" "$(has "$(gd "$A/doc.gdrive.md" "$W1")" "WRITE GUARD")"
 
 # --- RP: repoint — an Office file converted to a Google file: new id, new name ------------------
 R=$(fresh rp); A="$R/external/team"

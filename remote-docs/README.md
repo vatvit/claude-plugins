@@ -33,7 +33,9 @@ the card says the answer is there, and tells you when Drive has a newer version 
   it is reported, `propose` folders (and team or company ones) wait for your approval. Google Docs writes
   are rejected by Google itself when someone wrote in between; Sheets have no such guard, so Claude appends
   where it can. An Office file is converted to Google format first, on your say-so, and the card follows
-  the new file (`remote.sh repoint`).
+  the new file (`remote.sh repoint`). `guard` also says how the write is protected (`WRITE GUARD:
+  revision | none | no in-place edit`), and a file Claude creates on Drive is a Google Doc (Sheet,
+  Slides), never a `.docx` or `.md` upload, so later edits stay guarded when several sessions work at once.
 - **Decisions pulled out of working material.** A decision made in a draft, a collaboration folder or a
   Claude Artifact is not safe there. `check` reports every such card that changed since it was last
   reviewed (`EXTRACT?`); Claude proposes each decision into the doc where decisions live, lists it on the

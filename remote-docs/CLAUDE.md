@@ -118,6 +118,11 @@ the scripts stay offline.
   in the scope order, so a custom scope placed after `project` counts as wider).
 - **`repoint` is the only command that changes `remote-id`** on an existing card; it keeps the old one as
   `converted-from:` and never renames onto an existing file (RP3).
+- **`guard` names the write's protection** once a write is allowed: `WRITE GUARD: revision | none | no
+  in-place edit`, from `remote-type` in `write_guard`, the one place that maps a type to it (PLUG-155).
+  READ-ONLY and STALE print no such line. A new file on Drive is a native Google file (a Google Doc for
+  text), because only a Doc's writes are revision-guarded; the how-to's *Several sessions at once* holds
+  the rules for parallel sessions.
 - Slides are unguarded until tested; the how-to says so. Docs' real guard is `requiredRevisionId`, which
   only Claude can send.
 
