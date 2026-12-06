@@ -67,10 +67,25 @@ A plugin may **optionally** use another: with it, it does more; without it, it s
 dependencies. And **no two plugins do the same thing, partly or fully** — logic that happens to look
 alike is acceptable, two plugins owning one responsibility is not.
 
-6. **Library and versions.** Processes are described in a shared company library; a person connects
-   the processes they need. A new run takes the current version; a started run finishes on its own.
-   So a run keeps a **snapshot** of its definition — proposed: one copy per version in a project-local
-   cache (`<name>@<version>/`), and the snapshot pins the whole reachable tree, sub-processes included.
+6. **Libraries and versions.** Definitions are plain `.md` files on the local machine, whatever brought
+   them there: git, Google Drive, a copy by hand. The format never depends on the storage, and the plugin
+   reads local folders only; fetching and refreshing them is Claude's work, with whatever tools the
+   session has (git, remote-docs, the user).
+   - **A library** is a folder of definitions with one origin and one owner, fetched as a unit: a
+     company's repository, a team's Drive folder, a copy from a colleague. The project's own
+     `processes/` is a library too. A project may use several (company, teams, its own).
+   - **Its origin card is remote-docs' `.source.md`**, read as data (`provider`, `remote-url`, `purpose`,
+     `writes`, `scope`), so remote-docs, docs-manager and this plugin share one card format and no code.
+     Folders of plain files fetched by git or by hand need `provider: git | copy` there (PLUG-167).
+   - **A library is read-only by default** (`writes: never`): Claude does not change definitions in
+     normal work. A change is made at the source and released as a new `version`.
+   - **Names.** A library has a stable name, which may contain `/` (`company-a`, `company-a/team-a`). It
+     names where definitions come from, not the org chart, and the plugin gives its levels no meaning.
+     A process's full id is `<library>/<process>`. Inside its own library, a bare id is enough, and other
+     libraries are referred to by full id. Two libraries can never collide, and a duplicate inside one
+     library is `lint`'s `dup-process`. Whose it is (`scope`) stays in `.source.md`, out of the name.
+   - **Versions.** A new run takes the current version; a started run finishes on its own, because it keeps a
+     **snapshot** of the whole reachable tree, sub-processes included (`defs/` in the run).
 7. **Kinds of processes are not hard-coded.** Once per subject or many times, re-run on changed inputs
    or as alternatives — these are examples; a kind is a combination of properties (subject, how many
    runs per subject, what triggers a re-run, how a re-run relates to earlier ones).
@@ -95,6 +110,20 @@ alike is acceptable, two plugins owning one responsibility is not.
 11. **`kickoff` is not split and keeps its own questionnaire engine for now.** When `process-lifecycle`
     can ask questions, the two engines duplicate each other; that duplication must then be tracked as
     a task. When or whether `kickoff` moves onto `process-lifecycle` is not decided.
+
+12. **Working with other people is separate from where definitions live**, and the transport differs per
+    person, because people may be outside the team or the company and use any tools.
+    - **The run's log has one writer**, its owner. Another person's answer or approval reaches it as a
+      record with `--by <who>` and where it came from.
+    - **Delivery climbs a ladder like a step does.** L0 always works: Claude drafts a self-contained
+      request, the user sends it any way and passes the answer back. Next, Claude sends and reads it
+      through a tool the session has (mail, chat), each sending approved by the user. At the top, an
+      exchange folder holds request and answer files, each file written by one person, synced by Drive or git.
+    - **The plugin's part** is the request text, the answer with its source, and reading an exchange folder.
+      Scripts never touch the network; Claude does the sending.
+    - **How to reach a person is local by default**, never in a shared definition. A team's or a
+      company's layer may be shared, and the narrower layer wins key by key (`user > project > team > company`).
+    - Without git or signatures, `by:` is a claim: the folder's permissions are what back it.
 
 ## Lessons from an earlier attempt
 
@@ -121,7 +150,4 @@ What carries over to a generic plugin:
 
 ## Open questions
 
-- How a person connects a process from the library without git (candidate: the plugin marketplace).
-- Where definitions live when there is no git (a shared team folder through remote-docs?).
-- Where an approval by another person is recorded when there is no git.
 - Pilot: plugin release, as a [paper prototype](prototype-plugin-release.md).
