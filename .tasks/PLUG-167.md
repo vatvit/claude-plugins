@@ -1,6 +1,6 @@
 ---
 title: "remote-docs: .source.md for a folder of plain local files — provider git and copy, and an unknown provider fails check"
-status: proposed
+status: completed
 priority: medium
 tags: ["remote-docs-plugin"]
 created: 2026-12-06 18:30
@@ -10,17 +10,17 @@ created: 2026-12-06 18:30
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | remote.sh .source.md code, how-to, tried provider: git on a temp folder (passes unvalidated) |
+| 2 | requirements | done | Acceptance criteria as filed; publish stays asked in git (commit or ignore the files) |
+| 3 | assessment | done | one script, no new file; docs-manager untouched (card names unchanged) |
+| 4 | poc | skipped | — |
+| 5 | domain-lens | skipped | — |
+| 6 | architecture | done | ORIGIN_PROVIDERS beside REMOTE_PROVIDERS; is_origin(); source_check, cmd_questions, diff |
+| 7 | tests | done | OR1–OR3 red first (7 failing); 4 mutations each turned a test red |
+| 8 | subtasks | skipped | — |
+| 9 | implementation | done | remote-docs 1.3.0 |
+| 10 | tech-debt | done | none taken |
+| 11 | reflection | done | how-to: Folders of plain files; CLAUDE.md invariant; README + Upgrading 1.3.0; triggers |
 
 ## Description
 
@@ -53,6 +53,14 @@ folder with remote-docs 1.2.0: `.source.md` with `provider: git` passes `remote.
 
 Nothing. The process-lifecycle side that reads these folders is separate.
 
+## Result
+
+remote-docs 1.3.0: `provider: git` (needs `remote-url`) and `provider: copy` (`copied-from`, free text) for a
+folder of plain local files; `check` fails on any other unknown provider (`BAD SETTING`) and on git without
+its url (`ORIGIN INCOMPLETE`); `questions` never asks `cards-at`, `processed` or `copy-publish` there;
+`diff` refuses such a folder and says to `git pull` or copy by hand. Green on the host, bash:5, bash:5 with
+git, without HOME, and standalone; docs-manager suites green.
+
 ## Current State
 
-Filed 2026-12-06. Not started.
+Done 2026-12-06, committed as remote-docs 1.3.0. Unblocks PLUG-168 for git/copy libraries.

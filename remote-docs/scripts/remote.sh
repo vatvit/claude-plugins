@@ -32,6 +32,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/lib.sh"
 
 REMOTE_PROVIDERS="gdrive artifact"
+# ORIGIN_PROVIDERS — a `.source.md` `provider:` for a folder of plain local files with no cards, fetched
+# by git (`remote-url:`) or copied by hand (`copied-from:`, free text). Never a card name (PLUG-167).
+ORIGIN_PROVIDERS="git copy"
+
+# is_origin <provider> -> 0 for a plain-file origin
+is_origin() { case " $ORIGIN_PROVIDERS " in *" $1 "*) return 0 ;; esac; return 1; }
 
 # provider_data <provider> <field> — what differs between providers, and the only place it does
 # (PLUG-141). Every other line of the remote-card code is the same for all of them.
@@ -346,6 +352,9 @@ cmd_diff() {
   dir="${dir%/}"; src="$dir/.source.md"
   [ -f "$src" ] || { echo "No .source.md in $dir: not a remote attachment" >&2; return 1; }
   prov="$(fm_field "$src" provider)"; prov="${prov:-gdrive}"
+  if is_origin "$prov"; then
+    echo "$src: provider $prov is a folder of plain files with no listing to compare: refresh it with git pull (git) or by hand (copy)" >&2; return 1
+  fi
   case " $REMOTE_PROVIDERS " in *" $prov "*) ;; *) echo "Unknown provider in $src: $prov" >&2; return 1 ;; esac
   box="$(fm_field "$src" remote-id)"; skip="$(provider_data "$prov" container)"
   [ -f "$listing" ] || { echo "No such listing: $listing" >&2; return 1; }
@@ -499,6 +508,13 @@ source_check() {
       v="$(fm_field "$f" "$k")"
       if [ -n "$v" ] && ! allowed "$k" "$v"; then echo "BAD SETTING: $f $k=$v"; rc=1; fi
     done
+    v="$(fm_field "$f" provider)"
+    if [ -n "$v" ]; then
+      case " $REMOTE_PROVIDERS $ORIGIN_PROVIDERS " in *" $v "*) ;; *) echo "BAD SETTING: $f provider=$v"; rc=1 ;; esac
+    fi
+    if [ "$v" = git ] && [ -z "$(fm_field "$f" remote-url)" ]; then
+      echo "ORIGIN INCOMPLETE: $f (provider git needs remote-url: the repository it is cloned from)"; rc=1
+    fi
     p="$(fm_field "$f" purpose)"
     if [ -n "$p" ] && ! is_suggested "$p" && { [ -z "$(fm_field "$f" writes)" ] || [ -z "$(fm_field "$f" truth)" ]; }; then
       echo "PURPOSE INCOMPLETE: $d (a custom purpose needs writes: and truth: — ask the user once)"; rc=1
@@ -530,10 +546,11 @@ in_git() {
 # it, so nothing is asked twice; the folder need not exist yet.
 #   purpose               none resolved
 #   writes, truth         the purpose is the user's own words and its file lacks the key
-#   cards-at              where the cards live: local (the default answer) or drive
+#   cards-at              where the cards live: local (the default answer) or drive; never for a
+#                         plain-file origin (provider git or copy), which has no cards
 #   publish, copy-publish only in a git work tree; copy-publish only with processed: local
 cmd_questions() {
-  local dir="${1:-}" root="${2:-$ROOT_DEFAULT}" p f k
+  local dir="${1:-}" root="${2:-$ROOT_DEFAULT}" p f k orig
   [ -n "$dir" ] || { echo "Usage: remote.sh questions <dir> [root]" >&2; return 2; }
   dir="${dir%/}"
   IFS=$'\t' read -r p f <<EOF
@@ -543,10 +560,11 @@ EOF
   elif ! is_suggested "$p"; then
     for k in writes truth; do [ -n "$(fm_field "$f" "$k")" ] || echo "$k"; done
   fi
-  [ -n "$(src_val "$dir" cards-at "$root")" ] || echo cards-at
+  is_origin "$(src_val "$dir" provider "$root")" && orig=1 || orig=0
+  [ "$orig" = 1 ] || [ -n "$(src_val "$dir" cards-at "$root")" ] || echo cards-at
   if in_git "$dir"; then
     [ -n "$(src_val "$dir" publish "$root")" ] || echo publish
-    if [ "$(src_val "$dir" processed "$root")" = local ] && [ -z "$(src_val "$dir" copy-publish "$root")" ]; then
+    if [ "$orig" = 0 ] && [ "$(src_val "$dir" processed "$root")" = local ] && [ -z "$(src_val "$dir" copy-publish "$root")" ]; then
       echo copy-publish
     fi
   fi

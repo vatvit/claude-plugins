@@ -491,6 +491,45 @@ if needs_git AQ2; then
   check "AQ2c all answered" "" "$(q "$A" "$R/docs")"
 fi
 
+echo "== plain-file origins: provider git and copy (PLUG-167) =="
+
+# --- OR1: git and copy are valid origins; an unknown provider and a git without its url fail ------
+R=$(fresh or1); A="$R/lib/company"; mkdir -p "$A"
+doc "$A/release.md" </dev/null
+src "$A" "provider: git" "remote-url: https://example.com/processes.git" "purpose: reference" "scope: company"
+bash "$RD" check "$R" >/dev/null 2>&1; check "OR1a provider git with remote-url passes" "0" "$?"
+check "OR1b its settings resolve like any folder's" "reference|never|no|company|files|$A/.source.md" "$(pur "$A" "$R")"
+src "$A" "provider: copy" "copied-from: a colleague's folder, 2026-12-06" "purpose: reference"
+bash "$RD" check "$R" >/dev/null 2>&1; check "OR1c provider copy passes" "0" "$?"
+src "$A" "provider: gdirve" "purpose: reference"
+out=$(bash "$RD" check "$R" 2>&1); rc=$?
+check "OR1d an unknown provider fails, naming it" "1:yes" "$rc:$(has "$out" "BAD SETTING: $A/.source.md provider=gdirve")"
+src "$A" "provider: git" "purpose: reference"
+out=$(bash "$RD" check "$R" 2>&1); rc=$?
+check "OR1e git without remote-url fails" "1:yes" "$rc:$(has "$out" "ORIGIN INCOMPLETE: $A/.source.md")"
+st=$(bash "$RD" status "$R")
+check "OR1f its plain files are never cards" "0" "$(echo "$st" | grep -c "^remote	")"
+
+# --- OR2: questions skip what only cards need ----------------------------------------------------
+R=$(fresh or2); A="$R/lib/team"
+src "$A" "provider: git" "remote-url: https://example.com/t.git"
+check "OR2a git origin, no purpose yet: only purpose, never cards-at" "purpose" "$(q "$A" "$R")"
+src "$A" "provider: copy" "purpose: reference"
+check "OR2b copy origin with a purpose: nothing" "" "$(q "$A" "$R")"
+check "OR2c a sub-folder inherits the origin" "" "$(q "$A/sub" "$R")"
+if needs_git OR2d; then
+  R=$(fresh or2d); git -C "$R" init -q; A="$R/docs/lib/team"
+  src "$A" "provider: git" "remote-url: https://example.com/t.git" "purpose: reference"
+  check "OR2d in a git repo: publish asked (commit the files or ignore them), never copy-publish" "publish" "$(q "$A" "$R/docs")"
+fi
+
+# --- OR3: diff has no listing to compare for such a folder ----------------------------------------
+R=$(fresh or3); A="$R/lib/c"
+src "$A" "provider: git" "remote-url: https://example.com/c.git"
+printf 'f1\tx\tapplication/pdf\t2026-11-10T09:00:00.000Z\n' > "$R/l.tsv"
+out=$(bash "$RD" diff "$A" "$R/l.tsv" 2>&1); rc=$?
+check "OR3 diff refuses a git folder and says how it is refreshed" "1:yes" "$rc:$(has "$out" "git pull")"
+
 echo "== writing to the provider (PLUG-147) =="
 
 W1=2026-11-10T13:37:23.036Z; W2=2026-11-12T08:00:00.000Z

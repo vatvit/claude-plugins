@@ -45,6 +45,10 @@ the card says the answer is there, and tells you when Drive has a newer version 
   so every teammate's Claude reads the same map (and a project without git can keep its docs there).
   Claude pulls it into a temp folder (`remote.sh unpack`), works there, and writes it back (`remote.sh
   pack`) guarded by Google's revision check, so two sessions never overwrite each other silently.
+- **Folders of plain files say where they came from.** A repository cloned into the project or a folder
+  copied by hand gets the same `.source.md` with `provider: git` (and its `remote-url`) or `provider: copy`,
+  so its purpose, write rule and scope read like any attached folder's. `check` fails on a provider it does
+  not know.
 - The procedure and the card format: [`how-to-remote-docs.md`](skills/remote-docs/references/how-to-remote-docs.md).
 
 ## Commands
@@ -70,6 +74,12 @@ Pure bash and awk, bash 3.2 and BSD or GNU userland, no network calls. Tests: se
 What a project needs after you update to a release. A release not listed here needs nothing beyond
 updating and running `/reload-plugins` in every open session. Entries start with the releases of
 2026-11-16; for earlier ones, see the git history.
+
+### 1.3.0
+
+- **`BAD SETTING: … provider=<value>`** now fails `check` for a `.source.md` whose `provider:` is not
+  `gdrive`, `artifact`, `git` or `copy`; before, any value passed. Fix the typo, or describe a folder of
+  plain files as `git` (with `remote-url:`) or `copy`.
 
 ### 1.1.0
 

@@ -106,6 +106,32 @@ project-specific content in a wider scope**: it belongs in the project's folder.
 decisions live (`writes: never`, `truth: no`, `scope: project`). `check` prints a `PURPOSE?` note for such
 an attachment, without failing: ask the user once what the folder is for, and record the answer.
 
+## Folders of plain files: git and copy origins
+
+A folder may hold **plain local files** that came from elsewhere as a whole: a repository cloned into the
+project, or files copied by hand from a colleague. It has no cards and no listing; its `.source.md` only
+says where it comes from and how to treat it, so every reader (Claude, docs-manager, other plugins) finds
+the same answers in the same file:
+
+```markdown
+---
+provider: git                                  # git | copy
+remote-url: https://example.com/processes.git  # git: required, the repository it is cloned from
+copied-from: the team's shared folder, 2026-12-06   # copy: free text, optional
+purpose: reference
+scope: company
+---
+```
+
+- **Refreshing** is `git pull` in the folder (git) or a new copy by hand (copy). `diff` refuses such a
+  folder: there is no listing to compare.
+- **Purpose, writes, scope** work as for any attached folder. A library of shared material is usually
+  `purpose: reference`, so `writes: never`: change it at its source, never in the copy.
+- **Questions:** `cards-at`, `processed` and `copy-publish` do not apply and are not asked. In a git
+  repository `publish` is: commit the folder's files with the project, or git-ignore them.
+- `check` fails on a `provider:` that is neither a card provider nor an origin (`BAD SETTING`), and on
+  `provider: git` with no `remote-url` (`ORIGIN INCOMPLETE`).
+
 ## Remote documents
 
 
@@ -126,7 +152,8 @@ Everything below is written for Google Drive and holds for every provider. What 
 | Refresh reports | `new`, `changed`, `gone` for a folder | `changed`, `gone` only (*Claude Artifacts* below) |
 | Access keys | none | `sk=` in a share link (*Claude Artifacts* below) |
 
-`.source.md` says which provider a folder's cards come from (`provider:`; absent means `gdrive`). A
+`.source.md` says which provider a folder's cards come from (`provider:`; absent means `gdrive`; `git` and
+`copy` name a folder of plain files instead, *Folders of plain files* above). A
 folder may hold cards of both; `diff` compares only those of its `.source.md`'s provider.
 
 ### Layout and format

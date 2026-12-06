@@ -85,6 +85,13 @@ the scripts stay offline.
 - **No bytes through the MCP.** Copies are Drive's text rendering, written as text; a binary download is
   base64 that would be retyped with no checksum, so `content: sync` was rejected (PLUG-114).
 
+## Plain-file origins (PLUG-167)
+
+- **`ORIGIN_PROVIDERS` (`git copy`) are `.source.md` values, never card names.** `REMOTE_PROVIDERS` stays
+  the one classifier of card file names, and the contract with docs-manager (CT1) is unchanged.
+- `check` validates `provider:` against both lists; `questions` skips what only cards need for an origin;
+  `diff` refuses an origin folder. No script fetches anything: git and copying are Claude's or the user's.
+
 ## Folder purpose (PLUG-145)
 
 - **Settings live in `.source.md`, resolved per key** (`src_key`): the nearest `.source.md` from the folder
