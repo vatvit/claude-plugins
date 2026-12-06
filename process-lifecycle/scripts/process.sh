@@ -8,12 +8,13 @@
 #   process.sh record <run> <id> <event> [value] [--by who]   log answer | approve | done | fail
 #   process.sh status <run>                             every step of the run with its state
 #   process.sh runs                                     every run with its state
+#   process.sh waits [who]                              what waits for someone or something, across runs
 #
 # The format and every lint rule: skills/process/references/format.md.
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
@@ -63,7 +64,7 @@ runawk() {
     done
     pl_collect "$d/defs" > "$files" || exit 1
     pl_records "$files" "$rec" || pl_die "cannot parse the run's snapshot"
-    awk -v MODE="$mode" -v LOG="$d/run.md" -v KIDS="$kids" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
+    awk -v MODE="$mode" -v LOG="$d/run.md" -v KIDS="$kids" -v NOW="$(date -u '+%Y-%m-%d %H:%M')" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
 }
 
 rundir() { # rundir <run> — the run's directory, or die
@@ -217,7 +218,28 @@ cmd_runs() {
     done
 }
 
+# waits [who] — every ready step across the project's runs that waits for someone or something, grouped
+# by who: a person, user, time or check. Read-only: it settles nothing.
+cmd_waits() {
+    local runs d who="${1:-}" w step what
+    runs="$(pl_runs_dir)"
+    [ -d "$runs" ] || { echo "no runs in $runs"; return 0; }
+    : > "$TMPD/waits"
+    for d in "$runs"/*/; do
+        d="${d%/}"
+        [ -f "$d/run.md" ] || continue
+        runawk "$d" waits 2>/dev/null | while IFS="$TAB" read -r w step what; do
+            printf '%s\t%s\t%s\t%s\n' "$w" "${d##*/}" "$step" "$what"
+        done >> "$TMPD/waits"
+    done
+    LC_ALL=C sort -t "$TAB" -k1,1 -k2,2 "$TMPD/waits" | while IFS="$TAB" read -r w d step what; do
+        [ -z "$who" ] || [ "$w" = "$who" ] || continue
+        printf '%s: %s %s (%s)\n' "$w" "$d" "$step" "$what"
+    done
+}
+
 case "${1:-}" in
+    waits) shift; cmd_waits "$@" ;;
     lint) shift; cmd_lint "$@" ;;
     show) shift; cmd_show "$@" ;;
     start) shift; cmd_start "$@" ;;

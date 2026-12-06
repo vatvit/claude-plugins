@@ -55,5 +55,10 @@ try "failed child ignored"      run.awk   'if (s == "failed") return'        'if
 try "child reads live defs"     process.sh 'cp -R "$1/defs" "$c/defs"'       'cp -R "$(pl_defs_dir)" "$c/defs"'
 try "child-input unchecked"     lint.awk  'err(k, i, "run", "child-input"'   'if (0) err(k, i, "run", "child-input"'
 try "map retry allowed"         lint.awk  'f ~ /^retry/)'                    'f ~ /^never/)'
+try "until never passes"        run.awk   '(NOW "") >= due(i)'               '(NOW "") < due(i)'
+try "from ignored"              run.awk   '!= "") return attr[K, i, "from"]' '!= "") return "user"'
+try "waits not filtered"        process.sh '[ "$w" = "$who" ] || continue'   'true || continue'
+try "check shell unchecked"     lint.awk  'if (c != "" && c ~'               'if (0 && c ~'
+try "wait one-of unchecked"     lint.awk  'if ((u == "") == (c == ""))'      'if (0)'
 
 exit $survived

@@ -267,6 +267,57 @@ at "$p" record "$r.c" draft done "v1 written"
 at "$p" next "$r"
 check "R23 the child done, the parent's approval is ready with its digest" "yes|yes" "$(has 'ready ok' "$out")|$(has 'draft done' "$out")"
 
+echo "run: waits"
+p=$(fresh wt); mkdir -p "$p/processes"
+def "$p/processes" hand <<'EOF2'
+---
+process: hand
+version: 1
+---
+### ask
+kind: question
+level: L0
+from: alice
+
+### past
+kind: wait
+until: 2000-01-01
+
+### future
+kind: wait
+until: 2999-01-01 12:00
+
+### probe
+kind: wait
+check: scripts/ready.sh staging
+
+### mine
+kind: question
+level: L0
+
+### ok
+kind: approval
+needs: [ask, past, future, probe, mine]
+by: bob
+EOF2
+at "$p" start hand; r=$(runid)
+check "R24 a time already passed: the wait is done by itself" "yes" "$(has '| past | done |' "$(cat "$p/.process-lifecycle/runs/$r/run.md")")"
+check "R24 a time still ahead waits" "yes" "$(has 'waiting future (wait until 2999-01-01 12:00 UTC)' "$out")"
+check "R24 a check is shown for Claude to run" "yes" "$(has 'check probe (wait) — run scripts/ready.sh staging' "$out")"
+check "R24 a question from someone else says who" "yes" "$(has 'ready ask (question L0) — waits for alice' "$out")"
+at "$p" waits
+check "R25 waits groups by who" "yes|yes|yes|yes" "$(has "alice: $r ask" "$out")|$(has "time: $r future" "$out")|$(has "check: $r probe" "$out")|$(has "user: $r mine" "$out")"
+at "$p" waits alice
+check "R25 waits <who> filters" "yes|no" "$(has "alice: $r ask" "$out")|$(has "user:" "$out")"
+at "$p" record "$r" probe done
+at "$p" record "$r" future done --by user
+at "$p" record "$r" ask answer yes --by alice
+at "$p" record "$r" mine answer no --by user
+at "$p" next "$r"
+check "R26 an approval by someone else waits for them" "yes" "$(has 'ready ok (approval L0, by bob) — waits for bob' "$out")"
+at "$p" waits bob
+check "R26 and shows in their waits" "yes" "$(has "bob: $r ok" "$out")"
+
 echo "run: and binds tighter than or"
 p=$(fresh an); mkdir -p "$p/processes"
 def "$p/processes" cond <<'EOF2'

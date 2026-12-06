@@ -107,6 +107,17 @@ function checkchild(k, i,   c, e, ev, el, j, found, A, n, ins, x) {
     }
 }
 
+# checkwait(k, i) — a wait has exactly one of until (a UTC date, optionally with a time) and check (a
+# script with plain arguments: Claude runs it, so nothing in it may be read by a shell as more).
+function checkwait(k, i,   u, c) {
+    u = attr[k, i, "until"]; c = attr[k, i, "check"]
+    if ((u == "") == (c == "")) { err(k, i, "", "wait", "a wait has exactly one of until: <date> and check: <script>"); return }
+    if (u != "" && u !~ /^[0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]( [0-2][0-9]:[0-5][0-9])?$/)
+        err(k, i, "until", "until", "\"" u "\" is not YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC)")
+    if (c != "" && c ~ /[;&$`<>|]/)
+        err(k, i, "check", "check", "a check is a script with plain arguments: no ; & $ ` < > |")
+}
+
 function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, DV, DC, nd2, y) {
     if (!isid(nid[k, i])) err(k, i, "", "bad-id", "a node id is lowercase letters, digits and -")
     if (ni[k, nid[k, i]] != i) err(k, i, "", "dup-node", "a second node with this id (first on line " nline[k, ni[k, nid[k, i]]] ")")
@@ -118,7 +129,7 @@ function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, D
 
     kd = kind(k, i); l = attr[k, i, "level"]
     if (kd == "") err(k, i, "", "kind", "kind is missing")
-    else if (kd !~ /^(question|action|approval|call|map)$/) err(k, i, "kind", "kind", "unknown kind \"" kd "\"")
+    else if (kd !~ /^(question|action|approval|call|map|wait)$/) err(k, i, "kind", "kind", "unknown kind \"" kd "\"")
 
     if (l != "" && l !~ /^L[0-4]$/) err(k, i, "level", "level", "unknown level \"" l "\" (L0–L4)")
     else if (l == "" && (kd == "question" || kd == "action")) err(k, i, "", "level", "a " kd " needs a level")
@@ -141,6 +152,8 @@ function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, D
     }
 
     if (kd == "approval" && attr[k, i, "by"] == "") err(k, i, "", "by", "an approval needs by: <who>")
+    if (attr[k, i, "from"] != "" && kd != "question") err(k, i, "from", "from", "from: names who answers a question; an approval says by:")
+    if (kd == "wait") checkwait(k, i)
 
     if (kd == "question" && attr[k, i, "default"] != "") {
         m = splitopts(attr[k, i, "options"], opts)

@@ -28,7 +28,8 @@ and which are already scripts.
 
 - **Runs that resume.** A run copies the definitions it uses and logs every answer, approval and result in
   one markdown file in the project. A `call` or `map` step starts child runs, pinned to the same
-  versions, and the approval above them shows a digest of what they did. A later session picks it up where it stopped, and a later edit of the
+  versions, and the approval above them shows a digest of what they did. A step can wait for a person, a
+  date or a check; `waits` lists what waits for whom across every run. A later session picks it up where it stopped, and a later edit of the
   definition never changes a run that has already started. Steps whose `when` is false are skipped and logged.
 
 `show` prints one numbered line per layer of the order, with call/map children expanded below their step:
@@ -50,8 +51,7 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.4 writes, checks and runs definitions, sub-processes included. Still to come:
-- waiting for people outside the session;
+0.5 writes, checks and runs definitions, sub-processes and waits included. Still to come:
 - redoing what went stale;
 - reporting which steps could become scripts.
 

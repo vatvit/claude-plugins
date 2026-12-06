@@ -12,12 +12,14 @@
 #   MODE=state    the run's state: running | complete | failed | escalated
 #   MODE=summary  state<TAB>digest — how a parent's approval sees this run
 #   MODE=next     what to do now
+#   MODE=waits    ready steps that wait for someone or something: who<TAB>step<TAB>what
 #   MODE=status   every node with its state
 #   MODE=check    NODE EVENT VALUE: the value to log on stdout, or the reason it is refused (exit 1)
 #
 # A node's state comes only from the log: done, answered, approved, skipped are terminal; failed ends
 # the run; escalated waits for a human. A `when` is evaluated once every node it needs is terminal. A
-# call/map node starts its child runs when it is ready, and is done when they are all complete.
+# call/map node starts its child runs when it is ready, and is done when they are all complete. A wait
+# `until` is done once NOW (UTC, "YYYY-MM-DD HH:MM") has reached it; a wait `check` is run by Claude.
 
 function trim(s) { sub(/^[ ]+/, "", s); sub(/[ ]+$/, "", s); return s }
 
@@ -44,6 +46,20 @@ BEGIN {
 }
 
 function isterm(i) { return st[i] == "done" || st[i] == "answered" || st[i] == "approved" || st[i] == "skipped" }
+# due(i) — a wait's until as "YYYY-MM-DD HH:MM", "" when it has none.
+function due(i,   u) { u = attr[K, i, "until"]; return (u == "" || length(u) > 10) ? u : u " 00:00" }
+
+# who(i) — who or what a ready step waits for: a person (from/by), "user", "time", "check", or "" for
+# steps the session does itself (AI and script work).
+function who(i,   kd, l) {
+    kd = kind(K, i); l = attr[K, i, "level"]
+    if (kd == "wait") return due(i) != "" ? "time" : "check"
+    if (kd == "approval") return attr[K, i, "by"]
+    if (kd == "question" && attr[K, i, "from"] != "") return attr[K, i, "from"]
+    if (kd == "question" && l == "L0") return "user"
+    return ""
+}
+
 function nest(i) { return kind(K, i) == "call" || kind(K, i) == "map" }
 
 # open needs of i, comma-separated; "" when every node it needs is terminal (inputs are given at start).
@@ -154,6 +170,10 @@ function settle(   i, changed, s) {
         for (i = 1; i <= nn[K]; i++) {
             if (st[i] != "" || waiting(i) != "") continue
             if (!whenok(i)) { st[i] = "skipped"; emit("S\t" nid[K, i] "\t" attr[K, i, "when"]); changed = 1; continue }
+            if (kind(K, i) == "wait" && due(i) != "" && (NOW "") >= due(i)) {
+                st[i] = "done"; val[i] = "until " attr[K, i, "until"] " passed"
+                emit("R\t" nid[K, i] "\tdone\t" val[i]); changed = 1; continue
+            }
             if (!nest(i)) continue
             if (!nk[i]) { if (spawn(i)) changed = 1; continue }
             s = kids(i)
@@ -185,6 +205,7 @@ function shown(i) {
     if (st[i] == "approved") return "approve:" val[i]
     if (st[i] != "") return st[i]
     if (nk[i]) return "running"
+    if (ready(i) && kind(K, i) == "wait") return due(i) != "" ? "waiting" : "check"
     return ready(i) ? "ready" : "open"
 }
 
@@ -215,8 +236,8 @@ function dflt(i,   n, j, DV, DC) {
 }
 
 function detail(i,   key, a, b, j, v) {
-    split("options default run done out on-fail", key, " ")
-    for (j = 1; j <= 6; j++) {
+    split("options default run done out on-fail from", key, " ")
+    for (j = 1; j <= 7; j++) {
         v = (key[j] == "default") ? dflt(i) : attr[K, i, key[j]]
         if (v != "" && !(key[j] == "run" && nest(i))) print "  " key[j] ": " v
     }
@@ -258,7 +279,7 @@ function covers(i,   A, t, n, x, s) {
     }
 }
 
-function shownext(   i, t, n, any) {
+function shownext(   i, t, n, any, w) {
     header()
     if (runstate() == "failed") {
         for (i = 1; i <= nn[K]; i++) if (st[i] == "failed")
@@ -271,8 +292,11 @@ function shownext(   i, t, n, any) {
         i = ord[K, t]
         if (st[i] == "escalated") { any = 1; print "escalated " nid[K, i] " (" what(i) ") — failed: " whyf[i] "; a human decides: record done or fail"; detail(i) }
         else if (st[i] == "" && nk[i]) { any = 1; print "running " nid[K, i] " (" what(i) ") — drive each child run with next <child id>"; kidlines(i, "  ") }
+        else if (ready(i) && kind(K, i) == "wait" && due(i) != "") { any = 1; print "waiting " nid[K, i] " (wait until " attr[K, i, "until"] " UTC)" }
+        else if (ready(i) && kind(K, i) == "wait") { any = 1; print "check " nid[K, i] " (wait) — run " attr[K, i, "check"] "; record done when it passes"; detail(i) }
         else if (ready(i)) {
-            any = 1; print "ready " nid[K, i] " (" what(i) ")"; detail(i)
+            w = who(i)
+            any = 1; print "ready " nid[K, i] " (" what(i) ")" (w != "" && w != "user" ? " — waits for " w : ""); detail(i)
             if (kind(K, i) == "approval") covers(i)
         }
     }
@@ -343,6 +367,15 @@ END {
     if (MODE == "state") { print runstate(); exit 0 }
     if (MODE == "summary") { print runstate() "\t" digest(); exit 0 }
     if (MODE == "next") { shownext(); exit 0 }
+    if (MODE == "waits") {
+        if (runstate() == "failed" || runstate() == "complete") exit 0
+        n = order(K)
+        for (t = 1; t <= n; t++) {
+            i = ord[K, t]
+            if (ready(i) && who(i) != "") print who(i) "\t" nid[K, i] "\t" what(i)
+        }
+        exit 0
+    }
     if (MODE == "status") { showstatus(); exit 0 }
     if (MODE == "check") { check(); exit 0 }
     print "run.awk: unknown mode " MODE; exit 2

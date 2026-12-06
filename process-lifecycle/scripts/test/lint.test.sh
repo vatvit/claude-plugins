@@ -505,4 +505,59 @@ check "L24 m1 clean; m2 item not an input; m3 list not needed; c missing inputs,
 check "L24 m1 has no finding" "no" "$(has ' m1:' "$out")"
 check "L24 two each findings, four child-input" "2|4" "$(printf '%s\n' "$out" | grep -c 'ERROR each')|$(printf '%s\n' "$out" | grep -c 'ERROR child-input')"
 
+echo "lint: waits"
+d=$(fresh wt); def "$d" a <<'EOF'
+---
+process: a
+version: 1
+---
+### ok1
+kind: wait
+until: 2026-12-31
+
+### ok2
+kind: wait
+until: 2026-12-31 18:30
+
+### ok3
+kind: wait
+check: scripts/ready.sh staging --quiet
+
+### none
+kind: wait
+
+### both
+kind: wait
+until: 2026-12-31
+check: x.sh
+
+### baddate
+kind: wait
+until: next friday
+
+### shell
+kind: wait
+check: x.sh; rm -rf /
+
+### asked
+kind: question
+level: L0
+from: alice
+
+### act
+kind: action
+level: L4
+run: y.sh
+from: alice
+
+### ok
+kind: approval
+needs: [ok1, ok2, ok3, none, both, baddate, shell, asked, act]
+by: bob
+EOF
+pl lint "$d"
+check "L25 wait needs one of until/check; dates; no shell in check; from only on a question" "1|ERROR check, ERROR from, ERROR until, ERROR wait" "$rc|$(codes)"
+check "L25 the valid waits and the question from someone pass" "no|no|no|no" "$(has ' ok1:' "$out")|$(has ' ok2:' "$out")|$(has ' ok3:' "$out")|$(has ' asked:' "$out")"
+check "L25 two wait findings" "2" "$(printf '%s\n' "$out" | grep -c 'ERROR wait')"
+
 summary

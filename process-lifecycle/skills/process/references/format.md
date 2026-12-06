@@ -3,7 +3,7 @@ title: Process definition format
 description: How a process is written in a file and every rule `lint` checks. The single source for both.
 ---
 
-# Process definition format (0.4)
+# Process definition format (0.5)
 
 A **definition** describes one process as a graph of **nodes**. A node says what it needs; the order is
 derived from that, never written. A linear list of steps is the case where each node needs the one
@@ -58,7 +58,7 @@ is `[a, b]` or `a, b`. Options are `a | b | c`.
 
 | Key | For | Meaning |
 |---|---|---|
-| `kind` | all, required | `question` · `action` · `approval` · `call` · `map` |
+| `kind` | all, required | `question` · `action` · `approval` · `call` · `map` · `wait` |
 | `level` | `question`, `action`: required | automation level, `L0`–`L4` (below) |
 | `needs` | all | node ids of this process, or its inputs, whose result this node uses |
 | `when` | all | the node runs only if this condition holds; otherwise it is skipped |
@@ -66,7 +66,10 @@ is `[a, b]` or `a, b`. Options are `a | b | c`.
 | `each` | `map`, required | `<child input> in <list>`: the child input that gets each item, and the needed node or input holding the comma-separated list |
 | `options` | `question`, `approval` | the possible answers or outcomes |
 | `default` | `question` | the proposed answer; may depend on earlier answers (below) |
-| `by` | `approval`, required | who approves |
+| `by` | `approval`, required | who approves: `user` (the session's user) or a person's name |
+| `from` | `question` | the person who answers, when it is not the session's user |
+| `until` | `wait` | `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, UTC |
+| `check` | `wait` | a script with plain arguments that passes when the wait is over |
 | `done` | all | the checkable done-criterion |
 | `out` | all | what the node produces, and where it goes |
 | `on-fail` | all | `fail` · `retry N` · `escalate` (`call`/`map`: no `retry`) |
@@ -77,6 +80,11 @@ is `[a, b]` or `a, b`. Options are `a | b | c`.
 - `approval` — a human approves. Always `L0`; `options` may name its outcomes (`accepted | changes`).
 - `call` — runs the process named in `run` as a child; this node is done when the child is.
 - `map` — runs the process named in `run` once per item of a list that a needed node produced.
+- `wait` — waits for something outside the session: a time (`until`) or a condition a script checks
+  (`check`). Exactly one of the two. It has no level.
+
+A step that waits for a person is not a kind of its own: an approval `by` someone other than `user`, or
+a question `from` someone, waits for them.
 
 A child gets **only its own inputs**, filled by name: an input of the calling process, or the value of a
 node the call/map needs (an answer, an outcome, the note an action was `done` with). A map's `each`
@@ -140,6 +148,10 @@ judgement: write it as a `question` node (it then becomes visible and approvable
 | `each` | ERROR | a `map` without `each: <input> in <list>`, its list not in `needs`, or its input not an input of the child |
 | `child-input` | ERROR | a child's input that nothing fills: neither an input of the caller nor a node the call/map needs |
 | `by` | ERROR | an approval without `by` |
+| `from` | ERROR | `from` on anything but a question |
+| `wait` | ERROR | a `wait` with neither or both of `until` and `check` |
+| `until` | ERROR | `until` is not `YYYY-MM-DD` or `YYYY-MM-DD HH:MM` |
+| `check` | ERROR | `check` holds a shell metacharacter (`;` `&` `$` `` ` `` `<` `>` `\|`): it must be a script with plain arguments |
 | `default` | ERROR | a value of a question's `default` is not one of its `options` |
 | `on-fail` | ERROR | `on-fail` is not `fail`, `retry N` or `escalate`; or a `call`/`map` asks to `retry` |
 | `uncovered` | ERROR | an `L1`–`L3` node has no approval after it — in its process, or after every `call` / `map` that runs its process |

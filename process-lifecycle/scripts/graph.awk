@@ -13,7 +13,7 @@ BEGIN {
     FS = "\t"
     MAXAPPROVAL = 20   # AI nodes one approval may cover before lint warns
     MAXDEPTH = 3       # call/map nesting levels before lint warns
-    KNOWNKEYS = " kind level needs when run each options default by done out on-fail "
+    KNOWNKEYS = " kind level needs when run each options default by from until check done out on-fail "
 }
 
 $1 == "F" { nf++; ffile[nf] = $2; next }

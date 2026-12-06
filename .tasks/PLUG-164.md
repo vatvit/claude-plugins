@@ -1,6 +1,6 @@
 ---
 title: "process-lifecycle 5 — waits and inbox"
-status: proposed
+status: completed
 epic: process-lifecycle
 priority: medium
 tags: ["process-lifecycle-plugin"]
@@ -11,17 +11,17 @@ created: 2026-12-06 11:45
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | 0.4.0 runs; crew owns *inbox* |
+| 2 | requirements | done | ## Requirements (check run by Claude: decided with the user) |
+| 3 | assessment | done | no new file: a kind, three keys, a run.awk mode, one command |
+| 4 | poc | skipped | — |
+| 5 | domain-lens | skipped | — |
+| 6 | architecture | done | run.awk who()/due(), mode waits; process.sh waits; NOW passed to every runawk |
+| 7 | tests | done | lint L25, run R24–R26, red first; mutate +5 |
+| 8 | subtasks | skipped | — |
+| 9 | implementation | done | 0.5.0 |
+| 10 | tech-debt | done | none taken |
+| 11 | reflection | done | format.md: wait, from, until, check + codes; run.md: Waits, driving |
 
 ## Description
 
@@ -64,6 +64,11 @@ PLUG-161 (slice 2).
 - `inbox` lists approvals and inputs addressed to the user across the project's runs
 - a `check` script receives params only as data
 
+## Result
+
+0.5.0: `wait` (until / check), `from` on questions, approvals by a person, `waits [who]`. Green on the
+host and in bash:5; mutate.sh 32/32 killed.
+
 ## Current State
 
-Filed 2026-12-06 with the epic. Not started.
+Done 2026-12-06, committed as release 0.5.0. Next: PLUG-165.

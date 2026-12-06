@@ -36,6 +36,7 @@ process.sh next <run>                           what to do now
 process.sh record <run> <id> <event> [value] [--by who]
 process.sh status <run>                         every step with its state
 process.sh runs                                 every run with its state
+process.sh waits [who]                          every ready step that waits for someone or something
 ```
 
 `start` refuses a process that does not pass `lint`, an unknown input, and a missing one. A sub-process
@@ -48,7 +49,7 @@ sub-process an approval of its own.
 |---|---|---|
 | `question` | `answer` | required; one of `options` when it has them |
 | `approval` | `approve` | the outcome: one of `options`, or `accepted` when it has none |
-| `action`, `call`, `map` | `done` or `fail` | optional note; for `fail`, the reason |
+| `action`, `call`, `map`, `wait` | `done` or `fail` | optional note; for `fail`, the reason |
 
 A step is recorded once, and only when every step it `needs` is finished. A value is one line, with no `|`.
 `--by` says who decided: `user` for the user, a person's name, or nothing for the session itself.
@@ -94,6 +95,23 @@ An approval's `next` shows what it covers:
 
 That is what the human approves.
 
+## Waits
+
+Nothing runs in the background. A wait is checked when someone looks: `next`, `status` or `waits`.
+
+- **A person.** An approval `by` someone other than `user`, or a question `from` someone, is ready
+  but `next` says `waits for <who>`. Whoever has the run records the answer when it arrives, with
+  `--by <who>`. Passing it on (a message, a shared document) is people's work. Claude may draft it.
+- **A time.** A `wait` with `until` shows as `waiting` until the UTC time has passed, then it is logged
+  `done` by itself. Recording `done` earlier overrides it.
+- **A check.** A `wait` with `check` shows as `check`. Claude runs the script as written, with its
+  arguments passed as plain values and never through `eval` or `sh -c`. When it passes, Claude records
+  `done`. When it does not pass yet, nothing is recorded.
+
+`waits` lists every ready step across the project's runs that waits for someone or something, grouped by
+who: a person's name, `user` (L0 questions and approvals by the user), `time` or `check`. `waits user` is
+"what waits for me".
+
 ## Driving a run (for Claude)
 
 1. `next` → for a `running` call/map, drive each child run it lists the same way (`next <child id>`); for
@@ -103,7 +121,9 @@ That is what the human approves.
    - **L0 and approvals:** ask the human. With `options`, use your question tool: the options are the
      choices, and the `default` that `next` printed comes first, marked recommended. Without options,
      ask in text and offer the default. An L2 question is the same, but you propose the answer.
+   - **Waits:** run a `check`. A step that `waits for` a person, or a `waiting` time, is left as it is.
 2. `record` the result. Use `--by user` when the user decided.
-3. Repeat until `next` says `complete`, `failed` or `escalated`.
+3. Repeat until `next` says `complete`, `failed` or `escalated`, or only waits are left. Then tell the
+   user who or what the run waits for.
 
 The scripts never execute a step's `run:` themselves. They only read the run and append to it.
