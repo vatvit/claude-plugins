@@ -35,6 +35,7 @@ and which are already scripts.
 - **Other people.** `request` prints a self-contained text for a step that waits for someone, to send any
   way; their answer is recorded with who gave it and where it came from (`--by anna --via mail`). With an
   exchange folder (synced by Drive, git, anything), requests and answers travel as files, one author each.
+  How to reach each person is your own file by default; a team's or company's may add to it, and yours wins.
 - **Libraries.** Processes may come from several folders: the project's own, and the company's or a team's,
   fetched by git or copied. Each is named, its processes are `<library>/<process>`, and `libraries` shows
   where each came from (its `.source.md`).
@@ -61,9 +62,9 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.10: definitions are written, checked and run, with sub-processes, waits and stale steps; a ladder report
+0.11: definitions are written, checked and run, with sub-processes, waits and stale steps; a ladder report
 shows which steps could move up, down, or become scripts; processes may come from several libraries; and
-a step can be sent to another person as a request.
+a step can be sent to another person as a request, by hand, a tool, or an exchange folder.
 
 ## Upgrading
 

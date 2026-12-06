@@ -10,6 +10,7 @@ session. The definition format is in [`format.md`](format.md).
 | Definitions | `<project>/processes/` | `definitions` (one folder, or a list: *Libraries* below) |
 | Runs | `<project>/.process-lifecycle/runs/` | `runs` |
 | Exchange folder | none | `exchange` (*Other people* below) |
+| Contacts | your own file only | `contacts` (*Other people* below) |
 
 The project is `$CLAUDE_PROJECT_DIR`, else the git top level, else the current directory. Both keys are
 optional; a relative path is relative to the project. Nothing is written outside the project, and HOME is
@@ -63,6 +64,7 @@ process.sh start <process> [name=value]...      lint the reachable definitions, 
 process.sh next <run>                           what to do now
 process.sh record <run> <id> <event> [value] [--by who] [--via source]
 process.sh request <run> <id> [--exchange]      the text to send to whoever a ready question or approval waits for
+process.sh contact [who]                        how to reach a person, from the contact layers
 process.sh status <run>                         every step with its state
 process.sh runs                                 every run with its state
 process.sh waits [who]                          every ready step that waits for someone or something
@@ -213,6 +215,17 @@ Delivery climbs a ladder, like a step does; take the lowest rung that works for 
   `<who> via exchange <run>/<file>`. A file that does not validate is reported and left for its author to
   fix. A file already in the log is never read again, so a `redo` does not bring an old answer back;
   nothing in the folder is ever deleted.
+
+**How to reach a person is local by default**, never written in a definition. `contact <who>` merges
+markdown files, one `### <who>` section of `key: value` lines per person (`mail:`, `chat:`, `phone:`, any
+key), narrowest layer first:
+1. your own, per account: `${CLAUDE_CONFIG_DIR:-~/.claude}/process-lifecycle/contacts.md`;
+2. the files listed in `contacts` in `.process-lifecycle.json`, in order: the project's, a team's, the
+   company's (a team or company file usually sits in a shared folder or a library).
+
+Key by key, the first layer that sets it wins, and `contact` says which layer each key came from. Nobody
+recorded means L0: the user passes the request on. The plugin never writes a contacts file; a missing
+one is noted and skipped.
 
 Without git or signatures, `--by` and an answer file's `<who>` are claims: they say who answered, they do
 not prove it. In an exchange folder, the folder's permissions are what back them.

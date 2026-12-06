@@ -20,7 +20,7 @@ process-lifecycle/
 │       ├── format.md            the definition format + every lint rule
 │       └── run.md               runs: where they live, events, states
 └── scripts/
-    ├── process.sh               the one entry point: lint, show, start, next, record, status, runs, waits, redo, set, ladder
+    ├── process.sh               the one entry point: lint, show, libraries, start, next, record, request, contact, status, runs, waits, redo, set, ladder
     ├── lib.sh                   sourced by process.sh: files, parsing, config, project root, lock
     ├── parse.awk                the only reader of the markdown → tab-separated records
     ├── graph.awk                loads records; layers, ancestors, coverage — shared by lint and show
@@ -45,6 +45,10 @@ process-lifecycle/
   awk gets a file<TAB>library map (`LIBS`) and builds full ids in `graph.awk`; `resolve()` is the one place a
   name becomes a process. A run's snapshot keeps the layout (`defs/<library>/`), so `pl_snapmap` rebuilds the
   same map from the paths alone. Never add a search order across libraries: a bare id is its own library's.
+- **Other people never write a run's log** (PLUG-169). Their answers arrive through `record --via` or an
+  exchange answer file, which `import_answers` validates with the same `check` as `record`; a file is known
+  by its `via exchange <run>/<file>` in the log, the log staying the only state. Contacts are read only,
+  merged per key by `cmd_contact`, narrowest layer first. No script sends anything.
 - **A rule is documented in `format.md` in the same change** that adds it to `lint.awk`, with its code.
 
 ## Testing

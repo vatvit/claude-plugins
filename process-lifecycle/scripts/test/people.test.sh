@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # people.test.sh — working with other people: the request text for a waiting step, and where an answer
-# came from (record --via), and the exchange folder of request and answer files.
+# came from (record --via), the exchange folder of request and answer files, and layered contacts.
 . "$(dirname "$0")/helpers.sh"
 
 at() { local p="$1"; shift; out="$(cd "$p" && CLAUDE_PROJECT_DIR="$p" bash "$S/process.sh" "$@" 2>&1)"; rc=$?; }
@@ -98,5 +98,27 @@ check "X6 waits reads answers too; an approval is logged as approve" "yes|no" \
 printf -- '---\nvalue: high\n---\n' > "$p/shared/$r/nope.carl.answer.md"
 at "$p" next "$r"
 check "X7 an answer for an unknown step is reported" "yes" "$(has 'nope.carl.answer.md' "$out")"
+
+echo "people: contacts"
+c=$(fresh contacts); mkdir -p "$c/cfg/process-lifecycle" "$c/lib/team"
+printf '### anna\nmail: anna@home.example\n' > "$c/cfg/process-lifecycle/contacts.md"
+printf '### anna\nmail: anna@work.example\nchat: anna-k\n\n### bob\nmail: bob@work.example\n' > "$c/contacts.md"
+printf '### anna\nphone: 555-0100\nchat: team-anna\n' > "$c/lib/team/contacts.md"
+printf '{ "contacts": ["contacts.md", "lib/team/contacts.md"] }\n' > "$c/.process-lifecycle.json"
+out="$(cd "$c" && CLAUDE_PROJECT_DIR="$c" CLAUDE_CONFIG_DIR="$c/cfg" bash "$S/process.sh" contact anna 2>&1)"; rc=$?
+check "C1 the narrowest layer wins key by key, and says where each came from" "0|yes|yes|yes" \
+    "$rc|$(has 'mail: anna@home.example  (user)' "$out")|$(has 'chat: anna-k  (contacts.md)' "$out")|$(has 'phone: 555-0100  (lib/team/contacts.md)' "$out")"
+check "C1 a wider layer never overrides" "no|no" "$(has 'anna@work.example' "$out")|$(has 'team-anna' "$out")"
+out="$(cd "$c" && CLAUDE_PROJECT_DIR="$c" CLAUDE_CONFIG_DIR="$c/cfg" bash "$S/process.sh" contact carl 2>&1)"; rc=$?
+check "C2 nobody recorded: exit 1, and the L0 fallback is named" "1|yes" "$rc|$(has 'ask the user' "$out")"
+out="$(cd "$c" && CLAUDE_PROJECT_DIR="$c" CLAUDE_CONFIG_DIR="$c/none" bash "$S/process.sh" contact bob 2>&1)"; rc=$?
+check "C3 no user layer: the project's layers alone" "0|yes" "$rc|$(has 'mail: bob@work.example  (contacts.md)' "$out")"
+out="$(cd "$c" && env -u CLAUDE_CONFIG_DIR HOME="$c/nohome" CLAUDE_PROJECT_DIR="$c" bash "$S/process.sh" contact bob 2>&1)"; rc=$?
+check "C3 and with HOME missing" "0|yes" "$rc|$(has 'bob@work.example' "$out")"
+printf '{ "contacts": ["gone.md"] }\n' > "$c/.process-lifecycle.json"
+out="$(cd "$c" && CLAUDE_PROJECT_DIR="$c" CLAUDE_CONFIG_DIR="$c/cfg" bash "$S/process.sh" contact anna 2>&1)"; rc=$?
+check "C4 a missing layer is noted, the rest still read" "0|yes|yes" "$rc|$(has 'gone.md' "$out")|$(has 'anna@home.example' "$out")"
+out="$(cd "$c" && CLAUDE_PROJECT_DIR="$c" CLAUDE_CONFIG_DIR="$c/cfg" bash "$S/process.sh" contact 2>&1)"; rc=$?
+check "C5 contact with no name lists everyone recorded" "0|yes" "$rc|$(has 'anna' "$out")"
 
 summary

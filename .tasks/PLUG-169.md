@@ -1,6 +1,6 @@
 ---
 title: "process-lifecycle: working with other people — request text, answers with their source, an exchange folder, local contacts"
-status: in-progress
+status: completed
 priority: medium
 tags: ["process-lifecycle-plugin"]
 created: 2026-12-06 19:00
@@ -10,17 +10,17 @@ created: 2026-12-06 19:00
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | vision point 12; run.awk who/check/covers; process.sh record/waits; config helpers |
+| 2 | requirements | done | Acceptance criteria + Decisions (three slices) |
+| 3 | assessment | done | log keeps five columns (via goes in by); exchange known by its log row, no new state |
+| 4 | poc | skipped | — |
+| 5 | domain-lens | skipped | — |
+| 6 | architecture | done | run.awk request/kindof; process.sh cmd_request, import_answers, exchange_dir, cmd_contact |
+| 7 | tests | done | people.test.sh Q1–Q4, V1–V4, X1–X7, C1–C5, each slice red first; 14 mutations killed |
+| 8 | subtasks | skipped | — |
+| 9 | implementation | done | process-lifecycle 0.9.0, 0.10.0, 0.11.0 |
+| 10 | tech-debt | done | none taken |
+| 11 | reflection | done | run.md Other people; SKILL; README; plugin CLAUDE.md invariant; root vocabulary |
 
 ## Description
 
@@ -74,7 +74,17 @@ Nothing. Independent of PLUG-168 (different files except `process.sh` dispatch a
 - 2026-12-06 slice 2, process-lifecycle 0.10.0: exchange folder (`request --exchange`, answer files read
   by `next` / `request` / `waits`); X1–X7 (red first; X5 redo added when the re-read mutation survived);
   5 mutations killed. `waits` is no longer read-only: it settles each run and reads its answers.
+- 2026-12-06 slice 3, process-lifecycle 0.11.0: `contact [who]`, layers user > `contacts` list in order;
+  C1–C5 (red first); 4 mutations killed.
+
+## Result
+
+A step that waits for another person can reach them on any rung: `request` prints the text (L0), Claude
+sends it through a tool on the user's approval, or `request --exchange` writes it to a synced folder where
+the answer comes back as a file. Every answer is logged by the owner with who gave it and where it came
+from. `contact` merges how to reach a person from the user's own file and the project's, team's and
+company's layers, narrowest first. Green on the host, bash:5 and without HOME.
 
 ## Current State
 
-Slices 1–2 committed (0.9.0, 0.10.0). Next: slice 3, contacts.
+Done 2026-12-06, committed as 0.11.0.

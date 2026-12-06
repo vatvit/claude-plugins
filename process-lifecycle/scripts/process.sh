@@ -8,6 +8,7 @@
 #   process.sh next <run>                               what to do now
 #   process.sh record <run> <id> <event> [value] [--by who] [--via source]   log answer | approve | done | fail
 #   process.sh request <run> <id> [--exchange]          the text to send to whoever a ready step waits for
+#   process.sh contact [who]                            how to reach a person, from the contact layers
 #   process.sh status <run>                             every step of the run with its state
 #   process.sh runs                                     every run with its state
 #   process.sh waits [who]                              what waits for someone or something, across runs
@@ -19,7 +20,7 @@
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
@@ -388,6 +389,46 @@ cmd_libraries() {
     done < "$TMPD/libs"
 }
 
+# contact [who] — how to reach a person, merged from the contact layers, narrowest first: the user's
+# own file (per account, never committed by the plugin), then the files in `contacts` in
+# .process-lifecycle.json in order (project, team, company). Key by key the first layer that sets it
+# wins. With no name, everyone recorded. Read only; a missing layer is noted and skipped.
+cmd_contact() {
+    [ $# -le 1 ] || usage
+    local proj l f label
+    proj="$(pl_project)"
+    : > "$TMPD/layers"
+    f="${CLAUDE_CONFIG_DIR:-${HOME:-/nonexistent}/.claude}/process-lifecycle/contacts.md"
+    [ -r "$f" ] && printf '%s\t%s\n' "$f" user >> "$TMPD/layers"
+    pl_json_list "$proj/.process-lifecycle.json" contacts > "$TMPD/conf"
+    while IFS= read -r l; do
+        case "$l" in /*) f="$l" ;; *) f="$proj/$l" ;; esac
+        if [ -r "$f" ]; then printf '%s\t%s\n' "$f" "$l" >> "$TMPD/layers"
+        else echo "contacts: no such file $l (contacts in .process-lifecycle.json); skipped" >&2; fi
+    done < "$TMPD/conf"
+    : > "$TMPD/contacts"
+    while IFS="$TAB" read -r f label; do
+        awk -v L="$label" '
+            /^### / { who = $0; sub(/^### +/, "", who); sub(/[ ]+$/, "", who); next }
+            /^#/ { who = ""; next }
+            who != "" && match($0, /^[A-Za-z0-9_-]+:/) {
+                v = substr($0, RLENGTH + 1); gsub(/^[ ]+|[ ]+$/, "", v)
+                print who "\t" substr($0, 1, RLENGTH - 1) "\t" v "\t" L
+            }' "$f" >> "$TMPD/contacts"
+    done < "$TMPD/layers"
+    awk -F '\t' -v WHO="${1:-}" '
+        WHO == "" { if (!(($1 "") in seen)) { seen[$1 ""] = 1; print $1 } next }
+        ($1 "") == WHO && !(($2 "") in got) { got[$2 ""] = 1; n++; print "  " $2 ": " $3 "  (" $4 ")" }
+        END {
+            if (WHO == "") exit
+            if (!n) { print WHO ": no way to reach them is recorded; ask the user, who passes the request on (L0)"; exit 1 }
+        }' "$TMPD/contacts" > "$TMPD/out"
+    l=$?
+    [ -z "${1:-}" ] || [ "$l" -ne 0 ] || echo "$1"
+    cat "$TMPD/out"
+    return "$l"
+}
+
 cmd_runs() {
     local runs d s
     runs="$(pl_runs_dir)"
@@ -433,6 +474,7 @@ case "${1:-}" in
     next) shift; cmd_next "$@" ;;
     record) shift; cmd_record "$@" ;;
     request) shift; cmd_request "$@" ;;
+    contact) shift; cmd_contact "$@" ;;
     status) shift; cmd_status "$@" ;;
     runs) shift; cmd_runs "$@" ;;
     *) usage ;;

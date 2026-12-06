@@ -93,6 +93,10 @@ try "exchange unvalidated"      process.sh 'if ! msg="$(runawk "$d" check'   'if
 try "approval as answer"        process.sh 'approval) ev=approve ;;'         'approval) ev=answer ;;'
 try "waits ignores exchange"    process.sh '        pl_lock "$d"; settle "$d"; import_answers "$d"; pl_unlock "$d"' '        :'
 try "request always rewritten"  process.sh 'if ! cmp -s "$TMPD/request" "$f"; then' 'if true; then'
+try "wider contact layer wins"  process.sh '($1 "") == WHO && !(($2 "") in got)' '($1 "") == WHO'
+try "user contacts skipped"     process.sh '"$f" user >> "$TMPD/layers"'     '"$f" user > /dev/null'
+try "contact layers ignored"    process.sh 'pl_json_list "$proj/.process-lifecycle.json" contacts' 'true'
+try "unknown contact passes"    process.sh 'passes the request on (L0)"; exit 1' 'passes the request on (L0)"; exit 0'
 try "list string ignored"       lib.sh    'else if (match(s, /^[ ]*:[ ]*"/))' 'else if (0)'
 
 exit $survived
