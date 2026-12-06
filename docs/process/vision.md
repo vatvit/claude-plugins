@@ -9,7 +9,7 @@ Plugin name: **`process-lifecycle`** — it covers the lifecycle of a process, n
 describe → run → measure → move steps up the ladder to scripts → release a new version.
 
 Status: **in progress.** What is listed under *Agreed* is decided; the rest is open. The plugin is
-built in slices (epic PLUG-159); 0.2.0 writes, checks and runs definitions — [`process-lifecycle/`](../../process-lifecycle/README.md).
+built in slices (epic PLUG-159); what it does today is in its README — [`process-lifecycle/`](../../process-lifecycle/README.md).
 
 ## Idea
 

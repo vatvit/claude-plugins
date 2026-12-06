@@ -20,7 +20,7 @@ process-lifecycle/
 │       ├── format.md            the definition format + every lint rule
 │       └── run.md               runs: where they live, events, states
 └── scripts/
-    ├── process.sh               the one entry point: lint, show, start, next, record, status, runs
+    ├── process.sh               the one entry point: lint, show, start, next, record, status, runs, waits, redo, set
     ├── lib.sh                   sourced by process.sh: files, parsing, config, project root, lock
     ├── parse.awk                the only reader of the markdown → tab-separated records
     ├── graph.awk                loads records; layers, ancestors, coverage — shared by lint and show

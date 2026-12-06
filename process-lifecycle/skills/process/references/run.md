@@ -37,6 +37,8 @@ process.sh record <run> <id> <event> [value] [--by who]
 process.sh status <run>                         every step with its state
 process.sh runs                                 every run with its state
 process.sh waits [who]                          every ready step that waits for someone or something
+process.sh redo <run> <id> [reason]             the step and everything below it are worked again
+process.sh set <run> name=value                 change an input; the steps that read it are worked again
 ```
 
 `start` refuses a process that does not pass `lint`, an unknown input, and a missing one. A sub-process
@@ -51,7 +53,8 @@ sub-process an approval of its own.
 | `approval` | `approve` | the outcome: one of `options`, or `accepted` when it has none |
 | `action`, `call`, `map`, `wait` | `done` or `fail` | optional note; for `fail`, the reason |
 
-A step is recorded once, and only when every step it `needs` is finished. A value is one line, with no `|`.
+A step is recorded once, and only when every step it `needs` is finished. The scripts log a few rows of their own:
+`skip` (a false `when`), `spawn` (a child run), `reset` (`redo`), `version` (a file input's checksum). A value is one line, with no `|`.
 `--by` says who decided: `user` for the user, a person's name, or nothing for the session itself.
 
 ## States
@@ -111,6 +114,27 @@ Nothing runs in the background. A wait is checked when someone looks: `next`, `s
 `waits` lists every ready step across the project's runs that waits for someone or something, grouped by
 who: a person's name, `user` (L0 questions and approvals by the user), `time` or `check`. `waits user` is
 "what waits for me".
+
+## Stale steps
+
+New information reworks only what it touches: the earliest affected step and everything built on it.
+- **`redo <run> <step> [reason]`** logs a `reset` row. The step and every step that needs it, directly or
+  through others, go stale. A step with no result yet has nothing to redo.
+- **`set <run> name=value`** logs the new input. Every step that reads it goes stale, with everything
+  below: a step that needs it, tests it in `when` or a `default`, or hands it to a child run. The same
+  value changes nothing.
+- **A file input.** When an input's value is a relative path to a file in the project, the run logs its
+  checksum as a `version` row. Whenever the run is looked at, a changed checksum logs a new `version`
+  row, and the steps reading that input go stale with the reason `<path> changed`. The file is only
+  checksummed, never run.
+
+A stale step keeps its old rows as history; they stop counting. It shows as `ready, stale` or
+`open, stale` in `status`, and `next` gives the reason. A stale call/map starts new child runs, with a
+generation in the id (`<run>.<step>.g2`, `<run>.<step>.g2-1`); the old ones stay. A run that was
+`complete` or `failed` is `running` again.
+
+An approval outcome such as `changes` resets nothing by itself. Ask the human which step to redo, then
+run `redo`.
 
 ## Driving a run (for Claude)
 

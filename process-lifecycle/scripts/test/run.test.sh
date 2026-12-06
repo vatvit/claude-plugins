@@ -20,6 +20,8 @@ finish() {
     for n in bump:major purpose-changed:no readme-worthy:no project-action:no; do at "$p" record "$1" "${n%%:*}" answer "${n#*:}"; done
     for n in tests standalone version keywords triggers upgrading check; do at "$p" record "$1" "$n" done; done
 }
+# rowis <state> <id> — yes when status (in $out) shows that step in that state.
+rowis() { printf '%s\n' "$out" | grep -Eq " $1 +$2 " && echo yes || echo no; }
 runid() { printf '%s\n' "$out" | sed -n 's/^run: //p' | head -1; }
 
 echo "run: start"
@@ -317,6 +319,124 @@ at "$p" next "$r"
 check "R26 an approval by someone else waits for them" "yes" "$(has 'ready ok (approval L0, by bob) — waits for bob' "$out")"
 at "$p" waits bob
 check "R26 and shows in their waits" "yes" "$(has "bob: $r ok" "$out")"
+
+echo "run: stale"
+p=$(fresh stale); mkdir -p "$p/processes"; echo "draft 1" > "$p/spec.md"
+def "$p/processes" chain <<'EOF2'
+---
+process: chain
+version: 1
+inputs: [spec, mode]
+---
+### a
+kind: question
+level: L0
+needs: [spec]
+options: x | y
+
+### b
+kind: action
+level: L2
+needs: [a]
+
+### c
+kind: action
+level: L2
+needs: [b]
+
+### side
+kind: action
+level: L4
+run: side.sh
+
+### m
+kind: question
+level: L0
+when: mode = fast
+
+### ok
+kind: approval
+needs: [c, side, m]
+by: user
+EOF2
+at "$p" start chain spec=spec.md mode=fast; r=$(runid); log="$p/.process-lifecycle/runs/$r/run.md"
+check "R27 a file input gets its version at start; a plain value does not" "yes|no" "$(has '| spec | version |' "$(cat "$log")")|$(has '| mode | version |' "$(cat "$log")")"
+at "$p" redo "$r" b
+check "R27 a step with no result has nothing to redo" "1|yes" "$rc|$(has 'nothing to redo' "$out")"
+for n in a:answer:x b:done: c:done: side:done: m:answer:yes ok:approve:; do
+    IFS=: read -r s e v <<EOF3
+$n
+EOF3
+    at "$p" record "$r" "$s" "$e" $v
+done
+at "$p" next "$r"
+check "R27 the run completes first" "yes" "$(has 'state: complete' "$out")"
+at "$p" redo "$r" a "the spec was reviewed"
+check "R27 redo logs one reset row" "0|yes" "$rc|$(has '| a | reset | the spec was reviewed |' "$(cat "$log")")"
+at "$p" next "$r"
+check "R27 the step is ready again and says why" "yes|yes" "$(has 'state: running' "$out")|$(has 'ready a (question L0) — stale: the spec was reviewed' "$out")"
+at "$p" status "$r"
+check "R27 everything below goes stale, the rest keeps its result" "yes|yes|yes|yes" "$(rowis 'open, stale' b)|$(rowis 'open, stale' ok)|$(rowis done side)|$(rowis answer:yes m)"
+at "$p" record "$r" b done
+check "R27 a stale step waits for what it needs again" "1|yes" "$rc|$(has 'not ready' "$out")"
+at "$p" record "$r" a answer y
+at "$p" status "$r"
+check "R27 recording it again clears stale" "yes|yes" "$(rowis answer:y a)|$(rowis 'ready, stale' b)"
+at "$p" set "$r" mode=slow
+check "R28 set logs the new input" "0|yes" "$rc|$(has '| mode | input | slow |' "$(cat "$log")")"
+at "$p" status "$r"
+check "R28 a step reading the input goes stale and is re-evaluated" "yes" "$(rowis skipped m)"
+at "$p" set "$r" nope=1
+check "R28 an unknown input is refused" "1|yes" "$rc|$(has 'nope is not an input' "$out")"
+at "$p" set "$r" mode=slow
+check "R28 the same value changes nothing" "1" "$(grep -c '| mode | input | slow |' "$log")"
+for s in b c; do at "$p" record "$r" $s done; done; at "$p" record "$r" ok approve
+at "$p" next "$r"
+check "R29 complete again" "yes" "$(has 'state: complete' "$out")"
+echo "draft 2" > "$p/spec.md"
+at "$p" next "$r"
+check "R29 a changed file makes its users stale" "yes|yes" "$(has 'ready a (question L0) — stale: spec.md changed' "$out")|$(grep -c '| spec | version |' "$log" | grep -qx 2 && echo yes)"
+at "$p" next "$r"
+check "R29 an unchanged file adds nothing" "2" "$(grep -c '| spec | version |' "$log")"
+
+echo "run: a stale call starts new child runs"
+p=$(fresh gen); mkdir -p "$p/processes"
+def "$p/processes" kid <<'EOF2'
+---
+process: kid
+version: 1
+---
+### x
+kind: action
+level: L2
+
+### fine
+kind: approval
+needs: [x]
+by: user
+EOF2
+def "$p/processes" top <<'EOF2'
+---
+process: top
+version: 1
+---
+### go
+kind: call
+run: kid
+
+### ok
+kind: approval
+needs: [go]
+by: user
+EOF2
+at "$p" start top; r=$(runid)
+at "$p" record "$r.go" x done; at "$p" record "$r.go" fine approve
+at "$p" redo "$r" go "redo the kid"
+at "$p" next "$r"
+check "R30 a stale call starts a new generation; the old run stays" "yes|yes" "$(has "$r.go.g2 (running)" "$out")|$([ -f "$p/.process-lifecycle/runs/$r.go/run.md" ] && echo yes)"
+at "$p" record "$r.go.g2" x done; at "$p" record "$r.go.g2" fine approve
+at "$p" next "$r"
+check "R30 the new generation finishes the step" "yes" "$(has 'ready ok' "$out")"
 
 echo "run: and binds tighter than or"
 p=$(fresh an); mkdir -p "$p/processes"

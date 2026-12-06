@@ -60,5 +60,13 @@ try "from ignored"              run.awk   '!= "") return attr[K, i, "from"]' '!=
 try "waits not filtered"        process.sh '[ "$w" = "$who" ] || continue'   'true || continue'
 try "check shell unchecked"     lint.awk  'if (c != "" && c ~'               'if (0 && c ~'
 try "wait one-of unchecked"     lint.awk  'if ((u == "") == (c == ""))'      'if (0)'
+try "reset does not cascade"    run.awk   'if (!(i in A)) continue'          'continue'
+try "input change ignored"      run.awk   'changed(x, "input " x " changed")' 'x = x'
+try "file change ignored"       run.awk   'changed(x, inval[x] " changed")'  'x = x'
+try "when not a use"            run.awk   'n = whenterms(attr[K, i, "when"], R, O, V, C)' 'n = 0'
+try "no new generation"         run.awk   '(gen[i] > 1 ? ".g" gen[i] : "")'  '("")'
+try "files not versioned"       process.sh '[ -f "$p/$v" ] || continue'      'continue'
+try "redo of nothing accepted"  run.awk   'if (st[i] == "" && !nk[i]) refuse' 'if (0) refuse'
+try "same value logged"         process.sh 'if [ "$v" = same ]; then'        'if false; then'
 
 exit $survived

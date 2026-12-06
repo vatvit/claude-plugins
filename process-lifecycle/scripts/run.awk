@@ -15,11 +15,18 @@
 #   MODE=waits    ready steps that wait for someone or something: who<TAB>step<TAB>what
 #   MODE=status   every node with its state
 #   MODE=check    NODE EVENT VALUE: the value to log on stdout, or the reason it is refused (exit 1)
+#   MODE=redo     NODE: refused (exit 1) when the node has nothing to redo
+#   MODE=setcheck NAME VALUE: "same" or "new", refused (exit 1) when NAME is not an input
+#
+# VERS is a file of name<TAB>checksum for each input whose value names a file in the project. settle emits
+#   V<TAB>name<TAB>checksum when it differs from the last logged version, and nothing else that round.
 #
 # A node's state comes only from the log: done, answered, approved, skipped are terminal; failed ends
 # the run; escalated waits for a human. A `when` is evaluated once every node it needs is terminal. A
 # call/map node starts its child runs when it is ready, and is done when they are all complete. A wait
 # `until` is done once NOW (UTC, "YYYY-MM-DD HH:MM") has reached it; a wait `check` is run by Claude.
+# A `reset` row, a changed input and a changed file version make a step and everything below it stale:
+# their results stop counting and they are worked again.
 
 function trim(s) { sub(/^[ ]+/, "", s); sub(/[ ]+$/, "", s); return s }
 
@@ -43,6 +50,8 @@ BEGIN {
         split(line, c, "\t"); kstate[c[1]] = c[2]; kdigest[c[1]] = c[3]
     }
     if (KIDS != "") close(KIDS)
+    while (VERS != "" && (getline line < VERS) > 0) { split(line, c, "\t"); vers[c[1]] = c[2] }
+    if (VERS != "") close(VERS)
 }
 
 function isterm(i) { return st[i] == "done" || st[i] == "answered" || st[i] == "approved" || st[i] == "skipped" }
@@ -113,11 +122,53 @@ function failnode(i, why,   f, n) {
     else { n = f; sub(/^retry /, "", n); st[i] = (fails[i] > n + 0) ? "failed" : "" }
 }
 
-function apply(   e, i) {
+# uses(i, name) — 1 when node i reads the input `name`: needs it, tests it in when or default, or hands it
+# to a child run (by name, or as a map's list).
+function uses(i, name,   L, n, j, R, O, V, C, DV, DC, m, y, c, e) {
+    n = splitlist(attr[K, i, "needs"], L)
+    for (j = 1; j <= n; j++) if ((L[j] "") == name) return 1
+    n = whenterms(attr[K, i, "when"], R, O, V, C)
+    for (j = 1; j <= n; j++) if ((R[j] "") == name) return 1
+    m = defaults(attr[K, i, "default"], DV, DC)
+    for (y = 1; y <= m; y++) {
+        n = whenterms(DC[y], R, O, V, C)
+        for (j = 1; j <= n; j++) if ((R[j] "") == name) return 1
+    }
+    if (!nest(i) || !(c = runs(K, i))) return 0
+    n = splitlist(pins[c], L)
+    for (j = 1; j <= n; j++) if ((L[j] "") == name) return 1
+    e = attr[K, i, "each"]; sub(/^.* in /, "", e)
+    return (e "") == name
+}
+
+# reset(i, why) — node i and every node below it are stale: results dropped, a call/map's children left
+# as history (the next ones get a new generation).
+function reset(i, why,   j, A) {
+    for (j = 1; j <= nn[K]; j++) {
+        if (j != i) { ancestors(K, j, A); if (!(i in A)) continue }
+        st[j] = ""; val[j] = ""; fails[j] = 0; whyf[j] = ""; stale[j] = why
+        if (nk[j]) { gen[j] = (gen[j] ? gen[j] : 1) + 1; nk[j] = 0 }
+    }
+}
+
+# changed(name, why) — reset every node that reads the input.
+function changed(name, why,   j) { for (j = 1; j <= nn[K]; j++) if (uses(j, name)) reset(j, why) }
+
+function apply(   e, i, x) {
     for (e = 1; e <= nlog; e++) {
-        if (levent[e] == "input") { inval[lnode[e]] = lval[e]; ninput++; inorder[ninput] = lnode[e]; continue }
-        if (!((K SUBSEP lnode[e]) in ni)) continue
-        i = ni[K, lnode[e]]
+        x = lnode[e]
+        if (levent[e] == "input") {
+            if (x in inval) { if ((inval[x] "") != (lval[e] "")) { inval[x] = lval[e]; changed(x, "input " x " changed") } }
+            else { inval[x] = lval[e]; ninput++; inorder[ninput] = x }
+            continue
+        }
+        if (levent[e] == "version") {
+            if ((x in lver) && (lver[x] "") != (lval[e] "")) changed(x, inval[x] " changed")
+            lver[x] = lval[e]; continue
+        }
+        if (!((K SUBSEP x) in ni)) continue
+        i = ni[K, x]
+        if (levent[e] == "reset") { reset(i, lval[e]); continue }
         if (levent[e] == "done") { st[i] = "done"; val[i] = lval[e] }
         else if (levent[e] == "answer") { st[i] = "answered"; val[i] = lval[e] }
         else if (levent[e] == "approve") { st[i] = "approved"; val[i] = lval[e] }
@@ -143,7 +194,7 @@ function spawn(i,   c, e, ev, el, n, items, j, m, id, x, ins, y, v) {
     }
     x = splitlist(pins[c], ins)
     for (j = 1; j <= m; j++) {
-        id = runfm["run"] "." nid[K, i] (kind(K, i) == "map" ? "-" j : "")
+        id = runfm["run"] "." nid[K, i] (gen[i] > 1 ? ".g" gen[i] : "") (kind(K, i) == "map" ? "-" j : "")
         nk[i]++; kid[i, nk[i]] = id
         emit("C\t" nid[K, i] "\t" id "\t" pid[c] "\t" pver[c])
         for (y = 1; y <= x; y++) {
@@ -164,7 +215,10 @@ function kids(i,   j, s) {
     return "complete"
 }
 
-function settle(   i, changed, s) {
+function settle(   i, changed, s, x, nv) {
+    nv = 0
+    for (x in vers) if (!(x in lver) || (lver[x] "") != (vers[x] "")) { emit("V\t" x "\t" vers[x]); nv = 1 }
+    if (nv) return
     do {
         changed = 0
         for (i = 1; i <= nn[K]; i++) {
@@ -296,7 +350,7 @@ function shownext(   i, t, n, any, w) {
         else if (ready(i) && kind(K, i) == "wait") { any = 1; print "check " nid[K, i] " (wait) — run " attr[K, i, "check"] "; record done when it passes"; detail(i) }
         else if (ready(i)) {
             w = who(i)
-            any = 1; print "ready " nid[K, i] " (" what(i) ")" (w != "" && w != "user" ? " — waits for " w : ""); detail(i)
+            any = 1; print "ready " nid[K, i] " (" what(i) ")" (w != "" && w != "user" ? " — waits for " w : "") (stale[i] != "" ? " — stale: " stale[i] : ""); detail(i)
             if (kind(K, i) == "approval") covers(i)
         }
     }
@@ -308,7 +362,7 @@ function showstatus(   t, n, i) {
     n = order(K)
     for (t = 1; t <= n; t++) {
         i = ord[K, t]
-        print row("", onum[K, t], K, i, shown(i))
+        print row("", onum[K, t], K, i, shown(i) (stale[i] != "" && st[i] == "" ? ", stale" : ""))
         if (nk[i]) kidlines(i, "           child ")
     }
 }
@@ -378,5 +432,17 @@ END {
     }
     if (MODE == "status") { showstatus(); exit 0 }
     if (MODE == "check") { check(); exit 0 }
+    if (MODE == "redo") {
+        if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])
+        i = ni[K, NODE]
+        if (st[i] == "" && !nk[i]) refuse(NODE " has nothing to redo: it has no result yet")
+        exit 0
+    }
+    if (MODE == "setcheck") {
+        n = splitlist(pins[K], tmp); x = 0
+        for (j = 1; j <= n; j++) if ((tmp[j] "") == NAME) x = 1
+        if (!x) refuse(NAME " is not an input of " pid[K])
+        print ((NAME in inval) && (inval[NAME] "") == (VALUE "")) ? "same" : "new"; exit 0
+    }
     print "run.awk: unknown mode " MODE; exit 2
 }

@@ -9,12 +9,14 @@
 #   process.sh status <run>                             every step of the run with its state
 #   process.sh runs                                     every run with its state
 #   process.sh waits [who]                              what waits for someone or something, across runs
+#   process.sh redo <run> <id> [reason]                 the step and everything below it are worked again
+#   process.sh set <run> name=value                     change an input; the steps that read it are redone
 #
 # The format and every lint rule: skills/process/references/format.md.
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
@@ -56,15 +58,32 @@ children() {
 # runawk <run dir> <mode> [awk -v args...] — run.awk over the run's snapshot and log, with the state and
 # digest of each child run (computed the same way, recursively).
 runawk() {
-    local d="$1" mode="$2" kids files rec c; shift 2
+    local d="$1" mode="$2" kids files rec vers c; shift 2
     kids="$(mktemp "$TMPD/kids.XXXXXX")"; files="$(mktemp "$TMPD/files.XXXXXX")"; rec="$(mktemp "$TMPD/rec.XXXXXX")"
+    vers="$(mktemp "$TMPD/vers.XXXXXX")"; versions "$d" > "$vers"
     for c in $(children "$d"); do
         if [ -f "${d%/*}/$c/run.md" ]; then printf '%s\t%s\n' "$c" "$(runawk "${d%/*}/$c" summary)" >> "$kids"
         else printf '%s\tmissing\t\n' "$c" >> "$kids"; fi
     done
     pl_collect "$d/defs" > "$files" || exit 1
     pl_records "$files" "$rec" || pl_die "cannot parse the run's snapshot"
-    awk -v MODE="$mode" -v LOG="$d/run.md" -v KIDS="$kids" -v NOW="$(date -u '+%Y-%m-%d %H:%M')" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
+    awk -v MODE="$mode" -v LOG="$d/run.md" -v KIDS="$kids" -v VERS="$vers" -v NOW="$(date -u '+%Y-%m-%d %H:%M')" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
+}
+
+# versions <run dir> — name<TAB>checksum for each input whose current value names a file in the project
+# (a relative path with no `..`). The file is only checksummed, never run.
+versions() {
+    local name v p
+    p="$(pl_project)"
+    awk -F '|' 'f && NF >= 6 { n = $3; e = $4; v = $5; gsub(/^ +| +$/, "", n); gsub(/^ +| +$/, "", e); gsub(/^ +| +$/, "", v)
+                    if (e == "input") { if (!(n in val)) o[++k] = n; val[n] = v } }
+                /^## Log/ { f = 1 }
+                END { for (j = 1; j <= k; j++) print o[j] "\t" val[o[j]] }' "$1/run.md" |
+    while IFS="$TAB" read -r name v; do
+        case "$v" in ""|/*|..|../*|*/../*|*/..) continue ;; esac
+        [ -f "$p/$v" ] || continue
+        printf '%s\t%s\n' "$name" "$(cksum < "$p/$v" | awk '{ print $1 "-" $2 }')"
+    done
 }
 
 rundir() { # rundir <run> — the run's directory, or die
@@ -102,6 +121,7 @@ settle() {
                 R) logrow "$d" "$a" "$b" "$v" process ;;
                 C) newchild "$d" "$a" "$b" "$v" "$w" ;;
                 I) logrow "$runs/$a" "$b" input "$v" "" ;;
+                V) logrow "$d" "$a" version "$b" process ;;
             esac
         done < "$out"
     done
@@ -206,6 +226,34 @@ cmd_record() {
     echo "recorded: $id $event${v:+ $v}"
 }
 
+# redo <run> <id> [reason] — log a reset: the step and every step below it are stale and worked again.
+cmd_redo() {
+    [ $# -ge 2 ] || usage
+    local d id="$2" why="${3:-redo}" v
+    d="$(rundir "$1")" || exit 1
+    clean_value reason "$why"
+    pl_lock "$d"; settle "$d"
+    v="$(runawk "$d" redo -v NODE="$id")" || pl_die "$v"
+    logrow "$d" "$id" reset "$why" user
+    settle "$d"; pl_unlock "$d"
+    echo "reset: $id and everything below it ($why)"
+}
+
+# set <run> name=value — a new value for an input; the steps that read it go stale.
+cmd_set() {
+    [ $# -eq 2 ] || usage
+    local d a="$2" v
+    d="$(rundir "$1")" || exit 1
+    case "$a" in *=*) ;; *) pl_die "an input is name=value: $a" ;; esac
+    clean_value value "${a#*=}"
+    pl_lock "$d"; settle "$d"
+    v="$(runawk "$d" setcheck -v NAME="${a%%=*}" -v VALUE="${a#*=}")" || pl_die "$v"
+    if [ "$v" = same ]; then pl_unlock "$d"; echo "unchanged: ${a%%=*}"; return 0; fi
+    logrow "$d" "${a%%=*}" input "${a#*=}" user
+    settle "$d"; pl_unlock "$d"
+    echo "set: $a"
+}
+
 cmd_runs() {
     local runs d s
     runs="$(pl_runs_dir)"
@@ -240,6 +288,8 @@ cmd_waits() {
 
 case "${1:-}" in
     waits) shift; cmd_waits "$@" ;;
+    redo) shift; cmd_redo "$@" ;;
+    set) shift; cmd_set "$@" ;;
     lint) shift; cmd_lint "$@" ;;
     show) shift; cmd_show "$@" ;;
     start) shift; cmd_start "$@" ;;

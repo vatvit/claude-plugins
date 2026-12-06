@@ -245,7 +245,7 @@ what to do next after kickoff / which tasks after kickoff*,
 process-lifecycle owns *describe a process / write down the process / process definition / sub-process /
 lint the process / show the process / approval coverage / automation ladder / which steps could be a script /
 run the process / process run / next step of the process / resume the process run /
-what waits for me in the processes / who is the process waiting for*
+what waits for me in the processes / who is the process waiting for / redo a step of the process / stale process steps*
 and says *step* or *node*, never *workflow* (task's) or *questionnaire* (kickoff's)
 (docs-manager says *extract the external document*, remote-docs *extract decisions*; delay says *run the tests later*; kickoff says *which tests to have* and *seeing* a run, delay *timing* it; crew says *assign tasks to sessions*, task says *assignee* / *assign a task to a person* /
 *my tasks*, PLUG-138).
