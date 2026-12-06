@@ -9,6 +9,7 @@ session. The definition format is in [`format.md`](format.md).
 |---|---|---|
 | Definitions | `<project>/processes/` | `definitions` (one folder, or a list: *Libraries* below) |
 | Runs | `<project>/.process-lifecycle/runs/` | `runs` |
+| Exchange folder | none | `exchange` (*Other people* below) |
 
 The project is `$CLAUDE_PROJECT_DIR`, else the git top level, else the current directory. Both keys are
 optional; a relative path is relative to the project. Nothing is written outside the project, and HOME is
@@ -61,7 +62,7 @@ process.sh libraries                            every library: name, folder, pro
 process.sh start <process> [name=value]...      lint the reachable definitions, copy them, log the inputs
 process.sh next <run>                           what to do now
 process.sh record <run> <id> <event> [value] [--by who] [--via source]
-process.sh request <run> <id>                   the text to send to whoever a ready question or approval waits for
+process.sh request <run> <id> [--exchange]      the text to send to whoever a ready question or approval waits for
 process.sh status <run>                         every step with its state
 process.sh runs                                 every run with its state
 process.sh waits [who]                          every ready step that waits for someone or something
@@ -201,8 +202,20 @@ Delivery climbs a ladder, like a step does; take the lowest rung that works for 
   it any way they like and passes the answer back; record it with `--via` naming the channel.
 - **A tool the session has** (mail, chat): Claude sends the same text and reads the reply, **each sending
   approved by the user**. The scripts never touch the network.
+- **An exchange folder**, for people who answer often: a local folder (`exchange` in
+  `.process-lifecycle.json`) synced by anything both sides have (Drive, git, a file share). Each file has
+  one author:
+  - `request <run> <step> --exchange` writes the owner's `<exchange>/<run>/<step>.request.md`;
+  - the respondent writes `<exchange>/<run>/<step>.<who>.answer.md`, with `value: <answer>` in its
+    frontmatter (anything below it is a note for people).
 
-Without git or signatures, `--by` is a claim: it says who answered, it does not prove it.
+  `next`, `request` and `waits` read the answer files, validate each as `record` does, and log it as
+  `<who> via exchange <run>/<file>`. A file that does not validate is reported and left for its author to
+  fix. A file already in the log is never read again, so a `redo` does not bring an old answer back;
+  nothing in the folder is ever deleted.
+
+Without git or signatures, `--by` and an answer file's `<who>` are claims: they say who answered, they do
+not prove it. In an exchange folder, the folder's permissions are what back them.
 
 ## Driving a run (for Claude)
 

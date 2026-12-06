@@ -71,7 +71,10 @@ Nothing. Independent of PLUG-168 (different files except `process.sh` dispatch a
 
 - 2026-12-06 slice 1, process-lifecycle 0.9.0: `request <run> <step>` and `record --via`; people.test.sh
   Q1–Q4, V1–V4 (red first); 5 mutations killed; docs run.md *Other people*, SKILL, README.
+- 2026-12-06 slice 2, process-lifecycle 0.10.0: exchange folder (`request --exchange`, answer files read
+  by `next` / `request` / `waits`); X1–X7 (red first; X5 redo added when the re-read mutation survived);
+  5 mutations killed. `waits` is no longer read-only: it settles each run and reads its answers.
 
 ## Current State
 
-Slice 1 committed (0.9.0). Next: slice 2, the exchange folder; then slice 3, contacts.
+Slices 1–2 committed (0.9.0, 0.10.0). Next: slice 3, contacts.

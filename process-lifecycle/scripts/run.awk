@@ -505,6 +505,7 @@ END {
     if (MODE == "status") { showstatus(); exit 0 }
     if (MODE == "check") { check(); exit 0 }
     if (MODE == "request") { request(); exit 0 }
+    if (MODE == "kindof") { if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K]); print kind(K, ni[K, NODE]); exit 0 }
     if (MODE == "telemetry") { telemetry(); exit 0 }
     if (MODE == "redo") {
         if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])

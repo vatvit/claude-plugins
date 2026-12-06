@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # people.test.sh — working with other people: the request text for a waiting step, and where an answer
-# came from (record --via).
+# came from (record --via), and the exchange folder of request and answer files.
 . "$(dirname "$0")/helpers.sh"
 
 at() { local p="$1"; shift; out="$(cd "$p" && CLAUDE_PROJECT_DIR="$p" bash "$S/process.sh" "$@" 2>&1)"; rc=$?; }
@@ -61,5 +61,42 @@ at "$p" record "$r" sign approve --via "a|b"
 check "V3 a source cannot break the log table" "1|yes" "$rc|$(has 'cannot contain |' "$out")"
 at "$p" status "$r"
 check "V4 the run reads on as before" "yes" "$(has 'state: complete' "$out")"
+
+echo "people: exchange folder"
+at "$p" start deal client=beta
+r=$(runid)
+at "$p" request "$r" price --exchange
+check "X1 without an exchange folder, --exchange is refused" "1|yes" "$rc|$(has 'exchange' "$out")"
+printf '{ "exchange": "shared" }\n' > "$p/.process-lifecycle.json"
+at "$p" request "$r" price --exchange
+f="$p/shared/$r/price.request.md"
+check "X2 request --exchange writes the owner's request file" "0|yes|yes" "$rc|$([ -f "$f" ] && echo yes)|$(has 'Which price list' "$(cat "$f" 2>/dev/null)")"
+touch -t 202001010000 "$f"; at "$p" request "$r" price --exchange
+m=$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f")
+check "X2 an unchanged request is not rewritten" "yes" "$([ "$m" -lt 1600000000 ] && echo yes)"
+printf -- '---\nvalue: medium\n---\n' > "$p/shared/$r/price.anna.answer.md"
+at "$p" next "$r"
+check "X3 an answer that fails validation is reported, not logged" "yes|yes|no" \
+    "$(has 'price.anna.answer.md' "$out")|$(has 'not one of' "$out")|$(has 'via exchange' "$(cat "$p/.process-lifecycle/runs/$r/run.md")")"
+printf -- '---\nvalue: low\n---\nThanks.\n' > "$p/shared/$r/price.anna.answer.md"
+at "$p" next "$r"
+log="$(cat "$p/.process-lifecycle/runs/$r/run.md")"
+check "X4 next reads a valid answer and logs who and the file" "yes|yes" \
+    "$(has "| price | answer | low | anna via exchange $r/price.anna.answer.md |" "$log")|$(has 'ready draft' "$out")"
+at "$p" next "$r"
+check "X5 a file already in the log is never read again" "1" "$(grep -c 'via exchange' "$p/.process-lifecycle/runs/$r/run.md")"
+at "$p" redo "$r" price
+at "$p" next "$r"
+check "X5 after a redo the old answer file does not come back" "yes|1" \
+    "$(has 'ready price' "$out")|$(grep -c 'via exchange' "$p/.process-lifecycle/runs/$r/run.md")"
+at "$p" record "$r" price answer high --by anna --via mail
+at "$p" record "$r" draft done
+printf -- '---\nvalue: accepted\n---\n' > "$p/shared/$r/sign.bob.answer.md"
+at "$p" waits
+check "X6 waits reads answers too; an approval is logged as approve" "yes|no" \
+    "$(has "| sign | approve | accepted | bob via exchange $r/sign.bob.answer.md |" "$(cat "$p/.process-lifecycle/runs/$r/run.md")")|$(has "bob: $r" "$out")"
+printf -- '---\nvalue: high\n---\n' > "$p/shared/$r/nope.carl.answer.md"
+at "$p" next "$r"
+check "X7 an answer for an unknown step is reported" "yes" "$(has 'nope.carl.answer.md' "$out")"
 
 summary

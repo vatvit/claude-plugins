@@ -7,7 +7,7 @@
 #   process.sh start <process> [name=value]...          start a run: snapshot, inputs; prints what is ready
 #   process.sh next <run>                               what to do now
 #   process.sh record <run> <id> <event> [value] [--by who] [--via source]   log answer | approve | done | fail
-#   process.sh request <run> <id>                       the text to send to whoever a ready step waits for
+#   process.sh request <run> <id> [--exchange]          the text to send to whoever a ready step waits for
 #   process.sh status <run>                             every step of the run with its state
 #   process.sh runs                                     every run with its state
 #   process.sh waits [who]                              what waits for someone or something, across runs
@@ -221,7 +221,7 @@ cmd_start() {
 
 cmd_next() {
     local d; d="$(rundir "${1:-}")" || exit 1
-    pl_lock "$d"; settle "$d"; pl_unlock "$d"
+    pl_lock "$d"; settle "$d"; import_answers "$d"; pl_unlock "$d"
     runawk "$d" next
 }
 
@@ -231,14 +231,66 @@ cmd_status() {
     runawk "$d" status
 }
 
-# request <run> <step> — the text to send to whoever a ready question or approval waits for.
+# exchange_dir — the exchange folder (`exchange` in .process-lifecycle.json); 1 when none is configured.
+exchange_dir() {
+    local proj v
+    proj="$(pl_project)"; v="$(pl_json_str "$proj/.process-lifecycle.json" exchange)"
+    [ -n "$v" ] || return 1
+    case "$v" in /*) printf '%s\n' "$v" ;; *) printf '%s\n' "$proj/$v" ;; esac
+}
+
+# request <run> <step> [--exchange] — the text to send to whoever a ready question or approval waits
+# for; with --exchange, also written as the owner's request file <exchange>/<run>/<step>.request.md.
 cmd_request() {
-    [ $# -eq 2 ] || usage
-    local d v
+    [ $# -ge 2 ] && [ $# -le 3 ] || usage
+    local d v ex f
     d="$(rundir "$1")" || exit 1
-    pl_lock "$d"; settle "$d"; pl_unlock "$d"
+    if [ $# -eq 3 ]; then
+        [ "$3" = --exchange ] || usage
+        ex="$(exchange_dir)" || pl_die "no exchange folder: set exchange in .process-lifecycle.json"
+    fi
+    pl_lock "$d"; settle "$d"; import_answers "$d"; pl_unlock "$d"
     v="$(runawk "$d" request -v NODE="$2")" || pl_die "$v"
     printf '%s\n' "$v"
+    [ -n "$ex" ] || return 0
+    f="$ex/${d##*/}/$2.request.md"
+    mkdir -p "${f%/*}" || pl_die "cannot create ${f%/*}"
+    printf -- '---\nrun: %s\nstep: %s\n---\n\n%s\n\nAnswer in %s.<your name>.answer.md beside this file:\n---\nvalue: <your answer>\n---\n' \
+        "${d##*/}" "$2" "$v" "$2" > "$TMPD/request"
+    if ! cmp -s "$TMPD/request" "$f"; then mv "$TMPD/request" "$f" || pl_die "cannot write $f"; fi
+    echo "written: $f"
+}
+
+# import_answers <run dir> — log every valid answer file in the run's exchange folder that is not in the
+# log yet: <step>.<who>.answer.md with value: in its frontmatter, validated as record does, logged
+# `<who> via exchange <run>/<file>`. A file in the log is never read again; nothing is deleted. A file that
+# does not validate is reported and left. The caller holds the run's lock.
+import_answers() {
+    local d="$1" ex run f rel base step who v kd ev msg
+    ex="$(exchange_dir)" || return 0
+    run="${d##*/}"
+    [ -d "$ex/$run" ] || return 0
+    for f in "$ex/$run"/*.answer.md; do
+        [ -f "$f" ] || continue
+        rel="$run/${f##*/}"
+        grep -qF "via exchange $rel |" "$d/run.md" && continue
+        base="${f##*/}"; base="${base%.answer.md}"; step="${base%%.*}"; who="${base#*.}"
+        case "$who" in ""|"$base"|*[!A-Za-z0-9._-]*) echo "exchange: $rel: name it <step>.<who>.answer.md" >&2; continue ;; esac
+        v="$(pl_fm_key "$f" value)"
+        case "$v" in *"|"*|*"$TAB"*) echo "exchange: $rel: a value cannot contain | or a tab" >&2; continue ;; esac
+        kd="$(runawk "$d" kindof -v NODE="$step")" || { echo "exchange: $rel: $kd" >&2; continue; }
+        case "$kd" in
+            question) ev=answer ;;
+            approval) ev=approve ;;
+            *) echo "exchange: $rel: $step is a $kd: only a question or an approval is answered" >&2; continue ;;
+        esac
+        if ! msg="$(runawk "$d" check -v NODE="$step" -v EVENT="$ev" -v VALUE="$v")"; then
+            case "$msg" in *" is already "*) ;; *) echo "exchange: $rel: $msg" >&2 ;; esac
+            continue
+        fi
+        logrow "$d" "$step" "$ev" "$msg" "$who via exchange $rel"
+        settle "$d"
+    done
 }
 
 cmd_record() {
@@ -349,7 +401,7 @@ cmd_runs() {
 }
 
 # waits [who] — every ready step across the project's runs that waits for someone or something, grouped
-# by who: a person, user, time or check. Read-only: it settles nothing.
+# by who: a person, user, time or check. Each run is settled first, and its exchange answers read.
 cmd_waits() {
     local runs d who="${1:-}" w step what
     runs="$(pl_runs_dir)"
@@ -358,6 +410,7 @@ cmd_waits() {
     for d in "$runs"/*/; do
         d="${d%/}"
         [ -f "$d/run.md" ] || continue
+        pl_lock "$d"; settle "$d"; import_answers "$d"; pl_unlock "$d"
         runawk "$d" waits 2>/dev/null | while IFS="$TAB" read -r w step what; do
             printf '%s\t%s\t%s\t%s\n' "$w" "${d##*/}" "$step" "$what"
         done >> "$TMPD/waits"

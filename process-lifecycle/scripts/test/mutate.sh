@@ -88,6 +88,11 @@ try "request ignores readiness" run.awk   'if ((s = waiting(i)) != "") refuse(NO
 try "request covers nothing"    run.awk   'if (kd == "approval") covers(i)'  'if (0) covers(i)'
 try "request without text"      run.awk   'for (j = a; j <= b; j++) { s = text' 'for (j = a; j < a; j++) { s = text'
 try "via dropped"               process.sh '[ -z "$via" ] || by='            '[ -n "$via" ] || by='
+try "exchange re-read"          process.sh 'grep -qF "via exchange $rel |" "$d/run.md" && continue' 'false && continue'
+try "exchange unvalidated"      process.sh 'if ! msg="$(runawk "$d" check'   'if false && msg="$(runawk "$d" check'
+try "approval as answer"        process.sh 'approval) ev=approve ;;'         'approval) ev=answer ;;'
+try "waits ignores exchange"    process.sh '        pl_lock "$d"; settle "$d"; import_answers "$d"; pl_unlock "$d"' '        :'
+try "request always rewritten"  process.sh 'if ! cmp -s "$TMPD/request" "$f"; then' 'if true; then'
 try "list string ignored"       lib.sh    'else if (match(s, /^[ ]*:[ ]*"/))' 'else if (0)'
 
 exit $survived

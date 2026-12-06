@@ -1,6 +1,6 @@
 ---
 name: process
-description: Use when a process — any repeatable piece of work, not only software — is to be written down as steps Claude can drive, nested into sub-processes, with each step marked human, AI or script. Write or change a process definition, check it with lint, show its order, run it step by step and resume the run later. Activate on "describe a process", "write down the process", "process definition", "define the steps of the process", "sub-process", "break the process into sub-processes", "lint the process", "check the process definition", "is this process definition valid", "show the process", "in which order do the steps run", "approval coverage", "which steps does a human approve", "automation ladder", "which steps could be a script", "run the process", "start a process run", "next step of the process", "record the step", "resume the process run", "where did the process run stop", "process runs", "child run of the process", "sub-process run", "what waits for me in the processes", "who is the process waiting for", "process waiting for approval", "redo a step of the process", "the input changed, redo the process steps", "stale process steps", "which process steps could move up the ladder", "ladder report", "process telemetry", "send the process step to someone", "request text for the process step", "the answer came by mail", "record who answered the step", "process library", "connect a process library", "company processes", "team processes", "full process id", "process-lifecycle", or /process.
+description: Use when a process — any repeatable piece of work, not only software — is to be written down as steps Claude can drive, nested into sub-processes, with each step marked human, AI or script. Write or change a process definition, check it with lint, show its order, run it step by step and resume the run later. Activate on "describe a process", "write down the process", "process definition", "define the steps of the process", "sub-process", "break the process into sub-processes", "lint the process", "check the process definition", "is this process definition valid", "show the process", "in which order do the steps run", "approval coverage", "which steps does a human approve", "automation ladder", "which steps could be a script", "run the process", "start a process run", "next step of the process", "record the step", "resume the process run", "where did the process run stop", "process runs", "child run of the process", "sub-process run", "what waits for me in the processes", "who is the process waiting for", "process waiting for approval", "redo a step of the process", "the input changed, redo the process steps", "stale process steps", "which process steps could move up the ladder", "ladder report", "process telemetry", "send the process step to someone", "request text for the process step", "the answer came by mail", "record who answered the step", "exchange folder for process answers", "process library", "connect a process library", "company processes", "team processes", "full process id", "process-lifecycle", or /process.
 ---
 
 # Process
@@ -49,8 +49,9 @@ or `escalated`, and tell the user which. To resume a run, run `runs`, then `next
 directory is the memory, so nothing needs to be remembered between sessions.
 
 A step that waits for another person gets its text from `request`. Send it through a tool only after the
-user approves that sending; otherwise hand the user the text to send (L0). Record the answer with `--by`
-and `--via` ([`references/run.md`](references/run.md), *Other people*).
+user approves that sending; otherwise hand the user the text to send (L0). With an exchange folder
+configured, `request --exchange` writes it there and `next` picks the answer up. Record any other answer
+with `--by` and `--via` ([`references/run.md`](references/run.md), *Other people*).
 
 ## Libraries
 
