@@ -1,0 +1,349 @@
+# run.awk — the state of one run, derived from its snapshot and its log. Needs graph.awk loaded first;
+# the records are those of the run's defs/, LOG is the run's run.md and KIDS a file of its child runs
+# (id<TAB>state<TAB>digest, computed by process.sh). Both are read in BEGIN, so they never reach
+# graph.awk's loaders.
+#
+#   MODE=start    ROOT=<process>   F<TAB>file per reachable definition, I<TAB>name per input; exit 1 if none
+#   MODE=settle   what the log is missing, one typed line each (process.sh appends or creates them):
+#                   S<TAB>node<TAB>condition                    a false `when` skips the node
+#                   R<TAB>node<TAB>event<TAB>value              a call/map finished: done or fail
+#                   C<TAB>node<TAB>child id<TAB>process<TAB>version   start a child run
+#                   I<TAB>child id<TAB>input<TAB>value          one input of that child
+#   MODE=state    the run's state: running | complete | failed | escalated
+#   MODE=summary  state<TAB>digest — how a parent's approval sees this run
+#   MODE=next     what to do now
+#   MODE=status   every node with its state
+#   MODE=check    NODE EVENT VALUE: the value to log on stdout, or the reason it is refused (exit 1)
+#
+# A node's state comes only from the log: done, answered, approved, skipped are terminal; failed ends
+# the run; escalated waits for a human. A `when` is evaluated once every node it needs is terminal. A
+# call/map node starts its child runs when it is ready, and is done when they are all complete.
+
+function trim(s) { sub(/^[ ]+/, "", s); sub(/[ ]+$/, "", s); return s }
+
+BEGIN {
+    fm = 0; fmdone = 0; inlog = 0
+    while (MODE != "start" && (getline line < LOG) > 0) {
+        if (!fmdone && line == "---") { fm = !fm; if (!fm) fmdone = 1; continue }
+        if (fm) {
+            if (match(line, /^[a-z]+:/)) runfm[substr(line, 1, RLENGTH - 1)] = trim(substr(line, RLENGTH + 1))
+            continue
+        }
+        if (line ~ /^## Log/) { inlog = 1; continue }
+        if (!inlog || line !~ /^\|/) continue
+        split(line, c, "|")
+        for (x = 2; x <= 6; x++) c[x] = trim(c[x])
+        if (c[2] == "time" || c[2] ~ /^-+$/) continue
+        nlog++; lnode[nlog] = c[3]; levent[nlog] = c[4]; lval[nlog] = c[5]
+    }
+    if (MODE != "start") close(LOG)
+    while (KIDS != "" && (getline line < KIDS) > 0) {
+        split(line, c, "\t"); kstate[c[1]] = c[2]; kdigest[c[1]] = c[3]
+    }
+    if (KIDS != "") close(KIDS)
+}
+
+function isterm(i) { return st[i] == "done" || st[i] == "answered" || st[i] == "approved" || st[i] == "skipped" }
+function nest(i) { return kind(K, i) == "call" || kind(K, i) == "map" }
+
+# open needs of i, comma-separated; "" when every node it needs is terminal (inputs are given at start).
+function waiting(i,   j, d, s) {
+    s = ""
+    for (j = 1; j <= nd[K, i]; j++) {
+        d = dep[K, i, j]
+        if (d && !isterm(d)) s = s (s == "" ? "" : ", ") nid[K, d]
+    }
+    return s
+}
+
+# value(ref) — the value a name holds in this run: an input, or a node's answer / outcome / done note.
+function value(ref) {
+    if ((K SUBSEP ref) in ni) return val[ni[K, ref]]
+    return (ref in inval) ? inval[ref] : ""
+}
+
+function term(t, R, O, V,   ref, r, has, a) {
+    ref = R[t]; has = 0
+    if ((K SUBSEP ref) in ni) {
+        r = ni[K, ref]
+        if (st[r] == "answered" || st[r] == "approved") { has = 1; a = val[r] }
+    } else if (ref in inval) { has = 1; a = inval[ref] }
+    if (O[t] == "=") return has && (a "") == (V[t] "")
+    return !has || (a "") != (V[t] "")
+}
+
+function whenok(i) { return condok(attr[K, i, "when"]) }
+
+# condok(s) — a condition over the run's answers, `and` binding tighter than `or`; true when empty.
+function condok(s,   n, t, R, O, V, C, res, cur) {
+    if (s == "") return 1
+    n = whenterms(s, R, O, V, C)
+    if (!n) return 1
+    res = 0; cur = term(1, R, O, V)
+    for (t = 2; t <= n; t++) {
+        if (C[t] == "and") cur = cur && term(t, R, O, V)
+        else { res = res || cur; cur = term(t, R, O, V) }
+    }
+    return res || cur
+}
+
+function onfail(i,   f) { f = attr[K, i, "on-fail"]; return f == "" ? "fail" : f }
+
+# failnode(i, why) — a failure of node i, by its on-fail.
+function failnode(i, why,   f, n) {
+    fails[i]++; whyf[i] = why; f = onfail(i)
+    if (st[i] == "escalated" || f == "fail") st[i] = "failed"
+    else if (f == "escalate") st[i] = "escalated"
+    else { n = f; sub(/^retry /, "", n); st[i] = (fails[i] > n + 0) ? "failed" : "" }
+}
+
+function apply(   e, i) {
+    for (e = 1; e <= nlog; e++) {
+        if (levent[e] == "input") { inval[lnode[e]] = lval[e]; ninput++; inorder[ninput] = lnode[e]; continue }
+        if (!((K SUBSEP lnode[e]) in ni)) continue
+        i = ni[K, lnode[e]]
+        if (levent[e] == "done") { st[i] = "done"; val[i] = lval[e] }
+        else if (levent[e] == "answer") { st[i] = "answered"; val[i] = lval[e] }
+        else if (levent[e] == "approve") { st[i] = "approved"; val[i] = lval[e] }
+        else if (levent[e] == "skip") st[i] = "skipped"
+        else if (levent[e] == "spawn") { nk[i]++; kid[i, nk[i]] = lval[e] }
+        else if (levent[e] == "fail") failnode(i, lval[e])
+    }
+}
+
+function emit(s) { nout++; outl[nout] = s }
+
+# spawn(i) — start the child runs of a ready call/map node: one for a call, one per list item for a map.
+function spawn(i,   c, e, ev, el, n, items, j, m, id, x, ins, y, v) {
+    if (!(c = runs(K, i))) return 0
+    ev = ""; m = 1
+    if (kind(K, i) == "map") {
+        e = attr[K, i, "each"]
+        ev = e; sub(/ in .*$/, "", ev); el = e; sub(/^.* in /, "", el)
+        n = split(value(el), items, ",")
+        m = 0
+        for (j = 1; j <= n; j++) { items[j] = trim(items[j]); if (items[j] != "") { m++; items[m] = items[j] } }
+        if (!m) { st[i] = "done"; val[i] = "no items"; emit("R\t" nid[K, i] "\tdone\tno items"); return 1 }
+    }
+    x = splitlist(pins[c], ins)
+    for (j = 1; j <= m; j++) {
+        id = runfm["run"] "." nid[K, i] (kind(K, i) == "map" ? "-" j : "")
+        nk[i]++; kid[i, nk[i]] = id
+        emit("C\t" nid[K, i] "\t" id "\t" pid[c] "\t" pver[c])
+        for (y = 1; y <= x; y++) {
+            v = (ins[y] == ev) ? items[j] : value(ins[y])
+            emit("I\t" id "\t" ins[y] "\t" v)
+        }
+    }
+    return 1
+}
+
+# kids(i) — "complete" when every child run of i is, "failed:<id>" at the first failed one, else "".
+function kids(i,   j, s) {
+    for (j = 1; j <= nk[i]; j++) {
+        s = (kid[i, j] in kstate) ? kstate[kid[i, j]] : "running"
+        if (s == "failed") return "failed:" kid[i, j]
+        if (s != "complete") return ""
+    }
+    return "complete"
+}
+
+function settle(   i, changed, s) {
+    do {
+        changed = 0
+        for (i = 1; i <= nn[K]; i++) {
+            if (st[i] != "" || waiting(i) != "") continue
+            if (!whenok(i)) { st[i] = "skipped"; emit("S\t" nid[K, i] "\t" attr[K, i, "when"]); changed = 1; continue }
+            if (!nest(i)) continue
+            if (!nk[i]) { if (spawn(i)) changed = 1; continue }
+            s = kids(i)
+            if (s == "complete") {
+                st[i] = "done"; val[i] = nk[i] " child runs complete"
+                emit("R\t" nid[K, i] "\tdone\t" val[i]); changed = 1
+            } else if (s != "") {
+                sub(/^failed:/, "", s)
+                failnode(i, s " failed"); emit("R\t" nid[K, i] "\tfail\t" s " failed"); changed = 1
+            }
+        }
+    } while (changed)
+}
+
+function runstate(   i, all, esc) {
+    all = 1; esc = 0
+    for (i = 1; i <= nn[K]; i++) {
+        if (st[i] == "failed") return "failed"
+        if (st[i] == "escalated") esc = 1
+        if (!isterm(i)) all = 0
+    }
+    return all ? "complete" : (esc ? "escalated" : "running")
+}
+
+function ready(i) { return st[i] == "" && waiting(i) == "" && !nk[i] }
+
+function shown(i) {
+    if (st[i] == "answered") return "answer:" val[i]
+    if (st[i] == "approved") return "approve:" val[i]
+    if (st[i] != "") return st[i]
+    if (nk[i]) return "running"
+    return ready(i) ? "ready" : "open"
+}
+
+# what(i) — "question L2", "map -> child, per item", "approval L0, by user".
+function what(i,   kd, l, s) {
+    kd = kind(K, i); l = attr[K, i, "level"]
+    if (kd == "approval" && l == "") l = "L0"
+    s = kd (l == "" ? "" : " " l)
+    if (nest(i)) s = s " -> " attr[K, i, "run"] (kd == "map" ? ", per item" : "")
+    if (kd == "approval" && attr[K, i, "by"] != "") s = s ", by " attr[K, i, "by"]
+    return s
+}
+
+function header(   j, s) {
+    print "run: " runfm["run"]
+    print "process: " pid[K] " " pver[K] (runfm["parent"] == "" ? "" : "  (child of " runfm["parent"] ")")
+    print "state: " runstate()
+    s = ""
+    for (j = 1; j <= ninput; j++) s = s (j > 1 ? ", " : "") inorder[j] "=" inval[inorder[j]]
+    if (s != "") print "inputs: " s
+}
+
+# dflt(i) — the default that holds now: the first alternative whose condition is true; "" when none.
+function dflt(i,   n, j, DV, DC) {
+    n = defaults(attr[K, i, "default"], DV, DC)
+    for (j = 1; j <= n; j++) if (condok(DC[j])) return DV[j]
+    return ""
+}
+
+function detail(i,   key, a, b, j, v) {
+    split("options default run done out on-fail", key, " ")
+    for (j = 1; j <= 6; j++) {
+        v = (key[j] == "default") ? dflt(i) : attr[K, i, key[j]]
+        if (v != "" && !(key[j] == "run" && nest(i))) print "  " key[j] ": " v
+    }
+    a = 1; b = ntext[K, i]
+    while (a <= b && text[K, i, a] ~ /^[ ]*$/) a++
+    while (b >= a && text[K, i, b] ~ /^[ ]*$/) b--
+    for (j = a; j <= b; j++) print "  > " text[K, i, j]
+}
+
+function kidlines(i, ind,   j, id) {
+    for (j = 1; j <= nk[i]; j++) {
+        id = kid[i, j]
+        print ind id " (" ((id in kstate) ? kstate[id] : "running") ")" ((id in kdigest) && kdigest[id] != "" ? ": " kdigest[id] : "")
+    }
+}
+
+# digest() — what the AI has done in this run so far, in order: "bump answer:major, version done, each running".
+function digest(   t, n, i, s) {
+    n = order(K); s = ""
+    for (t = 1; t <= n; t++) {
+        i = ord[K, t]
+        if ((ai(K, i) || nest(i)) && shown(i) != "ready" && shown(i) != "open") s = s (s == "" ? "" : ", ") nid[K, i] " " shown(i)
+    }
+    return s
+}
+
+# covers(i) — an approval's digest: the AI nodes it covers here, then each covered child run.
+function covers(i,   A, t, n, x, s) {
+    ancestors(K, i, A)
+    n = order(K); s = ""
+    for (t = 1; t <= n; t++) {
+        x = ord[K, t]
+        if ((x in A) && ai(K, x)) s = s (s == "" ? "" : ", ") nid[K, x] " " shown(x)
+    }
+    if (s != "") print "  covers: " s
+    for (t = 1; t <= n; t++) {
+        x = ord[K, t]
+        if ((x in A) && nk[x]) kidlines(x, "  child ")
+    }
+}
+
+function shownext(   i, t, n, any) {
+    header()
+    if (runstate() == "failed") {
+        for (i = 1; i <= nn[K]; i++) if (st[i] == "failed")
+            print "failed: " nid[K, i] (whyf[i] == "" ? "" : " — " whyf[i]) " (on-fail: " onfail(i) ")"
+        return
+    }
+    if (runstate() == "complete") { print "complete: nothing left to do"; return }
+    n = order(K); any = 0
+    for (t = 1; t <= n; t++) {
+        i = ord[K, t]
+        if (st[i] == "escalated") { any = 1; print "escalated " nid[K, i] " (" what(i) ") — failed: " whyf[i] "; a human decides: record done or fail"; detail(i) }
+        else if (st[i] == "" && nk[i]) { any = 1; print "running " nid[K, i] " (" what(i) ") — drive each child run with next <child id>"; kidlines(i, "  ") }
+        else if (ready(i)) {
+            any = 1; print "ready " nid[K, i] " (" what(i) ")"; detail(i)
+            if (kind(K, i) == "approval") covers(i)
+        }
+    }
+    if (!any) print "waiting: nothing is ready"
+}
+
+function showstatus(   t, n, i) {
+    header()
+    n = order(K)
+    for (t = 1; t <= n; t++) {
+        i = ord[K, t]
+        print row("", onum[K, t], K, i, shown(i))
+        if (nk[i]) kidlines(i, "           child ")
+    }
+}
+
+function refuse(msg) { print msg; exit 1 }
+
+function check(   i, kd, s, m, opts, x, found, v, j) {
+    s = runstate()
+    if (s == "failed" || s == "complete") refuse("the run is " s)
+    if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])
+    i = ni[K, NODE]; kd = kind(K, i); v = VALUE
+    if (isterm(i)) refuse(NODE " is already " st[i])
+    if (st[i] == "escalated" && EVENT != "done" && EVENT != "fail") refuse(NODE " is escalated: record done or fail")
+    if ((s = waiting(i)) != "") refuse(NODE " is not ready: it needs " s)
+    if (nest(i) && st[i] != "escalated") {
+        s = ""; for (j = 1; j <= nk[i]; j++) s = s (j > 1 ? ", " : "") kid[i, j]
+        refuse(NODE " runs as child runs (" s "): record into them")
+    }
+    if (kd == "question" && EVENT != "answer") refuse(NODE " is a question: record answer <value>")
+    if (kd == "approval" && EVENT != "approve") refuse(NODE " is an approval: record approve <outcome>")
+    if (kd != "question" && kd != "approval" && EVENT != "done" && EVENT != "fail") refuse(NODE " is a" (kd == "action" ? "n " : " ") kd ": record done or fail")
+    if (kd == "question" || kd == "approval") {
+        m = splitopts(attr[K, i, "options"], opts)
+        if (kd == "approval" && !m && v == "") v = "accepted"
+        if (v == "") refuse(NODE " needs a value" (m ? ": one of " attr[K, i, "options"] : ""))
+        if (m) {
+            found = 0
+            for (x = 1; x <= m; x++) if ((opts[x] "") == (v "")) found = 1
+            if (!found) refuse(v " is not one of " attr[K, i, "options"])
+        }
+    }
+    print v
+}
+
+# reach(k) — print the file of k and of every process its call/map nodes run, each once.
+function reach(k,   i, c) {
+    if (k in reached) return
+    reached[k] = 1
+    print "F\t" pfile[k]
+    for (i = 1; i <= nn[k]; i++) if ((c = runs(k, i))) reach(c)
+}
+
+END {
+    build()
+    if (MODE == "start") {
+        if (!((ROOT "") in pk)) { print "no process " ROOT " in the definitions"; exit 1 }
+        reach(pk[ROOT ""])
+        n = splitlist(pins[pk[ROOT ""]], tmp)
+        for (j = 1; j <= n; j++) print "I\t" tmp[j]
+        exit 0
+    }
+    if (!((runfm["process"] "") in pk)) { print "the run's snapshot has no process " runfm["process"]; exit 1 }
+    K = pk[runfm["process"] ""]
+    apply(); settle()
+    if (MODE == "settle") { for (j = 1; j <= nout; j++) print outl[j]; exit 0 }
+    if (MODE == "state") { print runstate(); exit 0 }
+    if (MODE == "summary") { print runstate() "\t" digest(); exit 0 }
+    if (MODE == "next") { shownext(); exit 0 }
+    if (MODE == "status") { showstatus(); exit 0 }
+    if (MODE == "check") { check(); exit 0 }
+    print "run.awk: unknown mode " MODE; exit 2
+}

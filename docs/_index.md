@@ -10,6 +10,7 @@ description: This repository's own docs: user guides and the README picture.
 ### Sub-folders
 - [`guides/`](guides/_index.md) — User guides for the plugins, one folder per language, with the PDF build (build.sh).
 - [`images/`](images/_index.md) — Pictures used by the root README.
+- [`process/`](process/_index.md) — The process-lifecycle idea: its vision and agreed decisions, and the paper prototype it was tried on.
 
 ### Documents
 - _(none)_

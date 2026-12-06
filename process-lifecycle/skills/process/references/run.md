@@ -1,0 +1,109 @@
+# Running a process
+
+A **run** is one pass through a process. It remembers where it stopped, so it can be resumed in any later
+session. The definition format is in [`format.md`](format.md).
+
+## Where things live
+
+| What | Default | Key in `.process-lifecycle.json` |
+|---|---|---|
+| Definitions | `<project>/processes/` | `definitions` |
+| Runs | `<project>/.process-lifecycle/runs/` | `runs` |
+
+The project is `$CLAUDE_PROJECT_DIR`, else the git top level, else the current directory. Both keys are
+optional; a relative path is relative to the project. Nothing is written outside the project, and HOME is
+never needed. Committing runs is the project's choice.
+
+## A run is a directory
+
+```
+<runs>/<process>-<YYYYMMDD-HHMMSS>/
+├── run.md     frontmatter (run, process, version, started) and the log
+└── defs/      a copy of every definition the run can reach, taken at start
+```
+
+- **Pinned.** The run reads only its `defs/`. Editing a definition later never changes a run that has
+  already started.
+- **The log is the state.** `run.md` has an append-only table: `| time | node | event | value | by |`.
+  Every view is derived from it, so the directory alone is enough to resume. Never edit a row; record a
+  new one.
+
+## Commands
+
+```
+process.sh start <process> [name=value]...      lint the reachable definitions, copy them, log the inputs
+process.sh next <run>                           what to do now
+process.sh record <run> <id> <event> [value] [--by who]
+process.sh status <run>                         every step with its state
+process.sh runs                                 every run with its state
+```
+
+`start` refuses a process that does not pass `lint`, an unknown input, and a missing one. A sub-process
+whose AI steps are approved only by its caller cannot be started on its own. Start the caller, or give the
+sub-process an approval of its own.
+
+## Events
+
+| Step kind | Event | Value |
+|---|---|---|
+| `question` | `answer` | required; one of `options` when it has them |
+| `approval` | `approve` | the outcome: one of `options`, or `accepted` when it has none |
+| `action`, `call`, `map` | `done` or `fail` | optional note; for `fail`, the reason |
+
+A step is recorded once, and only when every step it `needs` is finished. A value is one line, with no `|`.
+`--by` says who decided: `user` for the user, a person's name, or nothing for the session itself.
+
+## States
+
+A step is `open` (waiting for what it needs), `ready`, then one of the following:
+- `done`
+- `answer:<value>`
+- `approve:<value>`
+- `skipped`
+- `failed`
+- `escalated`
+
+- **`when`.** It is evaluated once every step the node needs is finished. A false one logs `skip` with
+  the condition, and the step counts as finished. `and` binds tighter than `or`. A ref to a skipped
+  question has no answer, so `=` is false and `!=` is true.
+- **`on-fail`.**
+  - `fail` (the default) ends the run as `failed`.
+  - `retry N` leaves the step ready until it has failed N+1 times.
+  - `escalate` parks it as `escalated` until a human records `done` (go on) or `fail` (the run fails).
+- **The run** is one of the following:
+  - `failed` if any step failed;
+  - `complete` when every step is finished;
+  - `escalated` while a step waits for a human;
+  - otherwise `running`.
+
+## Child runs
+
+When a `call` or `map` step is ready, it starts its child runs: one for a call, one per item for a map.
+- **Id.** A child run is an ordinary run with the id `<run>.<step>` (call) or `<run>.<step>-<n>` (map).
+- **Snapshot.** It gets a copy of the parent's `defs/`, so it is pinned to the version the parent started with.
+- **Frontmatter.** It names its `parent` and the step that started it.
+- **Parent log.** The parent logs a `spawn` row for it.
+
+The step shows as `running` until every child is `complete`; then it is logged `done`. When a child
+fails, the step is logged `fail` and its `on-fail` applies. A call/map step is never recorded by hand,
+except to resolve an `escalate`.
+
+An approval's `next` shows what it covers:
+- `covers:` lists the AI steps above it in this run, with their results;
+- one `child` line per covered child run gives that run's state and its AI results.
+
+That is what the human approves.
+
+## Driving a run (for Claude)
+
+1. `next` → for a `running` call/map, drive each child run it lists the same way (`next <child id>`); for
+   each ready step:
+   - **L4:** run its `run:` script.
+   - **L1–L3:** do the work, as the instruction says.
+   - **L0 and approvals:** ask the human. With `options`, use your question tool: the options are the
+     choices, and the `default` that `next` printed comes first, marked recommended. Without options,
+     ask in text and offer the default. An L2 question is the same, but you propose the answer.
+2. `record` the result. Use `--by user` when the user decided.
+3. Repeat until `next` says `complete`, `failed` or `escalated`.
+
+The scripts never execute a step's `run:` themselves. They only read the run and append to it.

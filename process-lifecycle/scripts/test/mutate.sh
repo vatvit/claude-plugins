@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# mutate.sh — proof that the suites can fail: break the code one way at a time, in a copy, and expect a
+# suite to go red. Not part of all.sh (it runs the suites itself, many times). Run after changing code
+# or tests:   bash process-lifecycle/scripts/test/mutate.sh
+# Prints `killed` or `SURVIVED` per mutation; exit 1 when any survives.
+src="$(cd "$(dirname "$0")/../.." && pwd)"
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+survived=0
+
+# replace <file> <old> <new> — literal, first occurrence; fails when <old> is absent. No backslashes
+# in <old>/<new>: awk -v would read them as escapes.
+replace() {
+    awk -v old="$2" -v new="$3" '
+        !done && (p = index($0, old)) { $0 = substr($0, 1, p - 1) new substr($0, p + length(old)); done = 1 }
+        { print }
+        END { exit !done }' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
+try() { # try <name> <script file> <old> <new>
+    local m="$work/m"
+    rm -rf "$m"; cp -R "$src" "$m"
+    replace "$m/scripts/$2" "$3" "$4" || { echo "BROKEN    $1 (target not found in $2)"; survived=1; return; }
+    local t red=0
+    for t in "$m"/scripts/test/*.test.sh; do
+        case "$t" in */standalone.test.sh) continue ;; esac
+        bash "$t" > /dev/null 2>&1 || red=1
+    done
+    if [ "$red" = 1 ]; then echo "killed    $1"; else echo "SURVIVED  $1"; survived=1; fi
+}
+
+try "no cycle report"           lint.awk  'if (first) err(k, first'          'if (0) err(k, first'
+try "outside coverage ignored"  lint.awk  '!covered[k, i] && !outside(k)'    '!covered[k, i]'
+try "when-order dropped"        lint.awk  'if (!(r in A)) err'               'if (0) err'
+try "approval size off"         lint.awk  'if (cnt > MAXAPPROVAL)'           'if (0)'
+try "depth off"                 lint.awk  'if (!caller && d > MAXDEPTH)'     'if (0)'
+try "fence not honoured"        parse.awk 'fence { if'                       'fence && 0 { if'
+try "comment kept"              parse.awk 'sub(/[ ]+#.*$/, "", v)'           'v = v'
+try "layers flat"               graph.awk 'lay[k, i] = m + 1;'               'lay[k, i] = 1;'
+try "map child not expanded"    show.awk  'else proc(ind "      ", c)'       'else print ""'
+try "dir keeps non-definitions" lib.sh    'if pl_is_definition "$f"; then'   'if true; then'
+try "when = ignores value"      run.awk   'return has && (a "") == (V[t] "")' 'return has'
+try "and read as or"           run.awk   'cur = cur && term(t'              'cur = cur || term(t'
+try "default ignores answers"   run.awk   'if (condok(DC[j])) return'        'if (1) return'
+try "default cond unchecked"    lint.awk  'if (DC[y] != "") checkcond'       'if (0) checkcond'
+try "when never skips"          run.awk   'if (!whenok(i)) {'                'if (0) {'
+try "retry counts nothing"      run.awk   '(fails[i] > n + 0)'               '(fails[i] > 0)'
+try "record ignores needs"      run.awk   'if ((s = waiting(i)) != "") refuse' 'if (0) refuse'
+try "any answer accepted"       run.awk   'if (!found) refuse(v'             'if (0) refuse(v'
+try "run reads live defs"       process.sh 'pl_collect "$d/defs"'            'pl_collect "$(pl_defs_dir)"'
+try "missing input accepted"    process.sh 'given "$name" "$@" ||'           'true ||'
+try "map spawns one child"      run.awk   'for (j = 1; j <= m; j++) {'       'for (j = 1; j <= 1; j++) {'
+try "item not passed"           run.awk   'v = (ins[y] == ev) ? items[j] :'  'v = (0) ? items[j] :'
+try "parent done before kids"   run.awk   'if (s != "complete") return ""'   'if (0) return ""'
+try "failed child ignored"      run.awk   'if (s == "failed") return'        'if (0) return'
+try "child reads live defs"     process.sh 'cp -R "$1/defs" "$c/defs"'       'cp -R "$(pl_defs_dir)" "$c/defs"'
+try "child-input unchecked"     lint.awk  'err(k, i, "run", "child-input"'   'if (0) err(k, i, "run", "child-input"'
+try "map retry allowed"         lint.awk  'f ~ /^retry/)'                    'f ~ /^never/)'
+
+exit $survived

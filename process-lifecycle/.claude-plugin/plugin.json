@@ -1,0 +1,11 @@
+{
+  "name": "process-lifecycle",
+  "description": "Write any process down as steps Claude can drive: a graph of questions, actions and approvals, nested into sub-processes, each step marked human, AI or script, so the algorithmic parts can become scripts.",
+  "version": "0.4.0",
+  "author": {
+    "name": "Vat",
+    "url": "https://github.com/vatvit"
+  },
+  "license": "MIT",
+  "keywords": ["process", "process-definition", "sub-process", "steps", "approval", "automation-ladder", "ai-driven", "lint", "process-run"]
+}

@@ -1,0 +1,54 @@
+# CLAUDE.md — process-lifecycle
+
+Guidance for working on this plugin. The repo-level rules (bash 3.2, BSD + GNU, no `sed -i`, awk traps,
+plugin independence, Without HOME) are in the root `CLAUDE.md` and apply here in full.
+
+## What it is
+
+A process is a definition file: a graph of nodes with `needs`; the order is derived. The vision and the
+decisions behind it are in the repo's `docs/process/vision.md`; the user-facing format is
+`skills/process/references/format.md`, the single source for both the skill and `lint`.
+
+## Layout
+
+```
+process-lifecycle/
+├── .claude-plugin/plugin.json
+├── skills/process/
+│   ├── SKILL.md
+│   └── references/
+│       ├── format.md            the definition format + every lint rule
+│       └── run.md               runs: where they live, events, states
+└── scripts/
+    ├── process.sh               the one entry point: lint, show, start, next, record, status, runs
+    ├── lib.sh                   sourced by process.sh: files, parsing, config, project root, lock
+    ├── parse.awk                the only reader of the markdown → tab-separated records
+    ├── graph.awk                loads records; layers, ancestors, coverage — shared by lint and show
+    ├── lint.awk                 the rules
+    ├── show.awk                 the derived order
+    ├── run.awk                  a run's state from its snapshot + log: next, status, check, settle
+    └── test/                    *.test.sh, helpers.sh, all.sh, mutate.sh, fixtures/
+```
+
+## Invariants
+
+- **Only `parse.awk` reads markdown.** A new key or syntax is parsed there and reaches the rest as records.
+- **Graph logic lives once, in `graph.awk`.** `lint.awk` and `show.awk` are run with it (`awk -f graph.awk -f …`);
+  a function both need goes there, never into one of them.
+- **A run's log is its only state.** run.awk derives everything from `run.md`; process.sh only appends rows,
+  under the run's mkdir lock, after `check` accepted them. Never add a second state file.
+- **The scripts never execute a step's `run:`.** Claude does; a script that ran it would execute data.
+- **Ids and values compare as strings** (`(x "") == y`): an id can look like a number.
+- **`show` and `status` print ASCII only** (one `row()` in graph.awk), so `%-16s` columns line up on awks that count bytes.
+- **A rule is documented in `format.md` in the same change** that adds it to `lint.awk`, with its code.
+
+## Testing
+
+```bash
+bash process-lifecycle/scripts/test/all.sh                                            # host
+docker run --rm -v "$PWD":/w -w /w bash:5 bash process-lifecycle/scripts/test/all.sh  # container
+bash process-lifecycle/scripts/test/mutate.sh                                         # the suites can fail
+```
+
+Run all three after a change. `mutate.sh` breaks the code one way at a time in a copy; every mutation must
+be `killed`. A new rule gets a mutation there along with its test.
