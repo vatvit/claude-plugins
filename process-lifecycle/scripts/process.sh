@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # process.sh — the one entry point of process-lifecycle.
 #
-#   process.sh lint <path>...              check definitions (files or directories); exit 1 on any error
-#   process.sh show <process> <path>...    print a process's derived order, call/map children expanded
+#   process.sh lint [path]...              check definitions (default: every library); exit 1 on any error
+#   process.sh show <process> [path]...    print a process's derived order, call/map children expanded
+#   process.sh libraries                   every definitions folder: name, processes, origin (.source.md)
 #   process.sh start <process> [name=value]...          start a run: snapshot, inputs; prints what is ready
 #   process.sh next <run>                               what to do now
 #   process.sh record <run> <id> <event> [value] [--by who]   log answer | approve | done | fail
@@ -17,20 +18,41 @@
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
 
+LIBS="" # file<TAB>library for the loaded definitions; empty when paths were given (one library, no name)
+
 load() { # load <path>... — records of every definition under the paths, in $TMPD/rec
     pl_collect "$@" > "$TMPD/files" || exit 1
+    LIBS=""
     pl_records "$TMPD/files" "$TMPD/rec" || pl_die "cannot parse the definitions"
 }
 
+load_map() { # load_map <map> — records of every file in a file<TAB>library map
+    cut -f1 "$1" > "$TMPD/files"
+    LIBS="$1"
+    pl_records "$TMPD/files" "$TMPD/rec" || pl_die "cannot parse the definitions"
+}
+
+load_libraries() { # load_libraries — every library of the project (definitions in .process-lifecycle.json)
+    local d name conf
+    pl_libraries > "$TMPD/libs" || exit 1
+    set --
+    while IFS="$TAB" read -r d conf name; do set -- "$@" "$d" "$name"; done < "$TMPD/libs"
+    pl_libmap "$TMPD/libmap" "$@"
+    load_map "$TMPD/libmap"
+}
+
 cmd_lint() {
-    [ $# -ge 1 ] || usage
-    load "$@"
-    awk -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/lint.awk" "$TMPD/rec" > "$TMPD/found" || pl_die "lint failed"
+    if [ $# -ge 1 ]; then load "$@"; else load_libraries; fi
+    lint_loaded
+}
+
+lint_loaded() { # the lint report of what was loaded; exit 1 on an error
+    awk -v LIBS="$LIBS" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/lint.awk" "$TMPD/rec" > "$TMPD/found" || pl_die "lint failed"
     LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n "$TMPD/found" | awk -F '\t' '{ print $1 ":" $2 ": " $3 }'
     local e w n
     e="$(grep -c "$(printf '\t')ERROR " "$TMPD/found" || true)"
@@ -41,10 +63,10 @@ cmd_lint() {
 }
 
 cmd_show() {
-    [ $# -ge 2 ] || usage
+    [ $# -ge 1 ] || usage
     local root="$1"; shift
-    load "$@"
-    awk -v ROOT="$root" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/show.awk" "$TMPD/rec"
+    if [ $# -ge 1 ]; then load "$@"; else load_libraries; fi
+    awk -v ROOT="$root" -v LIBS="$LIBS" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/show.awk" "$TMPD/rec"
 }
 
 # ---- runs ------------------------------------------------------------------------------------------
@@ -66,9 +88,9 @@ runawk() {
         if [ -f "${d%/*}/$c/run.md" ]; then printf '%s\t%s\n' "$c" "$(runawk "${d%/*}/$c" summary)" >> "$kids"
         else printf '%s\tmissing\t\n' "$c" >> "$kids"; fi
     done
-    pl_collect "$d/defs" > "$files" || exit 1
+    pl_snapmap "$d/defs" "$files.map"; cut -f1 "$files.map" > "$files"
     pl_records "$files" "$rec" || pl_die "cannot parse the run's snapshot"
-    awk -v MODE="$mode" -v LOG="$d/run.md" -v KIDS="$kids" -v VERS="$vers" -v NOW="$(date -u '+%Y-%m-%d %H:%M')" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
+    awk -v MODE="$mode" -v LIBS="$files.map" -v LOG="$d/run.md" -v KIDS="$kids" -v VERS="$vers" -v NOW="$(date -u '+%Y-%m-%d %H:%M')" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
 }
 
 # versions <run dir> — name<TAB>checksum for each input whose current value names a file in the project
@@ -148,23 +170,24 @@ given() { # given <name> <name=value>... — 0 when the name is among the inputs
 
 cmd_start() {
     [ $# -ge 1 ] || usage
-    local root="$1" defs runs a t f name id d n lintout; shift
-    defs="$(pl_defs_dir)"; runs="$(pl_runs_dir)"
+    local root="$1" defs runs a t f lib name id d n lintout ver; shift
+    defs="$(pl_defs_dir)" || exit 1; runs="$(pl_runs_dir)"
     [ -d "$defs" ] || pl_die "no definitions directory: $defs"
     for a in "$@"; do
         case "$a" in *=*) ;; *) pl_die "an input is name=value: $a" ;; esac
         clean_value value "${a#*=}"
     done
-    load "$defs"
-    awk -v MODE=start -v ROOT="$root" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$TMPD/rec" > "$TMPD/start" ||
+    load_libraries
+    awk -v MODE=start -v ROOT="$root" -v LIBS="$LIBS" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$TMPD/rec" > "$TMPD/start" ||
         pl_die "$(cat "$TMPD/start")"
     mkdir -p "$TMPD/defs"
-    while IFS="$TAB" read -r t f; do
+    while IFS="$TAB" read -r t f name lib; do
         [ "$t" = F ] || continue
-        name="$(awk -F '\t' -v f="$f" '$1 == "P" && ($2 "") == f { print $4; exit }' "$TMPD/rec")"
-        cp "$f" "$TMPD/defs/$name.md"
+        mkdir -p "$TMPD/defs${lib:+/$lib}" && cp "$f" "$TMPD/defs${lib:+/$lib}/$name.md" || pl_die "cannot write the snapshot"
     done < "$TMPD/start"
-    if ! lintout="$(bash "$0" lint "$TMPD/defs" 2>&1)"; then
+    pl_snapmap "$TMPD/defs" "$TMPD/snapmap"
+    load_map "$TMPD/snapmap"
+    if ! lintout="$(lint_loaded 2>&1)"; then
         printf '%s\n' "$lintout" >&2
         case "$lintout" in *"ERROR uncovered"*)
             echo "process-lifecycle: started on its own, a sub-process has no caller to approve its AI steps: start the process that calls it, or give it an approval of its own" >&2 ;;
@@ -179,15 +202,16 @@ cmd_start() {
         given "$name" "$@" || pl_die "$root needs input $name: start $root $name=<value>"
     done < "$TMPD/start"
     mkdir -p "$runs" || pl_die "cannot create $runs"
-    id="$root-$(date -u +%Y%m%d-%H%M%S)"; d="$runs/$id"; n=1
+    ver="$(awk -F '\t' '$1 == "V" { print $3; exit }' "$TMPD/start")"
+    root="$(awk -F '\t' '$1 == "V" { print $2; exit }' "$TMPD/start")"
+    id="$(printf '%s' "$root" | tr / -)-$(date -u +%Y%m%d-%H%M%S)"; d="$runs/$id"; n=1
     while ! mkdir "$d" 2>/dev/null; do
         n=$((n + 1)); [ "$n" -lt 100 ] || pl_die "cannot create a run in $runs"; d="$runs/$id-$n"
     done
     id="${d##*/}"
     mv "$TMPD/defs" "$d/defs" || pl_die "cannot write the run's snapshot in $d"
     {
-        printf -- '---\nrun: %s\nprocess: %s\nversion: %s\nstarted: %s\n---\n\n## Log\n\n' "$id" "$root" \
-            "$(awk -F '\t' -v r="$root" '$1 == "P" && ($4 "") == r { print $5; exit }' "$TMPD/rec")" "$(pl_now)"
+        printf -- '---\nrun: %s\nprocess: %s\nversion: %s\nstarted: %s\n---\n\n## Log\n\n' "$id" "$root" "$ver" "$(pl_now)"
         printf '| time | node | event | value | by |\n|---|---|---|---|---|\n'
     } > "$d/run.md"
     for a in "$@"; do logrow "$d" "${a%%=*}" input "${a#*=}" ""; done
@@ -281,6 +305,24 @@ cmd_ladder() {
         awk -v UP="$up" -v DOWN="$down" -v MIN="$min" -v FILTER="${1:-}" -f "$PL_SCRIPTS/ladder.awk"
 }
 
+# libraries — every library of the project: name, folder, how many processes, and its origin from the
+# folder's .source.md (read as data). A connected library is read-only unless its card says otherwise.
+cmd_libraries() {
+    local d conf name n src line v
+    pl_libraries > "$TMPD/libs" || exit 1
+    while IFS="$TAB" read -r d conf name; do
+        n="$(pl_collect "$d" | awk 'END { print NR }')"
+        line="${name:-(project)}  $conf  $n process"; [ "$n" = 1 ] || line="${line}es"
+        src="$d/.source.md"
+        v="$(pl_fm_key "$src" provider)"; [ -z "$v" ] || line="$line  $v"
+        v="$(pl_fm_key "$src" remote-url)"; [ -z "$v" ] || line="$line $v"
+        v="$(pl_fm_key "$src" writes)"; [ -n "$v" ] || { [ -z "$name" ] || v=never; }
+        [ -z "$v" ] || line="$line  writes $v"
+        v="$(pl_fm_key "$src" scope)"; [ -z "$v" ] || line="$line  scope $v"
+        printf '%s\n' "$line"
+    done < "$TMPD/libs"
+}
+
 cmd_runs() {
     local runs d s
     runs="$(pl_runs_dir)"
@@ -318,6 +360,7 @@ case "${1:-}" in
     redo) shift; cmd_redo "$@" ;;
     set) shift; cmd_set "$@" ;;
     ladder) shift; cmd_ladder "$@" ;;
+    libraries) shift; cmd_libraries "$@" ;;
     lint) shift; cmd_lint "$@" ;;
     show) shift; cmd_show "$@" ;;
     start) shift; cmd_start "$@" ;;

@@ -32,6 +32,9 @@ and which are already scripts.
   date or a check; `waits` lists what waits for whom across every run.
 - **Stale steps.** `redo` a step, `set` a new input, or edit a file an input names: only the steps
   built on it are worked again.
+- **Libraries.** Processes may come from several folders: the project's own, and the company's or a team's,
+  fetched by git or copied. Each is named, its processes are `<library>/<process>`, and `libraries` shows
+  where each came from (its `.source.md`).
 - **Ladder report.** `ladder` reads every run and names steps to move up the ladder (clean N runs in a
   row), down (often reworked), or questions always answered alike, with the evidence. A later session picks it up where it stopped, and a later edit of the
   definition never changes a run that has already started. Steps whose `when` is false are skipped and logged.
@@ -55,8 +58,8 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.7 is the epic's last slice: definitions are written, checked and run, with sub-processes, waits and stale steps,
-and a ladder report shows which steps could move up, down, or become scripts.
+0.8: definitions are written, checked and run, with sub-processes, waits and stale steps; a ladder report
+shows which steps could move up, down, or become scripts; and processes may come from several libraries.
 
 ## Upgrading
 

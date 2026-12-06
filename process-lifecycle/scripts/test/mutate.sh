@@ -46,7 +46,7 @@ try "when never skips"          run.awk   'if (!whenok(i)) {'                'if
 try "retry counts nothing"      run.awk   '(fails[i] > n + 0)'               '(fails[i] > 0)'
 try "record ignores needs"      run.awk   'if ((s = waiting(i)) != "") refuse' 'if (0) refuse'
 try "any answer accepted"       run.awk   'if (!found) refuse(v'             'if (0) refuse(v'
-try "run reads live defs"       process.sh 'pl_collect "$d/defs"'            'pl_collect "$(pl_defs_dir)"'
+try "run reads live defs"       process.sh 'pl_snapmap "$d/defs" "$files.map"' 'pl_snapmap "$(pl_defs_dir)" "$files.map"'
 try "missing input accepted"    process.sh 'given "$name" "$@" ||'           'true ||'
 try "map spawns one child"      run.awk   'for (j = 1; j <= m; j++) {'       'for (j = 1; j <= 1; j++) {'
 try "item not passed"           run.awk   'v = (ins[y] == ev) ? items[j] :'  'v = (0) ? items[j] :'
@@ -75,5 +75,14 @@ try "level change ignored"      ladder.awk 'if ((lv[k, j] "") == cur) { c++' 'if
 try "down threshold off"        ladder.awk 'rew * 100 >= DOWN * c'           'rew * 100 >= 100 * c'
 try "same ignores answers"      ladder.awk 'if ((vl[k, w[j]] "") != (vl[k, w[c - UP + 1]] "")) same = 0' 'same = same'
 try "config ignored"            process.sh 'up="$(threshold ladderUp 5)"'    'up="5"'
+
+try "bare run not in own lib"   graph.awk 'if (index(r, "/") == 0 && plib[k] != "")' 'if (0)'
+try "full id ignores library"   graph.awk 'pid[k] = (plib[k] == "" ? "" : plib[k] "/") $4' 'pid[k] = $4'
+try "no hint for bare id"       lint.awk  'elsewhere(attr[k, i, "run"]))'    '"")'
+try "same-named libs allowed"   lib.sh    'pl_die "two libraries named'       'echo "two libraries named'
+try "snapshot flattened"        process.sh 'mkdir -p "$TMPD/defs${lib:+/$lib}" && cp "$f" "$TMPD/defs${lib:+/$lib}/$name.md"' 'cp "$f" "$TMPD/defs/$name.md"'
+try "snapshot read flat"        lib.sh    '*/*) rel="${rel%/*}" ;;'          '*/*) rel="" ;;'
+try "connected lib writable"    process.sh '{ [ -z "$name" ] || v=never; }'  '{ :; }'
+try "list string ignored"       lib.sh    'else if (match(s, /^[ ]*:[ ]*"/))' 'else if (0)'
 
 exit $survived

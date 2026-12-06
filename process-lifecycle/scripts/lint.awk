@@ -118,7 +118,7 @@ function checkwait(k, i,   u, c) {
         err(k, i, "check", "check", "a check is a script with plain arguments: no ; & $ ` < > |")
 }
 
-function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, DV, DC, nd2, y) {
+function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, DV, DC, nd2, y, h) {
     if (!isid(nid[k, i])) err(k, i, "", "bad-id", "a node id is lowercase letters, digits and -")
     if (ni[k, nid[k, i]] != i) err(k, i, "", "dup-node", "a second node with this id (first on line " nline[k, ni[k, nid[k, i]]] ")")
 
@@ -145,7 +145,10 @@ function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, D
 
     if (kd == "call" || kd == "map") {
         if (attr[k, i, "run"] == "") err(k, i, "", "run", "a " kd " needs run: <process>")
-        else if (!runs(k, i)) err(k, i, "run", "run", "no process " attr[k, i, "run"] " among the given files")
+        else if (!runs(k, i)) {
+            h = (index(attr[k, i, "run"], "/") ? "" : elsewhere(attr[k, i, "run"]))
+            err(k, i, "run", "run", "no process " attr[k, i, "run"] (plib[k] == "" ? "" : " in library " plib[k]) " among the given files" (h == "" ? "" : "; a bare id is looked up in its own library only: did you mean " h "?"))
+        }
         checkchild(k, i)
     } else if (l == "L4" && attr[k, i, "run"] == "") {
         err(k, i, "", "run", "an L4 node is a script: run: <script>")
@@ -193,7 +196,7 @@ END {
     for (x = 1; x <= nf; x++) find(ffile[x], 1, "ERROR", "not-a-definition", ffile[x], "no process: in the frontmatter")
     for (k = 1; k <= np; k++) {
         if (pid[k] == "" || pver[k] == "") find(pfile[k], pline[k], "ERROR", "frontmatter", pid[k], "process and version are required")
-        if (!isid(pid[k])) find(pfile[k], pline[k], "ERROR", "bad-id", pid[k], "a process id is lowercase letters, digits and -")
+        if (!isid(pbare[k])) find(pfile[k], pline[k], "ERROR", "bad-id", pid[k], "a process id is lowercase letters, digits and -")
         if (pk[pid[k]] != k) find(pfile[k], pline[k], "ERROR", "dup-process", pid[k], "also defined in " pfile[pk[pid[k]]])
 
         cyc = ""; first = 0
@@ -207,7 +210,7 @@ END {
         d = depth(k)
         caller = 0
         for (q = 1; q <= np; q++) for (i = 1; i <= nn[q]; i++)
-            if (runs(q, i) && (attr[q, i, "run"] "") == pid[k]) caller = 1
+            if (runs(q, i) == k) caller = 1
         if (!caller && d > MAXDEPTH)
             find(pfile[k], pline[k], "WARN", "depth", pid[k], "call/map nest " d " processes deep — more than " MAXDEPTH)
     }

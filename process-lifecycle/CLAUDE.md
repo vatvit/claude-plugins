@@ -41,6 +41,10 @@ process-lifecycle/
 - **The scripts never execute a step's `run:`.** Claude does; a script that ran it would execute data.
 - **Ids and values compare as strings** (`(x "") == y`): an id can look like a number.
 - **`show` and `status` print ASCII only** (one `row()` in graph.awk), so `%-16s` columns line up on awks that count bytes.
+- **A library is data, never code** (PLUG-168). `pl_libraries` (lib.sh) is the one reader of `definitions`;
+  awk gets a file<TAB>library map (`LIBS`) and builds full ids in `graph.awk`; `resolve()` is the one place a
+  name becomes a process. A run's snapshot keeps the layout (`defs/<library>/`), so `pl_snapmap` rebuilds the
+  same map from the paths alone. Never add a search order across libraries: a bare id is its own library's.
 - **A rule is documented in `format.md` in the same change** that adds it to `lint.awk`, with its code.
 
 ## Testing

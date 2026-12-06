@@ -3,7 +3,8 @@
 # (id<TAB>state<TAB>digest, computed by process.sh). Both are read in BEGIN, so they never reach
 # graph.awk's loaders.
 #
-#   MODE=start    ROOT=<process>   F<TAB>file per reachable definition, I<TAB>name per input; exit 1 if none
+#   MODE=start    ROOT=<process>   F<TAB>file<TAB>bare id<TAB>library per reachable definition, V<TAB>full id<TAB>version,
+#                                  I<TAB>name per input; exit 1 if none
 #   MODE=settle   what the log is missing, one typed line each (process.sh appends or creates them):
 #                   S<TAB>node<TAB>condition                    a false `when` skips the node
 #                   R<TAB>node<TAB>event<TAB>value              a call/map finished: done or fail
@@ -440,15 +441,19 @@ function telemetry(   i, j, A, out, from, d, x) {
 function reach(k,   i, c) {
     if (k in reached) return
     reached[k] = 1
-    print "F\t" pfile[k]
+    print "F\t" pfile[k] "\t" pbare[k] "\t" plib[k]
     for (i = 1; i <= nn[k]; i++) if ((c = runs(k, i))) reach(c)
 }
 
 END {
     build()
     if (MODE == "start") {
-        if (!((ROOT "") in pk)) { print "no process " ROOT " in the definitions"; exit 1 }
+        if (!((ROOT "") in pk)) {
+            h = (index(ROOT, "/") ? "" : elsewhere(ROOT))
+            print "no process " ROOT " in the definitions" (h == "" ? "" : "; a bare id is the project's own: did you mean " h "?"); exit 1
+        }
         reach(pk[ROOT ""])
+        print "V\t" pid[pk[ROOT ""]] "\t" pver[pk[ROOT ""]]
         n = splitlist(pins[pk[ROOT ""]], tmp)
         for (j = 1; j <= n; j++) print "I\t" tmp[j]
         exit 0

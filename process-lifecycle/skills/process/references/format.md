@@ -62,7 +62,7 @@ is `[a, b]` or `a, b`. Options are `a | b | c`.
 | `level` | `question`, `action`: required | automation level, `L0`–`L4` (below) |
 | `needs` | all | node ids of this process, or its inputs, whose result this node uses |
 | `when` | all | the node runs only if this condition holds; otherwise it is skipped |
-| `run` | `call`, `map`: a process id; `L4`: the script | what is run |
+| `run` | `call`, `map`: a process id (bare: in this file's library; another library's by full id, `company/release`); `L4`: the script | what is run |
 | `each` | `map`, required | `<child input> in <list>`: the child input that gets each item, and the needed node or input holding the comma-separated list |
 | `options` | `question`, `approval` | the possible answers or outcomes |
 | `default` | `question` | the proposed answer; may depend on earlier answers (below) |
@@ -144,7 +144,7 @@ judgement: write it as a `question` node (it then becomes visible and approvable
 | `when-ref` | ERROR | the condition reads something that is not a question, an approval or an input |
 | `when-value` | ERROR | the value is not one of the read node's `options` |
 | `when-order` | ERROR | the condition reads a node this node does not (transitively) need |
-| `run` | ERROR | `call` / `map` without `run`, or naming a process not given to `lint`; an `L4` node without `run` |
+| `run` | ERROR | `call` / `map` without `run`, or naming a process not given to `lint` (a bare id is looked up in its own library only, with a hint naming the full ids it may mean); an `L4` node without `run` |
 | `each` | ERROR | a `map` without `each: <input> in <list>`, its list not in `needs`, or its input not an input of the child |
 | `child-input` | ERROR | a child's input that nothing fills: neither an input of the caller nor a node the call/map needs |
 | `by` | ERROR | an approval without `by` |

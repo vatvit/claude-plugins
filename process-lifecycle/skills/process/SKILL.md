@@ -1,6 +1,6 @@
 ---
 name: process
-description: Use when a process — any repeatable piece of work, not only software — is to be written down as steps Claude can drive, nested into sub-processes, with each step marked human, AI or script. Write or change a process definition, check it with lint, show its order, run it step by step and resume the run later. Activate on "describe a process", "write down the process", "process definition", "define the steps of the process", "sub-process", "break the process into sub-processes", "lint the process", "check the process definition", "is this process definition valid", "show the process", "in which order do the steps run", "approval coverage", "which steps does a human approve", "automation ladder", "which steps could be a script", "run the process", "start a process run", "next step of the process", "record the step", "resume the process run", "where did the process run stop", "process runs", "child run of the process", "sub-process run", "what waits for me in the processes", "who is the process waiting for", "process waiting for approval", "redo a step of the process", "the input changed, redo the process steps", "stale process steps", "which process steps could move up the ladder", "ladder report", "process telemetry", "process-lifecycle", or /process.
+description: Use when a process — any repeatable piece of work, not only software — is to be written down as steps Claude can drive, nested into sub-processes, with each step marked human, AI or script. Write or change a process definition, check it with lint, show its order, run it step by step and resume the run later. Activate on "describe a process", "write down the process", "process definition", "define the steps of the process", "sub-process", "break the process into sub-processes", "lint the process", "check the process definition", "is this process definition valid", "show the process", "in which order do the steps run", "approval coverage", "which steps does a human approve", "automation ladder", "which steps could be a script", "run the process", "start a process run", "next step of the process", "record the step", "resume the process run", "where did the process run stop", "process runs", "child run of the process", "sub-process run", "what waits for me in the processes", "who is the process waiting for", "process waiting for approval", "redo a step of the process", "the input changed, redo the process steps", "stale process steps", "which process steps could move up the ladder", "ladder report", "process telemetry", "process library", "connect a process library", "company processes", "team processes", "full process id", "process-lifecycle", or /process.
 ---
 
 # Process
@@ -21,8 +21,9 @@ process (`call`, `map`). Each `question` and `action` carries its level on the a
 
 | Argument | Does |
 |---|---|
-| `lint <path>...` | `bash <PLUGIN_ROOT>/scripts/process.sh lint <path>...` — files or directories; report every finding |
-| `show <process> <path>...` | `bash <PLUGIN_ROOT>/scripts/process.sh show <process> <path>...` — the derived order |
+| `lint [path]...` | `bash <PLUGIN_ROOT>/scripts/process.sh lint [path]...` — files or directories, default every library; report every finding |
+| `show <process> [path]...` | `bash <PLUGIN_ROOT>/scripts/process.sh show <process> [path]...` — the derived order |
+| `libraries` | `bash <PLUGIN_ROOT>/scripts/process.sh libraries` — every library and its origin |
 | `start <process> [name=value]...` | `bash <PLUGIN_ROOT>/scripts/process.sh start …` — then drive it, below |
 | `next`, `record`, `status <run>`; `runs`; `waits [who]`; `redo`, `set`; `ladder` | the same script; [`references/run.md`](references/run.md) |
 | _(none)_ | Help the user write or change a definition, below |
@@ -46,5 +47,14 @@ Any other argument: say which ones exist, and do nothing else.
 Start it, then repeat: `next`, do or ask what is ready, `record` the result. Stop at `complete`, `failed`
 or `escalated`, and tell the user which. To resume a run, run `runs`, then `next` on the run. The run
 directory is the memory, so nothing needs to be remembered between sessions.
+
+## Libraries
+
+Processes of a company or a team live in folders of their own, connected to the project as libraries
+([`references/run.md`](references/run.md), *Libraries*). To connect one: fetch it into the project (git
+clone, a copy from Drive, a hand copy), describe its origin in a `.source.md` (with remote-docs installed,
+its procedure; without it, the same keys by hand), and add the folder to `definitions`. Refer to its
+processes by full id. **Never change a connected library** unless `libraries` says `writes` other than
+`never`: propose the change to its owner, and update the copy when they release a new `version`.
 
 Definitions belong to the project and are committed with it: they are how the project works.

@@ -25,6 +25,9 @@ function proc(ind, k,   t, n) {
 
 END {
     build()
-    if (!((ROOT "") in pk)) { print "process-lifecycle: no process " ROOT " in the given files" > "/dev/stderr"; exit 1 }
+    if (!((ROOT "") in pk)) {
+        h = (index(ROOT, "/") ? "" : elsewhere(ROOT))
+        print "process-lifecycle: no process " ROOT " in the given files" (h == "" ? "" : "; a bare id is the project's own: did you mean " h "?") > "/dev/stderr"; exit 1
+    }
     proc("", pk[ROOT ""])
 }

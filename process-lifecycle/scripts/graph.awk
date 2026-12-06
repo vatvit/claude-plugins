@@ -2,8 +2,9 @@
 # show.awk share. Run as `awk -f graph.awk -f <consumer>.awk records`; the consumer's END calls
 # build() first.
 #
-# Processes are numbered k = 1..np in load order; pk[id] is the first k with that id (a duplicate is
-# reported by lint and otherwise ignored). Nodes of k are i = 1..nn[k] in file order; ni[k, id] is the
+# Processes are numbered k = 1..np in load order; pk[id] is the first k with that full id (a duplicate
+# is reported by lint and otherwise ignored). A process's full id is <library>/<id>, or the bare id in a
+# library with no name (the project's own). LIBS, when given, is a file of file<TAB>library. Nodes of k are i = 1..nn[k] in file order; ni[k, id] is the
 # first i with that id. attr[k, i, key] / aline[k, i, key] hold each key line's value and line.
 #
 # Every id, name and value is compared as a string (`(x "") == y`): an id may look like a number, and
@@ -14,14 +15,18 @@ BEGIN {
     MAXAPPROVAL = 20   # AI nodes one approval may cover before lint warns
     MAXDEPTH = 3       # call/map nesting levels before lint warns
     KNOWNKEYS = " kind level needs when run each options default by from until check done out on-fail "
+    while (LIBS != "" && (getline line < LIBS) > 0) { split(line, c, "\t"); libof[c[1]] = c[2] }
+    if (LIBS != "") close(LIBS)
 }
 
 $1 == "F" { nf++; ffile[nf] = $2; next }
 
 $1 == "P" {
     np++; k = np
-    pid[k] = $4; pfile[k] = $2; pline[k] = $3; pver[k] = $5; pins[k] = $6
-    if (!(($4 "") in pk)) pk[$4 ""] = k
+    plib[k] = (($2 "") in libof) ? libof[$2 ""] : ""
+    pbare[k] = $4; pid[k] = (plib[k] == "" ? "" : plib[k] "/") $4
+    pfile[k] = $2; pline[k] = $3; pver[k] = $5; pins[k] = $6
+    if (!((pid[k] "") in pk)) pk[pid[k] ""] = k
     curk[$2] = k
     n = splitlist($6, tmp); for (j = 1; j <= n; j++) pinput[k, tmp[j]] = 1
     next
@@ -90,8 +95,23 @@ function ai(k, i,   l, kd) {
 # runs(k, i) — the child process index a call/map node runs, 0 when none or not loaded.
 function runs(k, i,   r) {
     if (kind(k, i) != "call" && kind(k, i) != "map") return 0
-    r = attr[k, i, "run"] ""
+    return resolve(k, attr[k, i, "run"])
+}
+
+# resolve(k, r) — the process a name means inside process k's library: a bare id is in k's own library,
+# a name with / is a full id. 0 when there is none.
+function resolve(k, r) {
+    r = r ""
+    if (index(r, "/") == 0 && plib[k] != "") r = plib[k] "/" r
     return (r in pk) ? pk[r] : 0
+}
+
+# elsewhere(r) — the full ids of every process whose bare id is r, comma-separated: a hint for a bare
+# name that is not in the library it was looked up in.
+function elsewhere(r,   k, s) {
+    s = ""
+    for (k = 1; k <= np; k++) if ((pbare[k] "") == (r "") && pk[pid[k] ""] == k) s = s (s == "" ? "" : ", ") pid[k]
+    return s
 }
 
 # build() — resolve every node's `needs` (dep[k, i, j] = node index, 0 for an input or unknown name),
@@ -157,7 +177,7 @@ function outside(k,   q, i, any, ok) {
     outv[k] = 1; any = 0; ok = 1
     for (q = 1; q <= np; q++)
         for (i = 1; i <= nn[q]; i++)
-            if (runs(q, i) && (attr[q, i, "run"] "") == pid[k]) {
+            if (runs(q, i) == k) {
                 any = 1
                 if (!covered[q, i] && !outside(q)) ok = 0
             }

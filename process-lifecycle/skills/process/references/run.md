@@ -7,19 +7,45 @@ session. The definition format is in [`format.md`](format.md).
 
 | What | Default | Key in `.process-lifecycle.json` |
 |---|---|---|
-| Definitions | `<project>/processes/` | `definitions` |
+| Definitions | `<project>/processes/` | `definitions` (one folder, or a list: *Libraries* below) |
 | Runs | `<project>/.process-lifecycle/runs/` | `runs` |
 
 The project is `$CLAUDE_PROJECT_DIR`, else the git top level, else the current directory. Both keys are
 optional; a relative path is relative to the project. Nothing is written outside the project, and HOME is
 never needed. Committing runs is the project's choice.
 
+## Libraries
+
+Definitions may come from several folders, each a **library** with one origin and one owner: the
+project's own, and others connected to it (the company's, a team's), fetched by git, from Drive or copied
+by hand. Fetching is Claude's or the user's job; the plugin only reads local `.md` files.
+
+```json
+{ "definitions": ["processes", "lib/company", "lib/team"] }
+```
+
+- **The first folder is the project's own.** Its processes keep bare ids (`release`), so a project with one
+  folder works as before.
+- **Every other folder is named** by `name:` in its `.source.md`, else by its folder name. A name may
+  contain `/` (`acme/team-a`); its levels mean nothing to the plugin. Two libraries with one name are refused.
+- **A full id is `<library>/<process>`**: `company/release`, `acme/team-a/release`. One process id in two
+  libraries is no clash.
+- **A bare id means "in my own library"**: in a definition, the library its file is in; in `start` and `show`,
+  the project's own. Another library is always named in full. A bare id found only elsewhere gets a hint
+  with the full ids; nothing is searched, so nothing is silently shadowed.
+- **`.source.md` is read as data**, the same card remote-docs writes (`provider`, `remote-url`, `writes`,
+  `scope`); no plugin is needed for it. `libraries` lists every library with its origin. A connected library
+  is read-only (`writes: never`) unless its card says otherwise: change a process at its source and release
+  a new `version`, never in the copy.
+- `lint` and `show` with no path read every library together.
+
 ## A run is a directory
 
 ```
-<runs>/<process>-<YYYYMMDD-HHMMSS>/
+<runs>/<full id, / as ->-<YYYYMMDD-HHMMSS>/
 ├── run.md     frontmatter (run, process, version, started) and the log
-└── defs/      a copy of every definition the run can reach, taken at start
+└── defs/      a copy of every definition the run can reach, taken at start: the project's own at the
+               top, another library's under defs/<library>/
 ```
 
 - **Pinned.** The run reads only its `defs/`. Editing a definition later never changes a run that has
@@ -31,6 +57,7 @@ never needed. Committing runs is the project's choice.
 ## Commands
 
 ```
+process.sh libraries                            every library: name, folder, processes, origin
 process.sh start <process> [name=value]...      lint the reachable definitions, copy them, log the inputs
 process.sh next <run>                           what to do now
 process.sh record <run> <id> <event> [value] [--by who]
