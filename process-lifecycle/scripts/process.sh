@@ -11,12 +11,13 @@
 #   process.sh waits [who]                              what waits for someone or something, across runs
 #   process.sh redo <run> <id> [reason]                 the step and everything below it are worked again
 #   process.sh set <run> name=value                     change an input; the steps that read it are redone
+#   process.sh ladder [process]                         steps to move up or down the automation ladder
 #
 # The format and every lint rule: skills/process/references/format.md.
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
@@ -254,6 +255,32 @@ cmd_set() {
     echo "set: $a"
 }
 
+# threshold <key> <default> — a whole number from .process-lifecycle.json, or the default.
+threshold() {
+    local v
+    v="$(pl_json_str "$(pl_project)/.process-lifecycle.json" "$1")"
+    [ -n "$v" ] || v="$2"
+    case "$v" in *[!0-9]*) pl_die "$1 in .process-lifecycle.json is a whole number, not $v" ;; esac
+    printf '%s\n' "$v"
+}
+
+# ladder [process] — steps to move up or down the ladder, from every run's telemetry (ladder.awk).
+cmd_ladder() {
+    local runs d up down min
+    up="$(threshold ladderUp 5)" || exit 1; down="$(threshold ladderDown 30)" || exit 1; min="$(threshold ladderMin 3)" || exit 1
+    runs="$(pl_runs_dir)"
+    : > "$TMPD/tele"
+    if [ -d "$runs" ]; then
+        for d in "$runs"/*/; do
+            d="${d%/}"
+            [ -f "$d/run.md" ] || continue
+            runawk "$d" telemetry >> "$TMPD/tele" 2>/dev/null || true
+        done
+    fi
+    LC_ALL=C sort -t "$TAB" -k2,2 -k1,1 "$TMPD/tele" |
+        awk -v UP="$up" -v DOWN="$down" -v MIN="$min" -v FILTER="${1:-}" -f "$PL_SCRIPTS/ladder.awk"
+}
+
 cmd_runs() {
     local runs d s
     runs="$(pl_runs_dir)"
@@ -290,6 +317,7 @@ case "${1:-}" in
     waits) shift; cmd_waits "$@" ;;
     redo) shift; cmd_redo "$@" ;;
     set) shift; cmd_set "$@" ;;
+    ladder) shift; cmd_ladder "$@" ;;
     lint) shift; cmd_lint "$@" ;;
     show) shift; cmd_show "$@" ;;
     start) shift; cmd_start "$@" ;;

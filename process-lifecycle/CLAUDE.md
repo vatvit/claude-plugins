@@ -20,13 +20,14 @@ process-lifecycle/
 │       ├── format.md            the definition format + every lint rule
 │       └── run.md               runs: where they live, events, states
 └── scripts/
-    ├── process.sh               the one entry point: lint, show, start, next, record, status, runs, waits, redo, set
+    ├── process.sh               the one entry point: lint, show, start, next, record, status, runs, waits, redo, set, ladder
     ├── lib.sh                   sourced by process.sh: files, parsing, config, project root, lock
     ├── parse.awk                the only reader of the markdown → tab-separated records
     ├── graph.awk                loads records; layers, ancestors, coverage — shared by lint and show
     ├── lint.awk                 the rules
     ├── show.awk                 the derived order
-    ├── run.awk                  a run's state from its snapshot + log: next, status, check, settle
+    ├── run.awk                  a run's state from its snapshot + log: next, status, check, settle, telemetry
+    ├── ladder.awk               the ladder report over every run's telemetry
     └── test/                    *.test.sh, helpers.sh, all.sh, mutate.sh, fixtures/
 ```
 

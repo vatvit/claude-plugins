@@ -68,5 +68,12 @@ try "no new generation"         run.awk   '(gen[i] > 1 ? ".g" gen[i] : "")'  '("
 try "files not versioned"       process.sh '[ -f "$p/$v" ] || continue'      'continue'
 try "redo of nothing accepted"  run.awk   'if (st[i] == "" && !nk[i]) refuse' 'if (0) refuse'
 try "same value logged"         process.sh 'if [ "$v" = same ]; then'        'if false; then'
+try "rejection not rework"      run.awk   'if ((i in A) && !accepts(j))'     'if (0)'
+try "retry not rework"          run.awk   'out = (tfail[i] || nreset[i])'    'out = (nreset[i])'
+try "up ignores rework"         ladder.awk 'if (oc[k, w[j]] != "clean") ok = 0' 'ok = ok'
+try "level change ignored"      ladder.awk 'if ((lv[k, j] "") == cur) { c++' 'if (1) { c++'
+try "down threshold off"        ladder.awk 'rew * 100 >= DOWN * c'           'rew * 100 >= 100 * c'
+try "same ignores answers"      ladder.awk 'if ((vl[k, w[j]] "") != (vl[k, w[c - UP + 1]] "")) same = 0' 'same = same'
+try "config ignored"            process.sh 'up="$(threshold ladderUp 5)"'    'up="5"'
 
 exit $survived

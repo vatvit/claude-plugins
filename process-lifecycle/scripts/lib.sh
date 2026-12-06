@@ -43,7 +43,7 @@ pl_records() {
     awk -f "$PL_SCRIPTS/parse.awk" "${files[@]}" > "$2"
 }
 
-# pl_json_str <file> <key> — a string value from a flat JSON object; empty when the file or key is absent.
+# pl_json_str <file> <key> — a string (or bare whole number) from a flat JSON object; empty when the file or key is absent.
 pl_json_str() {
     [ -f "$1" ] || return 0
     awk -v key="$2" '{
@@ -52,6 +52,7 @@ pl_json_str() {
         p = index(s, "\"" key "\"")
         if (!p) exit
         s = substr(s, p + length(key) + 2)
+        if (match(s, /^[ ]*:[ ]*[0-9]+/)) { s = substr(s, 1, RLENGTH); sub(/^[ ]*:[ ]*/, "", s); print s; exit }
         if (!match(s, /^[ ]*:[ ]*"/)) exit
         s = substr(s, RLENGTH + 1)
         e = index(s, "\"")

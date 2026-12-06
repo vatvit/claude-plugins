@@ -39,6 +39,7 @@ process.sh runs                                 every run with its state
 process.sh waits [who]                          every ready step that waits for someone or something
 process.sh redo <run> <id> [reason]             the step and everything below it are worked again
 process.sh set <run> name=value                 change an input; the steps that read it are worked again
+process.sh ladder [process]                     steps to move up or down the automation ladder, with evidence
 ```
 
 `start` refuses a process that does not pass `lint`, an unknown input, and a missing one. A sub-process
@@ -135,6 +136,30 @@ generation in the id (`<run>.<step>.g2`, `<run>.<step>.g2-1`); the old ones stay
 
 An approval outcome such as `changes` resets nothing by itself. Ask the human which step to redo, then
 run `redo`.
+
+## The ladder report
+
+A step moves up or down the ladder on run data, not opinion. The log already holds the evidence: when
+each step became ready and got its result, its failures, its redos, and the outcome of the approval above
+it. `ladder` reads every run of the project (child runs included) and names the candidates:
+
+- **`up`.** An L1–L3 question or action that was clean in the last `ladderUp` runs, with the average
+  minutes it took. Clean means no fail, no redo, and every approval above it accepted. An approval
+  accepts when its outcome is `accepted` or the first of its `options`. From L3, the next step up is a script.
+- **`down`.** An L1–L4 step reworked in at least `ladderDown` percent of its runs, once it has
+  `ladderMin` runs. Reworked means failed (even if a retry then passed), redone, or an approval above it
+  asked for changes.
+- **`same`.** An L0–L2 question answered the same in the last `ladderUp` runs: make the answer its
+  default, or a rule.
+
+Evidence counts only the runs at the step's current level, so a step that was just moved starts afresh.
+The report proposes; a human changes `level` in the definition and releases a new version.
+
+| Threshold | Default | Key in `.process-lifecycle.json` |
+|---|---|---|
+| clean runs in a row to move up | 5 | `ladderUp` |
+| rework percent to move down | 30 | `ladderDown` |
+| runs before a step can move down | 3 | `ladderMin` |
 
 ## Driving a run (for Claude)
 

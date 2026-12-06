@@ -31,7 +31,9 @@ and which are already scripts.
   versions, and the approval above them shows a digest of what they did. A step can wait for a person, a
   date or a check; `waits` lists what waits for whom across every run.
 - **Stale steps.** `redo` a step, `set` a new input, or edit a file an input names: only the steps
-  built on it are worked again. A later session picks it up where it stopped, and a later edit of the
+  built on it are worked again.
+- **Ladder report.** `ladder` reads every run and names steps to move up the ladder (clean N runs in a
+  row), down (often reworked), or questions always answered alike, with the evidence. A later session picks it up where it stopped, and a later edit of the
   definition never changes a run that has already started. Steps whose `when` is false are skipped and logged.
 
 `show` prints one numbered line per layer of the order, with call/map children expanded below their step:
@@ -53,8 +55,8 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.6 writes, checks and runs definitions, sub-processes, waits and stale steps included. Still to come:
-- reporting which steps could become scripts.
+0.7 is the epic's last slice: definitions are written, checked and run, with sub-processes, waits and stale steps,
+and a ladder report shows which steps could move up, down, or become scripts.
 
 ## Upgrading
 

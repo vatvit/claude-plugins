@@ -16,6 +16,9 @@
 #   MODE=status   every node with its state
 #   MODE=check    NODE EVENT VALUE: the value to log on stdout, or the reason it is refused (exit 1)
 #   MODE=redo     NODE: refused (exit 1) when the node has nothing to redo
+#   MODE=telemetry  one line per question/action with a result: run<TAB>started<TAB>process<TAB>node<TAB>
+#                 level<TAB>kind<TAB>clean|rework<TAB>minutes<TAB>value — rework when it failed, was redone, or an
+#                 approval above it asked for changes (an outcome other than `accepted` or its first option)
 #   MODE=setcheck NAME VALUE: "same" or "new", refused (exit 1) when NAME is not an input
 #
 # VERS is a file of name<TAB>checksum for each input whose value names a file in the project. settle emits
@@ -43,7 +46,7 @@ BEGIN {
         split(line, c, "|")
         for (x = 2; x <= 6; x++) c[x] = trim(c[x])
         if (c[2] == "time" || c[2] ~ /^-+$/) continue
-        nlog++; lnode[nlog] = c[3]; levent[nlog] = c[4]; lval[nlog] = c[5]
+        nlog++; ltime[nlog] = c[2]; lnode[nlog] = c[3]; levent[nlog] = c[4]; lval[nlog] = c[5]
     }
     if (MODE != "start") close(LOG)
     while (KIDS != "" && (getline line < KIDS) > 0) {
@@ -116,7 +119,7 @@ function onfail(i,   f) { f = attr[K, i, "on-fail"]; return f == "" ? "fail" : f
 
 # failnode(i, why) — a failure of node i, by its on-fail.
 function failnode(i, why,   f, n) {
-    fails[i]++; whyf[i] = why; f = onfail(i)
+    fails[i]++; tfail[i]++; whyf[i] = why; f = onfail(i)
     if (st[i] == "escalated" || f == "fail") st[i] = "failed"
     else if (f == "escalate") st[i] = "escalated"
     else { n = f; sub(/^retry /, "", n); st[i] = (fails[i] > n + 0) ? "failed" : "" }
@@ -146,7 +149,7 @@ function uses(i, name,   L, n, j, R, O, V, C, DV, DC, m, y, c, e) {
 function reset(i, why,   j, A) {
     for (j = 1; j <= nn[K]; j++) {
         if (j != i) { ancestors(K, j, A); if (!(i in A)) continue }
-        st[j] = ""; val[j] = ""; fails[j] = 0; whyf[j] = ""; stale[j] = why
+        st[j] = ""; val[j] = ""; fails[j] = 0; whyf[j] = ""; stale[j] = why; nreset[j]++
         if (nk[j]) { gen[j] = (gen[j] ? gen[j] : 1) + 1; nk[j] = 0 }
     }
 }
@@ -169,9 +172,9 @@ function apply(   e, i, x) {
         if (!((K SUBSEP x) in ni)) continue
         i = ni[K, x]
         if (levent[e] == "reset") { reset(i, lval[e]); continue }
-        if (levent[e] == "done") { st[i] = "done"; val[i] = lval[e] }
-        else if (levent[e] == "answer") { st[i] = "answered"; val[i] = lval[e] }
-        else if (levent[e] == "approve") { st[i] = "approved"; val[i] = lval[e] }
+        if (levent[e] == "done") { st[i] = "done"; val[i] = lval[e]; rtime[i] = ltime[e] }
+        else if (levent[e] == "answer") { st[i] = "answered"; val[i] = lval[e]; rtime[i] = ltime[e] }
+        else if (levent[e] == "approve") { st[i] = "approved"; val[i] = lval[e]; rtime[i] = ltime[e] }
         else if (levent[e] == "skip") st[i] = "skipped"
         else if (levent[e] == "spawn") { nk[i]++; kid[i, nk[i]] = lval[e] }
         else if (levent[e] == "fail") failnode(i, lval[e])
@@ -397,6 +400,42 @@ function check(   i, kd, s, m, opts, x, found, v, j) {
     print v
 }
 
+# epoch(t) — seconds since 1970 of "YYYY-MM-DDTHH:MM:SSZ" (UTC; no mktime in BSD awk); 0 when malformed.
+function epoch(t,   y, m, d, a, era, yoe, doy, doe) {
+    if (t !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/) return 0
+    y = substr(t, 1, 4) + 0; m = substr(t, 6, 2) + 0; d = substr(t, 9, 2) + 0
+    if (m <= 2) y--
+    era = int(y / 400); yoe = y - era * 400
+    doy = int((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1
+    doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+    a = era * 146097 + doe - 719468
+    return a * 86400 + substr(t, 12, 2) * 3600 + substr(t, 15, 2) * 60 + substr(t, 18, 2)
+}
+
+# accepts(j) — 1 when approval j's outcome accepts: `accepted`, or the first of its options.
+function accepts(j,   O) {
+    if ((val[j] "") == "accepted") return 1
+    return splitopts(attr[K, j, "options"], O) && (O[1] "") == (val[j] "")
+}
+
+# telemetry() — see MODE=telemetry above.
+function telemetry(   i, j, A, out, from, d, x) {
+    for (i = 1; i <= nn[K]; i++) {
+        if (kind(K, i) != "question" && kind(K, i) != "action") continue
+        if (st[i] != "done" && st[i] != "answered") continue
+        out = (tfail[i] || nreset[i]) ? "rework" : "clean"
+        for (j = 1; j <= nn[K] && out == "clean"; j++) {
+            if (kind(K, j) != "approval" || st[j] != "approved") continue
+            ancestors(K, j, A)
+            if ((i in A) && !accepts(j)) out = "rework"
+        }
+        from = epoch(runfm["started"])
+        for (j = 1; j <= nd[K, i]; j++) if ((d = dep[K, i, j]) && epoch(rtime[d]) > from) from = epoch(rtime[d])
+        x = epoch(rtime[i]); x = (x && from && x >= from) ? int((x - from) / 60 + 0.5) : ""
+        print runfm["run"] "\t" runfm["started"] "\t" pid[K] "\t" nid[K, i] "\t" attr[K, i, "level"] "\t" kind(K, i) "\t" out "\t" x "\t" val[i]
+    }
+}
+
 # reach(k) — print the file of k and of every process its call/map nodes run, each once.
 function reach(k,   i, c) {
     if (k in reached) return
@@ -432,6 +471,7 @@ END {
     }
     if (MODE == "status") { showstatus(); exit 0 }
     if (MODE == "check") { check(); exit 0 }
+    if (MODE == "telemetry") { telemetry(); exit 0 }
     if (MODE == "redo") {
         if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])
         i = ni[K, NODE]

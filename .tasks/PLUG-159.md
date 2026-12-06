@@ -1,6 +1,6 @@
 ---
 title: "EPIC: process-lifecycle — any process described as steps that Claude drives, nested, moving from human to script"
-status: in-progress
+status: completed
 type: epic
 epic-name: process-lifecycle
 priority: medium
@@ -12,12 +12,12 @@ created: 2026-12-06 11:45
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 6 | architecture | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 11 | reflection | — | |
+| 1 | context | done | docs/process/vision.md, the paper prototype |
+| 2 | requirements | done | Goal, Scope, Success criteria; per-slice decisions in each sub-task |
+| 6 | architecture | done | process-lifecycle/CLAUDE.md (layout, invariants) |
+| 8 | subtasks | done | PLUG-160 … PLUG-166 |
+| 9 | implementation | done | 0.4.0 (slices 1–4), 0.5.0, 0.6.0, 0.7.0 |
+| 11 | reflection | done | format.md, run.md, README; vision status points to the README |
 
 ## Goal
 
@@ -54,6 +54,16 @@ in parallel sessions.
 - Works standalone (no sibling plugins), bash 3.2 + awk, BSD and GNU, without HOME.
 - Every slice ships with tests in Docker; the root `CLAUDE.md` and README list the plugin.
 
+## Result
+
+process-lifecycle 0.7.0, every slice shipped: format and lint, show, runs that resume from a log,
+call/map child runs, waits, stale steps, the ladder report. Success criteria met: the plugin-release
+prototype is a fixture that passes lint and is driven to its approval (run.test.sh); standalone,
+without-HOME and bash:5 suites green; mutate.sh 47/47 killed; root CLAUDE.md and README list the plugin.
+
+Still open in the vision (not part of this epic): connecting a library of definitions without git,
+where shared definitions live, recording other people's approvals without git.
+
 ## Current State
 
-Created 2026-12-06 from the vision discussion. Sub-tasks PLUG-160 … PLUG-166 filed (slice 1 … 7); none started.
+Completed 2026-12-06. Not pushed.
