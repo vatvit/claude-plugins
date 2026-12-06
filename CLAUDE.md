@@ -6,6 +6,15 @@ This file provides guidance to Claude Code when working in this repository.
 
 A multi-plugin collection for Claude Code. Each plugin lives in its own sub-directory with its own CLAUDE.md, hooks, scripts, and skills.
 
+## This Repo Is Public
+
+Everything committed here is published, and the history is not rewritten to take a slip back: a pushed
+mention stays public. **Be very careful.** Never name the user's other projects, clients, people, sessions
+or accounts anywhere in this repo — tasks, docs, tests, fixtures, comments, commit messages. That includes
+names hidden in **paths and identifiers**: a config dir, a container, a branch, a folder (a second account's
+`~/.claude-<name>` once leaked this way into two task files). Describe an incident generically ("another
+project", "a second account") and use neutral example names. Before a commit, read the diff for such names.
+
 ## Repository Structure
 
 ```

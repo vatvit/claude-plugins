@@ -20,7 +20,7 @@ epic: crew
 Seen twice on one machine with two crews sharing the slot queue (2026-11-03 and 2026-11-04):
 
 1. 12:39–19:56: a waiter started under crew 2.3.1 kept waiting after 2.4.0 was installed. `slot list` said "can start now" for hours. Killing the waiter and requeuing fixed it.
-2. 2026-11-04 00:45–01:01+: an exclusive slot (8 m) said "waiting · can start now". Its waiter process was alive: `slot.sh run exclusive 8 …`, crew **2.4.0**, started 00:50:53, from a second Claude config dir (`~/.claude-z3k/plugins/cache/…/crew/2.4.0`). No slot was running, and memory was 0 of the 22 GB budget. Every slot of both crews queued behind it.
+2. 2026-11-04 00:45–01:01+: an exclusive slot (8 m) said "waiting · can start now". Its waiter process was alive: `slot.sh run exclusive 8 …`, crew **2.4.0**, started 00:50:53, from a second Claude config dir (`~/.claude-work/plugins/cache/…/crew/2.4.0`). No slot was running, and memory was 0 of the 22 GB budget. Every slot of both crews queued behind it.
 
 So "can start now" in `slot list` and the waiter's own start check disagree. Case 2 is not a version mismatch. A plugin cache under a different config dir is the one difference visible from outside: a different state path, or a different user config such as `slotMemGB`?
 
@@ -35,7 +35,7 @@ The other crew's exclusive was still "can start now" about 9 hours later, and it
 
 ## Implementation (2026-11-04)
 
-Root cause: `_slots_no_pass` and `slots_plan` read `cfg slotMemGB`, which is per account, so two accounts' waiters computed different orders and each saw the other's slot first (the second account's waiter, ~/.claude-z3k). Fix: each row carries its requester's budget (field 13); `slots_budget` = max over the queue; the plan reads only the queue. Backstop: the waiter leaves its reason in `$CREW_HOME/slots.wait` on every poll (`_slot_wait_note`); a startable slot is `stuck` (plan field 18/19) when that note is newer than the last `slots.log` event, or when no event happened for `slotStuckMin` (10). A stuck slot keeps go=1 for its owner and holds nobody back; `slot list` shows `STUCK (…)`, `watch` reports `stuck:<id>` for any crew. `_start` computes the plan once instead of three times.
+Root cause: `_slots_no_pass` and `slots_plan` read `cfg slotMemGB`, which is per account, so two accounts' waiters computed different orders and each saw the other's slot first (the second account's waiter, ~/.claude-work). Fix: each row carries its requester's budget (field 13); `slots_budget` = max over the queue; the plan reads only the queue. Backstop: the waiter leaves its reason in `$CREW_HOME/slots.wait` on every poll (`_slot_wait_note`); a startable slot is `stuck` (plan field 18/19) when that note is newer than the last `slots.log` event, or when no event happened for `slotStuckMin` (10). A stuck slot keeps go=1 for its owner and holds nobody back; `slot list` shows `STUCK (…)`, `watch` reports `stuck:<id>` for any crew. `_start` computes the plan once instead of three times.
 
 Tests: queue.test.sh §PLUG-102: two crews with different user budgets get one order and the over-budget start is refused; a disagreeing waiter note makes the slot behind it start at once; no event for 11m makes it pass; the owner can still start a stuck slot; the waiter note appears while waiting and is gone after the run.
 

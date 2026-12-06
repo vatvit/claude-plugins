@@ -23,7 +23,7 @@ priority: medium
 
 ## Description
 
-The user runs several Claude accounts on one Mac (`~/.claude`, `~/.claude-z3k`, …). Each account
+The user runs several Claude accounts on one Mac (`~/.claude`, `~/.claude-work`, …). Each account
 installs plugins into its own `$CLAUDE_CONFIG_DIR/plugins/cache/…`, so each has its **own copy and
 version** of delay. delay's data is machine-wide by design: one queue, one registry, one window,
 one runner, and one root-owned installed copy in `/Library/Application Support/claude-delay/bin/`.
