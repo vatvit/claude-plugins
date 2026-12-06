@@ -83,6 +83,11 @@ try "same-named libs allowed"   lib.sh    'pl_die "two libraries named'       'e
 try "snapshot flattened"        process.sh 'mkdir -p "$TMPD/defs${lib:+/$lib}" && cp "$f" "$TMPD/defs${lib:+/$lib}/$name.md"' 'cp "$f" "$TMPD/defs/$name.md"'
 try "snapshot read flat"        lib.sh    '*/*) rel="${rel%/*}" ;;'          '*/*) rel="" ;;'
 try "connected lib writable"    process.sh '{ [ -z "$name" ] || v=never; }'  '{ :; }'
+try "request for any step"     run.awk   'if (kd != "question" && kd != "approval") refuse' 'if (0) refuse'
+try "request ignores readiness" run.awk   'if ((s = waiting(i)) != "") refuse(NODE " is not ready: it needs " s)' 'if (0) refuse(NODE)'
+try "request covers nothing"    run.awk   'if (kd == "approval") covers(i)'  'if (0) covers(i)'
+try "request without text"      run.awk   'for (j = a; j <= b; j++) { s = text' 'for (j = a; j < a; j++) { s = text'
+try "via dropped"               process.sh '[ -z "$via" ] || by='            '[ -n "$via" ] || by='
 try "list string ignored"       lib.sh    'else if (match(s, /^[ ]*:[ ]*"/))' 'else if (0)'
 
 exit $survived

@@ -32,6 +32,8 @@ and which are already scripts.
   date or a check; `waits` lists what waits for whom across every run.
 - **Stale steps.** `redo` a step, `set` a new input, or edit a file an input names: only the steps
   built on it are worked again.
+- **Other people.** `request` prints a self-contained text for a step that waits for someone, to send any
+  way; their answer is recorded with who gave it and where it came from (`--by anna --via mail`).
 - **Libraries.** Processes may come from several folders: the project's own, and the company's or a team's,
   fetched by git or copied. Each is named, its processes are `<library>/<process>`, and `libraries` shows
   where each came from (its `.source.md`).
@@ -58,8 +60,9 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.8: definitions are written, checked and run, with sub-processes, waits and stale steps; a ladder report
-shows which steps could move up, down, or become scripts; and processes may come from several libraries.
+0.9: definitions are written, checked and run, with sub-processes, waits and stale steps; a ladder report
+shows which steps could move up, down, or become scripts; processes may come from several libraries; and
+a step can be sent to another person as a request.
 
 ## Upgrading
 

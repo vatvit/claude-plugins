@@ -1,6 +1,6 @@
 ---
 title: "process-lifecycle: working with other people — request text, answers with their source, an exchange folder, local contacts"
-status: proposed
+status: in-progress
 priority: medium
 tags: ["process-lifecycle-plugin"]
 created: 2026-12-06 19:00
@@ -45,10 +45,33 @@ L0 person to person always works, a tool the session has (mail, chat) next, an e
   approves each sending, and to fall back to L0 (a drafted message the user sends).
 - Without git or signatures, `by:` is a claim backed by the folder's permissions; the docs say so.
 
+## Decisions
+
+Decided here (autonomous run; the user may revisit). Three slices, one release each, in this order:
+1. **Request and source.** `request <run> <step>` prints the text to send: process, run, step, what is
+   asked (the step's text), options, default, and for an approval what it covers; then how to answer.
+   `record … --by anna --via "mail 2026-12-06"` logs `anna via mail 2026-12-06` in the `by` column: the log
+   keeps its five columns, so old runs read unchanged.
+2. **Exchange folder.** `exchange` in `.process-lifecycle.json` (a local path, synced by anything).
+   `request --exchange` writes `<exchange>/<run>/<step>.request.md` (the owner's file); a respondent writes
+   `<exchange>/<run>/<step>.<who>.answer.md` with `value:` in its frontmatter. `next` and `waits` read
+   answers, validate them as `record` does, and log them `by <who> via exchange <file>`. A file already in
+   the log is never read again, so a later `redo` does not bring an old answer back; nothing is deleted.
+3. **Contacts.** Markdown files, one `### <who>` section of `key: value` lines per person. Layers, narrowest
+   first: the user's `${CLAUDE_CONFIG_DIR:-~/.claude}/process-lifecycle/contacts.md` (per account; skipped
+   when HOME is not usable), then the files listed in `contacts` in `.process-lifecycle.json`, in order
+   (project, team, company). Key by key, the first layer that sets it wins. `contact <who>` prints the
+   merged keys and the layer each came from. Nothing writes a contacts file.
+
 ## Depends on
 
 Nothing. Independent of PLUG-168 (different files except `process.sh` dispatch and `run.md`).
 
+## Progress
+
+- 2026-12-06 slice 1, process-lifecycle 0.9.0: `request <run> <step>` and `record --via`; people.test.sh
+  Q1–Q4, V1–V4 (red first); 5 mutations killed; docs run.md *Other people*, SKILL, README.
+
 ## Current State
 
-Filed 2026-12-06. Not started.
+Slice 1 committed (0.9.0). Next: slice 2, the exchange folder; then slice 3, contacts.

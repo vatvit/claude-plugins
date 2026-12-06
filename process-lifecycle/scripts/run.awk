@@ -373,6 +373,34 @@ function showstatus(   t, n, i) {
 
 function refuse(msg) { print msg; exit 1 }
 
+# request() — the text to send to whoever a ready question or approval waits for: self-contained, fit
+# to paste into any channel (mail, chat, a file in the exchange folder).
+function request(   i, kd, j, s, a, b, w) {
+    if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])
+    i = ni[K, NODE]; kd = kind(K, i)
+    if (isterm(i)) refuse(NODE " is already " st[i])
+    if ((s = waiting(i)) != "") refuse(NODE " is not ready: it needs " s)
+    if (kd != "question" && kd != "approval") refuse(NODE " is a" (kd == "action" ? "n " : " ") kd ": only a question or an approval is asked of someone")
+    w = who(i)
+    print "Request: " NODE " (" kd ") in " pid[K] " " pver[K] ", run " runfm["run"]
+    if (w != "") print "For: " w
+    s = ""
+    for (j = 1; j <= ninput; j++) s = s (j > 1 ? ", " : "") inorder[j] "=" inval[inorder[j]]
+    if (s != "") print "Context: " s
+    a = 1; b = ntext[K, i]
+    while (a <= b && text[K, i, a] ~ /^[ ]*$/) a++
+    while (b >= a && text[K, i, b] ~ /^[ ]*$/) b--
+    if (a <= b) print ""
+    for (j = a; j <= b; j++) { s = text[K, i, j]; sub(/^>[ ]?/, "", s); print s }
+    if (a <= b) print ""
+    if (kd == "approval") covers(i)
+    if (attr[K, i, "options"] != "") print "Options: " attr[K, i, "options"]
+    if ((s = dflt(i)) != "") print "Default: " s
+    if (attr[K, i, "options"] != "") print "Answer with one of: " attr[K, i, "options"]
+    else if (kd == "approval") print "Answer: accepted, or what has to change"
+    else print "Answer with your value."
+}
+
 function check(   i, kd, s, m, opts, x, found, v, j) {
     s = runstate()
     if (s == "failed" || s == "complete") refuse("the run is " s)
@@ -476,6 +504,7 @@ END {
     }
     if (MODE == "status") { showstatus(); exit 0 }
     if (MODE == "check") { check(); exit 0 }
+    if (MODE == "request") { request(); exit 0 }
     if (MODE == "telemetry") { telemetry(); exit 0 }
     if (MODE == "redo") {
         if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])

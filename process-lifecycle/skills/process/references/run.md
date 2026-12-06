@@ -60,7 +60,8 @@ by hand. Fetching is Claude's or the user's job; the plugin only reads local `.m
 process.sh libraries                            every library: name, folder, processes, origin
 process.sh start <process> [name=value]...      lint the reachable definitions, copy them, log the inputs
 process.sh next <run>                           what to do now
-process.sh record <run> <id> <event> [value] [--by who]
+process.sh record <run> <id> <event> [value] [--by who] [--via source]
+process.sh request <run> <id>                   the text to send to whoever a ready question or approval waits for
 process.sh status <run>                         every step with its state
 process.sh runs                                 every run with its state
 process.sh waits [who]                          every ready step that waits for someone or something
@@ -188,6 +189,21 @@ The report proposes; a human changes `level` in the definition and releases a ne
 | rework percent to move down | 30 | `ladderDown` |
 | runs before a step can move down | 3 | `ladderMin` |
 
+## Other people
+
+A step `from:` or `by:` someone other than the user waits for them. The run's log has **one writer**, its
+owner: their answer reaches it as a `record` with `--by <who>` and `--via <where it came from>`, logged in
+the `by` column as `anna via mail 2026-12-06`.
+
+Delivery climbs a ladder, like a step does; take the lowest rung that works for that person:
+- **L0, always.** `request <run> <step>` prints a self-contained text: the step, who it is for, the run's
+  inputs, the step's own text, the options and default, and for an approval what it covers. The user sends
+  it any way they like and passes the answer back; record it with `--via` naming the channel.
+- **A tool the session has** (mail, chat): Claude sends the same text and reads the reply, **each sending
+  approved by the user**. The scripts never touch the network.
+
+Without git or signatures, `--by` is a claim: it says who answered, it does not prove it.
+
 ## Driving a run (for Claude)
 
 1. `next` → for a `running` call/map, drive each child run it lists the same way (`next <child id>`); for
@@ -197,7 +213,8 @@ The report proposes; a human changes `level` in the definition and releases a ne
    - **L0 and approvals:** ask the human. With `options`, use your question tool: the options are the
      choices, and the `default` that `next` printed comes first, marked recommended. Without options,
      ask in text and offer the default. An L2 question is the same, but you propose the answer.
-   - **Waits:** run a `check`. A step that `waits for` a person, or a `waiting` time, is left as it is.
+   - **Waits:** run a `check`. A `waiting` time is left as it is. A step that `waits for` a person: offer to
+     send its `request` (*Other people* above), then leave it.
 2. `record` the result. Use `--by user` when the user decided.
 3. Repeat until `next` says `complete`, `failed` or `escalated`, or only waits are left. Then tell the
    user who or what the run waits for.

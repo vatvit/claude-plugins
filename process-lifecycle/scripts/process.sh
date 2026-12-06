@@ -6,7 +6,8 @@
 #   process.sh libraries                   every definitions folder: name, processes, origin (.source.md)
 #   process.sh start <process> [name=value]...          start a run: snapshot, inputs; prints what is ready
 #   process.sh next <run>                               what to do now
-#   process.sh record <run> <id> <event> [value] [--by who]   log answer | approve | done | fail
+#   process.sh record <run> <id> <event> [value] [--by who] [--via source]   log answer | approve | done | fail
+#   process.sh request <run> <id>                       the text to send to whoever a ready step waits for
 #   process.sh status <run>                             every step of the run with its state
 #   process.sh runs                                     every run with its state
 #   process.sh waits [who]                              what waits for someone or something, across runs
@@ -18,7 +19,7 @@
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
@@ -230,18 +231,30 @@ cmd_status() {
     runawk "$d" status
 }
 
+# request <run> <step> — the text to send to whoever a ready question or approval waits for.
+cmd_request() {
+    [ $# -eq 2 ] || usage
+    local d v
+    d="$(rundir "$1")" || exit 1
+    pl_lock "$d"; settle "$d"; pl_unlock "$d"
+    v="$(runawk "$d" request -v NODE="$2")" || pl_die "$v"
+    printf '%s\n' "$v"
+}
+
 cmd_record() {
     [ $# -ge 3 ] || usage
-    local d id="$2" event="$3" value="" by="" v
+    local d id="$2" event="$3" value="" by="" via="" v
     d="$(rundir "$1")" || exit 1; shift 3
     while [ $# -gt 0 ]; do
         case "$1" in
             --by) [ $# -ge 2 ] || usage; by="$2"; shift 2 ;;
+            --via) [ $# -ge 2 ] || usage; via="$2"; shift 2 ;;
             *) [ -z "$value" ] || pl_die "one value only: $1"; value="$1"; shift ;;
         esac
     done
     case "$event" in answer|approve|done|fail) ;; *) pl_die "unknown event $event: answer, approve, done or fail" ;; esac
-    clean_value value "$value"; clean_value "--by" "$by"
+    clean_value value "$value"; clean_value "--by" "$by"; clean_value "--via" "$via"
+    [ -z "$via" ] || by="${by:+$by }via $via"
     pl_lock "$d"
     settle "$d"
     v="$(runawk "$d" check -v NODE="$id" -v EVENT="$event" -v VALUE="$value")" || pl_die "$v"
@@ -366,6 +379,7 @@ case "${1:-}" in
     start) shift; cmd_start "$@" ;;
     next) shift; cmd_next "$@" ;;
     record) shift; cmd_record "$@" ;;
+    request) shift; cmd_request "$@" ;;
     status) shift; cmd_status "$@" ;;
     runs) shift; cmd_runs "$@" ;;
     *) usage ;;
