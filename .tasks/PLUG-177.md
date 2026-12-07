@@ -1,6 +1,6 @@
 ---
 title: "process-lifecycle: a document (Claude Artifact) on moving a client-facing team's process onto the new approach"
-status: proposed
+status: completed
 priority: medium
 tags: ["process-lifecycle-plugin"]
 created: 2026-12-07 14:22
@@ -10,17 +10,17 @@ created: 2026-12-07 14:22
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done |  |
+| 2 | requirements | done |  |
+| 3 | assessment | skipped | document task, no code |
+| 4 | poc | done | runs in the gitignored sandbox |
+| 5 | domain-lens | skipped | document task, no code |
+| 6 | architecture | skipped | document task, no code |
+| 7 | tests | skipped | document task, no code |
+| 8 | subtasks | skipped | document task, no code |
+| 9 | implementation | done |  |
+| 10 | tech-debt | skipped | document task, no code |
+| 11 | reflection | done |  |
 
 ## Description
 
@@ -54,3 +54,13 @@ PLUG-178.
 ## Depends on
 
 - PLUG-171 (0.12 iteration) committed.
+
+## Result
+
+- Claude Doc: https://claude.ai/artifact/Qwmbf1iYdK1jQB6CNqXiHd
+- Migration document: the actions in the order that worked in the sandbox, a before / after per part of the process.
+- Nothing of the working files is committed: they live in the gitignored sandbox.
+
+## Current State
+
+Completed. The doc is in the user's claude.ai account; changes to it are made there.

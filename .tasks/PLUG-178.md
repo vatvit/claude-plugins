@@ -1,6 +1,6 @@
 ---
 title: "process-lifecycle: a document (Claude Artifact) on splitting a client-facing process between two teams, with a BPMN swimlane diagram"
-status: proposed
+status: completed
 priority: medium
 tags: ["process-lifecycle-plugin"]
 created: 2026-12-07 14:22
@@ -10,17 +10,17 @@ created: 2026-12-07 14:22
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done |  |
+| 2 | requirements | done |  |
+| 3 | assessment | skipped | document task, no code |
+| 4 | poc | done | runs in the gitignored sandbox |
+| 5 | domain-lens | skipped | document task, no code |
+| 6 | architecture | skipped | document task, no code |
+| 7 | tests | skipped | document task, no code |
+| 8 | subtasks | skipped | document task, no code |
+| 9 | implementation | done |  |
+| 10 | tech-debt | skipped | document task, no code |
+| 11 | reflection | done |  |
 
 ## Description
 
@@ -74,3 +74,13 @@ with these outputs; a pointer back to the source run). Decide after the sandbox 
 ## Depends on
 
 - PLUG-171 (0.12 iteration) committed.
+
+## Result
+
+- Claude Doc: https://claude.ai/artifact/3AW1vWuHKPhFgFjshytasB
+- Two-team split: tried first in the gitignored sandbox (two libraries, lint 0 errors / 0 warnings in 8 processes, a scripted run of two clients through one iteration: funnel gate, a question from team 2 to team 1, the client asks for changes, team 1 redoes its document, team 2 chooses where rework starts). The doc has a BPMN swimlane diagram (lanes: team A, team B manager, team 1, team 2, client; checked to render, no overlaps), who does what, the hand-over, the effect of one team's change on the other, the channel comparison (External Questions vs request + exchange; recommendation given, the decision left to the user), one team vs two, and the gaps found: no link between runs, the sheet is not read, no tie from a step to its Q-NNN.
+- Nothing of the working files is committed: they live in the gitignored sandbox.
+
+## Current State
+
+Completed. The doc is in the user's claude.ai account; changes to it are made there.

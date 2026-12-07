@@ -1,6 +1,6 @@
 ---
 title: "process-lifecycle: a technical document (Claude Artifact) on how the plugin works, for the user"
-status: proposed
+status: completed
 priority: medium
 tags: ["process-lifecycle-plugin"]
 created: 2026-12-07 14:18
@@ -10,17 +10,17 @@ created: 2026-12-07 14:18
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done |  |
+| 2 | requirements | done |  |
+| 3 | assessment | skipped | document task, no code |
+| 4 | poc | done | runs in the gitignored sandbox |
+| 5 | domain-lens | skipped | document task, no code |
+| 6 | architecture | skipped | document task, no code |
+| 7 | tests | skipped | document task, no code |
+| 8 | subtasks | skipped | document task, no code |
+| 9 | implementation | done |  |
+| 10 | tech-debt | skipped | document task, no code |
+| 11 | reflection | done |  |
 
 ## Description
 
@@ -48,3 +48,13 @@ What it should cover, to be shaped at requirements:
 ## Depends on
 
 - PLUG-171 (0.12 iteration) committed, so the document shows the current behaviour.
+
+## Result
+
+- Claude Doc: https://claude.ai/artifact/D3p1Px52nG8eyxaYeWinvh
+- Technical document for the user: pipeline and run-state diagrams (both checked to render), every command and output taken from the current scripts.
+- Nothing of the working files is committed: they live in the gitignored sandbox.
+
+## Current State
+
+Completed. The doc is in the user's claude.ai account; changes to it are made there.
