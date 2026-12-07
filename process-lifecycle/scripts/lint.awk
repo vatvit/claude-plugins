@@ -118,6 +118,19 @@ function checkwait(k, i,   u, c) {
         err(k, i, "check", "check", "a check is a script with plain arguments: no ; & $ ` < > |")
 }
 
+# checkrework(k, i) — rework: names outcomes of an approval that mean another round; each is one of its options.
+function checkrework(k, i,   R, n, opts, m, x, y, found) {
+    if (kind(k, i) != "approval") { err(k, i, "rework", "rework", "rework: names outcomes of an approval"); return }
+    m = splitopts(attr[k, i, "options"], opts)
+    if (!m) { err(k, i, "rework", "rework", "rework: needs options: to name outcomes from"); return }
+    n = splitopts(attr[k, i, "rework"], R)
+    for (y = 1; y <= n; y++) {
+        found = 0
+        for (x = 1; x <= m; x++) if ((opts[x] "") == (R[y] "")) found = 1
+        if (!found) err(k, i, "rework", "rework", R[y] " is not one of the options (" attr[k, i, "options"] ")")
+    }
+}
+
 function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, DV, DC, nd2, y, h) {
     if (!isid(nid[k, i])) err(k, i, "", "bad-id", "a node id is lowercase letters, digits and -")
     if (ni[k, nid[k, i]] != i) err(k, i, "", "dup-node", "a second node with this id (first on line " nline[k, ni[k, nid[k, i]]] ")")
@@ -157,6 +170,7 @@ function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, D
     if (kd == "approval" && attr[k, i, "by"] == "") err(k, i, "", "by", "an approval needs by: <who>")
     if (attr[k, i, "from"] != "" && kd != "question") err(k, i, "from", "from", "from: names who answers a question; an approval says by:")
     if (kd == "wait") checkwait(k, i)
+    if (attr[k, i, "rework"] != "") checkrework(k, i)
 
     if (kd == "question" && attr[k, i, "default"] != "") {
         m = splitopts(attr[k, i, "options"], opts)
@@ -197,6 +211,9 @@ END {
     for (k = 1; k <= np; k++) {
         if (pid[k] == "" || pver[k] == "") find(pfile[k], pline[k], "ERROR", "frontmatter", pid[k], "process and version are required")
         if (!isid(pbare[k])) find(pfile[k], pline[k], "ERROR", "bad-id", pid[k], "a process id is lowercase letters, digits and -")
+        n = splitlist(prev[k], tmp)
+        for (j = 1; j <= n; j++) if (!((k SUBSEP tmp[j]) in pinput))
+            find(pfile[k], pline[k], "ERROR", "review", pid[k], tmp[j] " is not an input of " pid[k] ": review: names inputs")
         if (pk[pid[k]] != k) find(pfile[k], pline[k], "ERROR", "dup-process", pid[k], "also defined in " pfile[pk[pid[k]]])
 
         cyc = ""; first = 0

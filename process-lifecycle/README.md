@@ -31,7 +31,11 @@ and which are already scripts.
   versions, and the approval above them shows a digest of what they did. A step can wait for a person, a
   date or a check; `waits` lists what waits for whom across every run.
 - **Stale steps.** `redo` a step, `set` a new input, or edit a file an input names: only the steps
-  built on it are worked again.
+  built on it are worked again. A redo inside a sub-process resumes it and reaches the steps after it
+  in the caller.
+- **Iterations.** Where the area of change is a judgement, the process can leave it to you: an approval
+  outcome such as `changes` (`rework:`), or a change to a reviewed input (`review:`), waits until you
+  choose the earliest step to redo, or say it needs none.
 - **Other people.** `request` prints a self-contained text for a step that waits for someone, to send any
   way; their answer is recorded with who gave it and where it came from (`--by anna --via mail`). With an
   exchange folder (synced by Drive, git, anything), requests and answers travel as files, one author each.
@@ -62,7 +66,7 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.11: definitions are written, checked and run, with sub-processes, waits and stale steps; a ladder report
+0.12: definitions are written, checked and run, with sub-processes, waits, stale steps and iterations; a ladder report
 shows which steps could move up, down, or become scripts; processes may come from several libraries; and
 a step can be sent to another person as a request, by hand, a tool, or an exchange folder.
 

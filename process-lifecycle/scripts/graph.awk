@@ -4,7 +4,8 @@
 #
 # Processes are numbered k = 1..np in load order; pk[id] is the first k with that full id (a duplicate
 # is reported by lint and otherwise ignored). A process's full id is <library>/<id>, or the bare id in a
-# library with no name (the project's own). LIBS, when given, is a file of file<TAB>library. Nodes of k are i = 1..nn[k] in file order; ni[k, id] is the
+# library with no name (the project's own). prev[k] lists the inputs it reviews rather than reads
+# (previewed[k, name]). LIBS, when given, is a file of file<TAB>library. Nodes of k are i = 1..nn[k] in file order; ni[k, id] is the
 # first i with that id. attr[k, i, key] / aline[k, i, key] hold each key line's value and line.
 #
 # Every id, name and value is compared as a string (`(x "") == y`): an id may look like a number, and
@@ -14,7 +15,7 @@ BEGIN {
     FS = "\t"
     MAXAPPROVAL = 20   # AI nodes one approval may cover before lint warns
     MAXDEPTH = 3       # call/map nesting levels before lint warns
-    KNOWNKEYS = " kind level needs when run each options default by from until check done out on-fail "
+    KNOWNKEYS = " kind level needs when run each options default by from until check done out on-fail rework "
     while (LIBS != "" && (getline line < LIBS) > 0) { split(line, c, "\t"); libof[c[1]] = c[2] }
     if (LIBS != "") close(LIBS)
 }
@@ -25,10 +26,11 @@ $1 == "P" {
     np++; k = np
     plib[k] = (($2 "") in libof) ? libof[$2 ""] : ""
     pbare[k] = $4; pid[k] = (plib[k] == "" ? "" : plib[k] "/") $4
-    pfile[k] = $2; pline[k] = $3; pver[k] = $5; pins[k] = $6
+    pfile[k] = $2; pline[k] = $3; pver[k] = $5; pins[k] = $6; prev[k] = $8
     if (!((pid[k] "") in pk)) pk[pid[k] ""] = k
     curk[$2] = k
     n = splitlist($6, tmp); for (j = 1; j <= n; j++) pinput[k, tmp[j]] = 1
+    n = splitlist($8, tmp); for (j = 1; j <= n; j++) previewed[k, tmp[j]] = 1
     next
 }
 

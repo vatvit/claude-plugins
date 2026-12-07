@@ -14,13 +14,14 @@
 #   process.sh waits [who]                              what waits for someone or something, across runs
 #   process.sh redo <run> <id> [reason]                 the step and everything below it are worked again
 #   process.sh set <run> name=value                     change an input; the steps that read it are redone
+#   process.sh reviewed <run> <input> [reason]          a reviewed input's change needs no rework
 #   process.sh ladder [process]                         steps to move up or down the automation ladder
 #
 # The format and every lint rule: skills/process/references/format.md.
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
@@ -96,9 +97,11 @@ runawk() {
 }
 
 # versions <run dir> — name<TAB>checksum for each input whose current value names a file in the project
-# (a relative path with no `..`). The file is only checksummed, never run.
+# (a relative path with no `..`). The file is only checksummed, never run. A child run checks none: its
+# parent does, and a change there starts a new child run or waits for review (PLUG-171).
 versions() {
     local name v p
+    [ -z "$(pl_fm_key "$1/run.md" parent)" ] || return 0
     p="$(pl_project)"
     awk -F '|' 'f && NF >= 6 { n = $3; e = $4; v = $5; gsub(/^ +| +$/, "", n); gsub(/^ +| +$/, "", e); gsub(/^ +| +$/, "", v)
                     if (e == "input") { if (!(n in val)) o[++k] = n; val[n] = v } }
@@ -147,10 +150,26 @@ settle() {
                 C) newchild "$d" "$a" "$b" "$v" "$w" ;;
                 I) logrow "$runs/$a" "$b" input "$v" "" ;;
                 V) logrow "$d" "$a" version "$b" process ;;
+                O) logrow "$d" "$a" reopen "$b" process ;;
             esac
         done < "$out"
     done
     pl_die "the run does not settle: $d"
+}
+
+# settle_up <run dir> <why> — settle every parent of a run, nearest first, each under its own lock: a redo
+# or a new input inside a child run reopens the call/map that ran it, up the whole chain. It is also the
+# user's choice of where rework starts, so a parent's input change waiting for review is logged reviewed
+# with <why>. The caller holds no lock.
+settle_up() {
+    local d="$1" why="$2" p x
+    while p="$(pl_fm_key "$d/run.md" parent)"; [ -n "$p" ]; do
+        d="${d%/*}/$p"
+        [ -f "$d/run.md" ] || return 0
+        pl_lock "$d"; settle "$d"
+        for x in $(runawk "$d" pending); do logrow "$d" "$x" reviewed "$why" user; done
+        settle "$d"; pl_unlock "$d"
+    done
 }
 
 # newchild <parent dir> <step> <child id> <process> <version> — a child run, pinned to the parent's snapshot.
@@ -327,6 +346,7 @@ cmd_redo() {
     v="$(runawk "$d" redo -v NODE="$id")" || pl_die "$v"
     logrow "$d" "$id" reset "$why" user
     settle "$d"; pl_unlock "$d"
+    settle_up "$d" "redo in ${d##*/} $id: $why"
     echo "reset: $id and everything below it ($why)"
 }
 
@@ -342,7 +362,21 @@ cmd_set() {
     if [ "$v" = same ]; then pl_unlock "$d"; echo "unchanged: ${a%%=*}"; return 0; fi
     logrow "$d" "${a%%=*}" input "${a#*=}" user
     settle "$d"; pl_unlock "$d"
+    settle_up "$d" "set in ${d##*/} $a"
     echo "set: $a"
+}
+
+# reviewed <run> <input> [reason] — the change of an input the process reviews needs no rework.
+cmd_reviewed() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || usage
+    local d name="$2" why="${3:-no rework needed}" v
+    d="$(rundir "$1")" || exit 1
+    clean_value reason "$why"
+    pl_lock "$d"; settle "$d"
+    v="$(runawk "$d" reviewcheck -v NAME="$name")" || pl_die "$v"
+    logrow "$d" "$name" reviewed "$why" user
+    settle "$d"; pl_unlock "$d"
+    echo "reviewed: $name ($why)"
 }
 
 # threshold <key> <default> — a whole number from .process-lifecycle.json, or the default.
@@ -466,6 +500,7 @@ case "${1:-}" in
     waits) shift; cmd_waits "$@" ;;
     redo) shift; cmd_redo "$@" ;;
     set) shift; cmd_set "$@" ;;
+    reviewed) shift; cmd_reviewed "$@" ;;
     ladder) shift; cmd_ladder "$@" ;;
     libraries) shift; cmd_libraries "$@" ;;
     lint) shift; cmd_lint "$@" ;;

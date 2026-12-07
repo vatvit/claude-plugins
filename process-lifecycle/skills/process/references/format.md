@@ -46,6 +46,7 @@ done: plugin.json and marketplace.json carry the same new version
 | `title` | no | a human name |
 | `inputs` | no | what a run is given from outside; nodes may `need` and test them |
 | `outputs` | no | what a run hands back |
+| `review` | no | inputs whose change a human reviews: it makes nothing stale by itself, the run waits for the user to choose where rework starts (run.md, *Stale steps*) |
 
 **A node** is a `### <id>` heading, then consecutive `key: value` lines, then free text: the
 instruction. The key lines end at the first line that is not one (a blank line, a sentence). A
@@ -65,6 +66,7 @@ is `[a, b]` or `a, b`. Options are `a | b | c`.
 | `run` | `call`, `map`: a process id (bare: in this file's library; another library's by full id, `company/release`); `L4`: the script | what is run |
 | `each` | `map`, required | `<child input> in <list>`: the child input that gets each item, and the needed node or input holding the comma-separated list |
 | `options` | `question`, `approval` | the possible answers or outcomes |
+| `rework` | `approval` | outcomes (`a \| b`, among `options`) that mean another round: the run waits for the user to choose where rework starts |
 | `default` | `question` | the proposed answer; may depend on earlier answers (below) |
 | `by` | `approval`, required | who approves: `user` (the session's user) or a person's name |
 | `from` | `question` | the person who answers, when it is not the session's user |
@@ -148,6 +150,8 @@ judgement: write it as a `question` node (it then becomes visible and approvable
 | `each` | ERROR | a `map` without `each: <input> in <list>`, its list not in `needs`, or its input not an input of the child |
 | `child-input` | ERROR | a child's input that nothing fills: neither an input of the caller nor a node the call/map needs |
 | `by` | ERROR | an approval without `by` |
+| `review` | ERROR | a `review` entry is not an input of the process |
+| `rework` | ERROR | `rework` on anything but an approval, on an approval without `options`, or naming an outcome not among them |
 | `from` | ERROR | `from` on anything but a question |
 | `wait` | ERROR | a `wait` with neither or both of `until` and `check` |
 | `until` | ERROR | `until` is not `YYYY-MM-DD` or `YYYY-MM-DD HH:MM` |

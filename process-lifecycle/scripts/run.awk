@@ -10,7 +10,8 @@
 #                   R<TAB>node<TAB>event<TAB>value              a call/map finished: done or fail
 #                   C<TAB>node<TAB>child id<TAB>process<TAB>version   start a child run
 #                   I<TAB>child id<TAB>input<TAB>value          one input of that child
-#   MODE=state    the run's state: running | complete | failed | escalated
+#                   O<TAB>node<TAB>why                          a finished call/map runs again: a child run was reworked
+#   MODE=state    the run's state: running | complete | failed | escalated | rework
 #   MODE=summary  state<TAB>digest — how a parent's approval sees this run
 #   MODE=next     what to do now
 #   MODE=waits    ready steps that wait for someone or something: who<TAB>step<TAB>what
@@ -21,6 +22,8 @@
 #                 level<TAB>kind<TAB>clean|rework<TAB>minutes<TAB>value — rework when it failed, was redone, or an
 #                 approval above it asked for changes (an outcome other than `accepted` or its first option)
 #   MODE=setcheck NAME VALUE: "same" or "new", refused (exit 1) when NAME is not an input
+#   MODE=reviewcheck NAME: refused (exit 1) when NAME has no change waiting for review
+#   MODE=pending  the inputs whose change waits for review, one per line
 #
 # VERS is a file of name<TAB>checksum for each input whose value names a file in the project. settle emits
 #   V<TAB>name<TAB>checksum when it differs from the last logged version, and nothing else that round.
@@ -30,7 +33,12 @@
 # call/map node starts its child runs when it is ready, and is done when they are all complete. A wait
 # `until` is done once NOW (UTC, "YYYY-MM-DD HH:MM") has reached it; a wait `check` is run by Claude.
 # A `reset` row, a changed input and a changed file version make a step and everything below it stale:
-# their results stop counting and they are worked again.
+# their results stop counting and they are worked again. An input the process reviews (`review:`) makes
+# nothing stale: its change waits (pend) until a `reset` or `reopen` row (the user chose where rework
+# starts) or a `reviewed` row (it needs none). An approval outcome named in `rework:` is not terminal:
+# the run waits for the user to redo a step above it, or to record another outcome. A finished call/map
+# whose child run is running again (a redo inside it) is reopened: it keeps its child runs, and
+# everything below it goes stale.
 
 function trim(s) { sub(/^[ ]+/, "", s); sub(/[ ]+$/, "", s); return s }
 
@@ -145,14 +153,57 @@ function uses(i, name,   L, n, j, R, O, V, C, DV, DC, m, y, c, e) {
     return (e "") == name
 }
 
+# drop(j, why) — node j's result stops counting: it is stale and worked again.
+function drop(j, why) { st[j] = ""; val[j] = ""; fails[j] = 0; whyf[j] = ""; stale[j] = why }
+
+# redone(j, why) — drop node j as reworked; a call/map's children are left as history (new generation).
+function redone(j, why) {
+    drop(j, why); nreset[j]++
+    if (nk[j]) { gen[j] = (gen[j] ? gen[j] : 1) + 1; nk[j] = 0 }
+}
+
 # reset(i, why) — node i and every node below it are stale: results dropped, a call/map's children left
-# as history (the next ones get a new generation).
+# as history (the next ones get a new generation). Any change waiting for review is settled: the user
+# chose where rework starts.
 function reset(i, why,   j, A) {
     for (j = 1; j <= nn[K]; j++) {
         if (j != i) { ancestors(K, j, A); if (!(i in A)) continue }
-        st[j] = ""; val[j] = ""; fails[j] = 0; whyf[j] = ""; stale[j] = why; nreset[j]++
-        if (nk[j]) { gen[j] = (gen[j] ? gen[j] : 1) + 1; nk[j] = 0 }
+        redone(j, why)
     }
+    split("", pend)
+}
+
+# reopen(i, why) — a finished call/map runs again with the child runs it has (one was reworked); every
+# node below it is redone.
+function reopen(i, why,   j, A) {
+    for (j = 1; j <= nn[K]; j++) {
+        if (j == i) continue
+        ancestors(K, j, A)
+        if (i in A) redone(j, why)
+    }
+    drop(i, why); split("", pend)
+}
+
+# rework(i, v) — 1 when v is an outcome approval i names in rework:, one that means another round.
+function rework(i, v,   R, n, y) {
+    n = splitopts(attr[K, i, "rework"], R)
+    for (y = 1; y <= n; y++) if ((R[y] "") == (v "")) return 1
+    return 0
+}
+
+# rekid(i) — the first child run of i that is running again (running, escalated or rework); "" when none.
+function rekid(i,   j, s) {
+    for (j = 1; j <= nk[i]; j++) {
+        s = (kid[i, j] in kstate) ? kstate[kid[i, j]] : ""
+        if (s == "running" || s == "escalated" || s == "rework") return kid[i, j]
+    }
+    return ""
+}
+
+# fresh(x, what) — input x has a new value or file version: a reviewed input waits, any other reworks.
+function fresh(x, what) {
+    if ((K SUBSEP x) in previewed) pend[x] = what
+    else changed(x, what " changed")
 }
 
 # changed(name, why) — reset every node that reads the input.
@@ -162,20 +213,22 @@ function apply(   e, i, x) {
     for (e = 1; e <= nlog; e++) {
         x = lnode[e]
         if (levent[e] == "input") {
-            if (x in inval) { if ((inval[x] "") != (lval[e] "")) { inval[x] = lval[e]; changed(x, "input " x " changed") } }
+            if (x in inval) { if ((inval[x] "") != (lval[e] "")) { inval[x] = lval[e]; fresh(x, "input " x) } }
             else { inval[x] = lval[e]; ninput++; inorder[ninput] = x }
             continue
         }
         if (levent[e] == "version") {
-            if ((x in lver) && (lver[x] "") != (lval[e] "")) changed(x, inval[x] " changed")
+            if ((x in lver) && (lver[x] "") != (lval[e] "")) fresh(x, inval[x])
             lver[x] = lval[e]; continue
         }
+        if (levent[e] == "reviewed") { delete pend[x]; continue }
         if (!((K SUBSEP x) in ni)) continue
         i = ni[K, x]
         if (levent[e] == "reset") { reset(i, lval[e]); continue }
+        if (levent[e] == "reopen") { reopen(i, lval[e]); continue }
         if (levent[e] == "done") { st[i] = "done"; val[i] = lval[e]; rtime[i] = ltime[e] }
         else if (levent[e] == "answer") { st[i] = "answered"; val[i] = lval[e]; rtime[i] = ltime[e] }
-        else if (levent[e] == "approve") { st[i] = "approved"; val[i] = lval[e]; rtime[i] = ltime[e] }
+        else if (levent[e] == "approve") { st[i] = rework(i, lval[e]) ? "rework" : "approved"; val[i] = lval[e]; rtime[i] = ltime[e] }
         else if (levent[e] == "skip") st[i] = "skipped"
         else if (levent[e] == "spawn") { nk[i]++; kid[i, nk[i]] = lval[e] }
         else if (levent[e] == "fail") failnode(i, lval[e])
@@ -219,13 +272,18 @@ function kids(i,   j, s) {
     return "complete"
 }
 
-function settle(   i, changed, s, x, nv) {
+# settle — the process's own moves, until nothing changes. Every move only goes forward except a reopen, and a
+# node reopens at most once per settle, so it always ends, even on a run that contradicts itself.
+function settle(   i, changed, s, x, nv, ro) {
     nv = 0
     for (x in vers) if (!(x in lver) || (lver[x] "") != (vers[x] "")) { emit("V\t" x "\t" vers[x]); nv = 1 }
     if (nv) return
     do {
         changed = 0
         for (i = 1; i <= nn[K]; i++) {
+            if (nest(i) && !(i in ro) && (st[i] == "done" || st[i] == "failed") && (x = rekid(i)) != "") {
+                ro[i] = 1; reopen(i, "child run " x " is " kstate[x] " again"); emit("O\t" nid[K, i] "\t" stale[i]); changed = 1; continue
+            }
             if (st[i] != "" || waiting(i) != "") continue
             if (!whenok(i)) { st[i] = "skipped"; emit("S\t" nid[K, i] "\t" attr[K, i, "when"]); changed = 1; continue }
             if (kind(K, i) == "wait" && due(i) != "" && (NOW "") >= due(i)) {
@@ -246,14 +304,16 @@ function settle(   i, changed, s, x, nv) {
     } while (changed)
 }
 
-function runstate(   i, all, esc) {
-    all = 1; esc = 0
+function runstate(   i, all, esc, rw, x) {
+    all = 1; esc = 0; rw = 0
+    for (x in pend) rw = 1
     for (i = 1; i <= nn[K]; i++) {
         if (st[i] == "failed") return "failed"
         if (st[i] == "escalated") esc = 1
+        if (st[i] == "rework") rw = 1
         if (!isterm(i)) all = 0
     }
-    return all ? "complete" : (esc ? "escalated" : "running")
+    return rw ? "rework" : all ? "complete" : (esc ? "escalated" : "running")
 }
 
 function ready(i) { return st[i] == "" && waiting(i) == "" && !nk[i] }
@@ -261,6 +321,7 @@ function ready(i) { return st[i] == "" && waiting(i) == "" && !nk[i] }
 function shown(i) {
     if (st[i] == "answered") return "answer:" val[i]
     if (st[i] == "approved") return "approve:" val[i]
+    if (st[i] == "rework") return "rework:" val[i]
     if (st[i] != "") return st[i]
     if (nk[i]) return "running"
     if (ready(i) && kind(K, i) == "wait") return due(i) != "" ? "waiting" : "check"
@@ -337,7 +398,7 @@ function covers(i,   A, t, n, x, s) {
     }
 }
 
-function shownext(   i, t, n, any, w) {
+function shownext(   i, t, n, any, w, x) {
     header()
     if (runstate() == "failed") {
         for (i = 1; i <= nn[K]; i++) if (st[i] == "failed")
@@ -346,8 +407,15 @@ function shownext(   i, t, n, any, w) {
     }
     if (runstate() == "complete") { print "complete: nothing left to do"; return }
     n = order(K); any = 0
+    for (t = 1; t <= ninput; t++) if ((x = inorder[t]) in pend) {
+        any = 1; print "rework " x " changed (" pend[x] ") — choose where rework starts: redo " runfm["run"] " <step>, here or in a child run; or reviewed " runfm["run"] " " x " when it needs none"
+    }
     for (t = 1; t <= n; t++) {
         i = ord[K, t]
+        if (st[i] == "rework") {
+            any = 1; print "rework " nid[K, i] " (" what(i) ") = " val[i] " — choose where rework starts: redo " runfm["run"] " <step> (the earliest step the change affects); or record another outcome"
+            covers(i)
+        }
         if (st[i] == "escalated") { any = 1; print "escalated " nid[K, i] " (" what(i) ") — failed: " whyf[i] "; a human decides: record done or fail"; detail(i) }
         else if (st[i] == "" && nk[i]) { any = 1; print "running " nid[K, i] " (" what(i) ") — drive each child run with next <child id>"; kidlines(i, "  ") }
         else if (ready(i) && kind(K, i) == "wait" && due(i) != "") { any = 1; print "waiting " nid[K, i] " (wait until " attr[K, i, "until"] " UTC)" }
@@ -454,7 +522,7 @@ function telemetry(   i, j, A, out, from, d, x) {
         if (st[i] != "done" && st[i] != "answered") continue
         out = (tfail[i] || nreset[i]) ? "rework" : "clean"
         for (j = 1; j <= nn[K] && out == "clean"; j++) {
-            if (kind(K, j) != "approval" || st[j] != "approved") continue
+            if (kind(K, j) != "approval" || (st[j] != "approved" && st[j] != "rework")) continue
             ancestors(K, j, A)
             if ((i in A) && !accepts(j)) out = "rework"
         }
@@ -495,10 +563,12 @@ END {
     if (MODE == "next") { shownext(); exit 0 }
     if (MODE == "waits") {
         if (runstate() == "failed" || runstate() == "complete") exit 0
+        for (t = 1; t <= ninput; t++) if ((x = inorder[t]) in pend) print "user\t" x "\tinput changed: choose where rework starts"
         n = order(K)
         for (t = 1; t <= n; t++) {
             i = ord[K, t]
-            if (ready(i) && who(i) != "") print who(i) "\t" nid[K, i] "\t" what(i)
+            if (st[i] == "rework") print "user\t" nid[K, i] "\t" what(i) " = " val[i] ": choose where rework starts"
+            else if (ready(i) && who(i) != "") print who(i) "\t" nid[K, i] "\t" what(i)
         }
         exit 0
     }
@@ -513,6 +583,8 @@ END {
         if (st[i] == "" && !nk[i]) refuse(NODE " has nothing to redo: it has no result yet")
         exit 0
     }
+    if (MODE == "pending") { for (t = 1; t <= ninput; t++) if ((inorder[t] "") in pend) print inorder[t]; exit 0 }
+    if (MODE == "reviewcheck") { if (!((NAME "") in pend)) refuse("no change of " NAME " waits for review"); exit 0 }
     if (MODE == "setcheck") {
         n = splitlist(pins[K], tmp); x = 0
         for (j = 1; j <= n; j++) if ((tmp[j] "") == NAME) x = 1

@@ -70,6 +70,7 @@ process.sh runs                                 every run with its state
 process.sh waits [who]                          every ready step that waits for someone or something
 process.sh redo <run> <id> [reason]             the step and everything below it are worked again
 process.sh set <run> name=value                 change an input; the steps that read it are worked again
+process.sh reviewed <run> <input> [reason]      a reviewed input's change needs no rework
 process.sh ladder [process]                     steps to move up or down the automation ladder, with evidence
 ```
 
@@ -86,7 +87,8 @@ sub-process an approval of its own.
 | `action`, `call`, `map`, `wait` | `done` or `fail` | optional note; for `fail`, the reason |
 
 A step is recorded once, and only when every step it `needs` is finished. The scripts log a few rows of their own:
-`skip` (a false `when`), `spawn` (a child run), `reset` (`redo`), `version` (a file input's checksum). A value is one line, with no `|`.
+`skip` (a false `when`), `spawn` (a child run), `reset` (`redo`), `version` (a file input's checksum), `reopen` (a
+finished call/map whose child run is worked again), `reviewed` (`reviewed`). A value is one line, with no `|`.
 `--by` says who decided: `user` for the user, a person's name, or nothing for the session itself.
 
 ## States
@@ -95,6 +97,7 @@ A step is `open` (waiting for what it needs), `ready`, then one of the following
 - `done`
 - `answer:<value>`
 - `approve:<value>`
+- `rework:<value>` (an approval outcome named in `rework:`; not finished, see *Stale steps*)
 - `skipped`
 - `failed`
 - `escalated`
@@ -109,6 +112,8 @@ A step is `open` (waiting for what it needs), `ready`, then one of the following
 - **The run** is one of the following:
   - `failed` if any step failed;
   - `complete` when every step is finished;
+  - `rework` while a rework outcome or a reviewed input's change waits for the user to choose where
+    rework starts;
   - `escalated` while a step waits for a human;
   - otherwise `running`.
 
@@ -123,6 +128,15 @@ When a `call` or `map` step is ready, it starts its child runs: one for a call, 
 The step shows as `running` until every child is `complete`; then it is logged `done`. When a child
 fails, the step is logged `fail` and its `on-fail` applies. A call/map step is never recorded by hand,
 except to resolve an `escalate`.
+
+**A redo inside a child run reaches its parents.** When a finished child run is worked again (`redo` or
+`set` in it), the parent logs `reopen` for the step that ran it: the step is running again with the same
+child runs, and everything built on it in the parent goes stale. `redo` and `set` settle every parent up
+the chain at once. To rework from a step inside a call, redo that step in the child run; `redo` of the
+call step itself starts the child over as a new generation.
+
+**A child run checks no file inputs.** Its inputs come from its parent, which checks the files: a change
+there makes the call stale (a new generation) or waits for review.
 
 An approval's `next` shows what it covers:
 - `covers:` lists the AI steps above it in this run, with their results;
@@ -144,7 +158,7 @@ Nothing runs in the background. A wait is checked when someone looks: `next`, `s
   `done`. When it does not pass yet, nothing is recorded.
 
 `waits` lists every ready step across the project's runs that waits for someone or something, grouped by
-who: a person's name, `user` (L0 questions and approvals by the user), `time` or `check`. `waits user` is
+who: a person's name, `user` (L0 questions and approvals by the user, and a run in `rework`), `time` or `check`. `waits user` is
 "what waits for me".
 
 ## Stale steps
@@ -167,6 +181,17 @@ generation in the id (`<run>.<step>.g2`, `<run>.<step>.g2-1`); the old ones stay
 
 An approval outcome such as `changes` resets nothing by itself. Ask the human which step to redo, then
 run `redo`.
+
+**Choosing where rework starts.** The area of change is a judgement, so a process can leave it to the user:
+- **An outcome that means another round.** An approval with `rework: changes` recorded `changes` is
+  `rework:changes`, not finished: what needs it waits, the run is `rework`, and `next` and `waits user` say
+  so with what the approval covers. A `redo` of a step above it (here or in a child run) resets it with
+  the rest. Recording another outcome instead (`declined`) ends the round.
+- **An input that is reviewed, not read.** For an input in the frontmatter's `review:`, a new value or a
+  changed file makes nothing stale. The run is `rework` until the user either runs `redo` on the earliest
+  step the change affects (here or in a child run), or runs `reviewed <run> <input> [reason]` when it
+  needs no rework. A `redo` or `set` in a child run logs the parents' waiting changes `reviewed`, with
+  where the rework started.
 
 ## The ladder report
 
@@ -244,5 +269,7 @@ not prove it. In an exchange folder, the folder's permissions are what back them
 2. `record` the result. Use `--by user` when the user decided.
 3. Repeat until `next` says `complete`, `failed` or `escalated`, or only waits are left. Then tell the
    user who or what the run waits for.
+4. **`rework`:** show the user what changed (the outcome, or the input and its file) and the steps it may
+   affect; ask which is the earliest. Then `redo` it, in the child run that holds it, or record `reviewed`.
 
 The scripts never execute a step's `run:` themselves. They only read the run and append to it.

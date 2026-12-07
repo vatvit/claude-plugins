@@ -1,7 +1,7 @@
 # parse.awk — process definition files → tab-separated records. The only reader of the markdown;
 # the format is references/format.md.
 #
-#   P  file line process version inputs outputs     a file whose frontmatter names a process
+#   P  file line process version inputs outputs review   a file whose frontmatter names a process
 #   F  file line                                    a file whose frontmatter names none
 #   N  file line process node                       a `### <id>` heading
 #   A  file line process node key value             a key line of the node above
@@ -20,13 +20,13 @@ function clean(v) {
 
 function close_frontmatter() {
     if (proc == "") { print "F", file, 1; skip = 1 }
-    else print "P", file, pline, proc, ver, ins, outs
+    else print "P", file, pline, proc, ver, ins, outs, revs
 }
 
 FNR == 1 {
     if (fm) close_frontmatter()   # the previous file never closed its frontmatter
     file = FILENAME; fm = 0; skip = 0; fence = 0; node = ""; inkeys = 0
-    proc = ""; ver = ""; ins = ""; outs = ""; pline = 1
+    proc = ""; ver = ""; ins = ""; outs = ""; revs = ""; pline = 1
     if ($0 == "---") { fm = 1; next }
     print "F", file, 1; skip = 1; next
 }
@@ -41,6 +41,7 @@ fm {
         else if (k == "version") ver = v
         else if (k == "inputs") ins = v
         else if (k == "outputs") outs = v
+        else if (k == "review") revs = v
     }
     next
 }
