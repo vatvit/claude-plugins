@@ -94,7 +94,8 @@ runawk() {
     done
     pl_snapmap "$d/defs" "$files.map"; cut -f1 "$files.map" > "$files"
     pl_records "$files" "$rec" || pl_die "cannot parse the run's snapshot"
-    awk -v MODE="$mode" -v LIBS="$files.map" -v LOG="$d/run.md" -v KIDS="$kids" -v VERS="$vers" -v NOW="$(date -u '+%Y-%m-%d %H:%M')" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
+    # Byte-wise on every awk (gawk counts characters, the others bytes), so a cut never depends on the awk.
+    LC_ALL=C awk -v MODE="$mode" -v LIBS="$files.map" -v LOG="$d/run.md" -v KIDS="$kids" -v VERS="$vers" -v NOW="$(date -u '+%Y-%m-%d %H:%M')" "$@" -f "$PL_SCRIPTS/graph.awk" -f "$PL_SCRIPTS/run.awk" "$rec"
 }
 
 # versions <run dir> — name<TAB>checksum for each input whose current value names a file in the project

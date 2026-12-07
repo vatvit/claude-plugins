@@ -67,7 +67,7 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.14: definitions are written, checked and run, with sub-processes, waits, stale steps and iterations; a ladder report
+0.15: definitions are written, checked and run, with sub-processes, waits, stale steps and iterations; a ladder report
 shows which steps could move up, down, or become scripts; processes may come from several libraries; and
 a step can be sent to another person as a request, by hand, a tool, or an exchange folder.
 

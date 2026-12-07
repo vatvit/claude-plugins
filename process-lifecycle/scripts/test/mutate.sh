@@ -119,5 +119,8 @@ try "next hides the previous answer" run.awk 'if (i in prev) print'          'if
 try "keep any kind"             run.awk   'if (s != "question") refuse'      'if (0) refuse'
 try "drop forgets the answer"   run.awk   'if (st[j] == "answered") prev[j] = val[j]' 'if (0) prev[j] = val[j]'
 try "keep skips the check"      process.sh 'v="$(runawk "$d" check -v NODE="$id" -v EVENT=answer -v VALUE="$v")" || pl_die "$v"' 'v="$v"'
+try "status not cut"            graph.awk 'if ((w = width(s)) > n) {'        'if (0) {'
+try "cut counts bytes"          graph.awk 'if (!cont(substr(s, i, 1)) && ++w > n - 3) break' 'if (++w > n - 3) break'
+try "width counts bytes"        graph.awk 'if (!cont(substr(s, i, 1))) w++'  'w++'
 
 exit $survived

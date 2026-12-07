@@ -40,7 +40,9 @@ process-lifecycle/
   under the run's mkdir lock, after `check` accepted them. Never add a second state file.
 - **The scripts never execute a step's `run:`.** Claude does; a script that ran it would execute data.
 - **Ids and values compare as strings** (`(x "") == y`): an id can look like a number.
-- **`show` and `status` print ASCII only** (one `row()` in graph.awk), so `%-16s` columns line up on awks that count bytes.
+- **`show` and `status` lay out their columns ASCII only** (one `row()` in graph.awk). A value in them (an answer)
+  may be any text: `fit()` pads and cuts it by letters, never inside a UTF-8 letter, under `LC_ALL=C` (`runawk`),
+  so every awk counts the same.
 - **A library is data, never code** (PLUG-168). `pl_libraries` (lib.sh) is the one reader of `definitions`;
   awk gets a file<TAB>library map (`LIBS`) and builds full ids in `graph.awk`; `resolve()` is the one place a
   name becomes a process. A run's snapshot keeps the layout (`defs/<library>/`), so `pl_snapmap` rebuilds the

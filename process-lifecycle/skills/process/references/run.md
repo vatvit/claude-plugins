@@ -94,7 +94,8 @@ finished call/map whose child run is worked again), `reviewed` (`reviewed`). A v
 
 ## States
 
-A step is `open` (waiting for what it needs), `ready`, then one of the following:
+A step is `open` (waiting for what it needs), `ready`, then one of the following. `status` shows the state in
+a 16-letter column and cuts a longer one with `...`; the full value is in the log and in `next`.
 - `done`
 - `answer:<value>`
 - `approve:<value>`

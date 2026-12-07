@@ -240,12 +240,31 @@ function order(k,   L, i, t, num) {
     return t
 }
 
+# Letters, not bytes: awk runs under LC_ALL=C (process.sh), where a UTF-8 letter is a lead byte and its
+# continuation bytes (\200-\277); a letter is counted once, and a cut never lands inside one.
+function cont(c) { return c >= "\200" && c < "\300" }
+function width(s,   i, w) { w = 0; for (i = 1; i <= length(s); i++) if (!cont(substr(s, i, 1))) w++; return w }
+
+# fit(s, n) — s padded to n letters, or cut to n with "..." when longer.
+function fit(s, n,   i, w, e) {
+    if ((w = width(s)) > n) {
+        w = 0; e = 0
+        for (i = 1; i <= length(s); i++) {
+            if (!cont(substr(s, i, 1)) && ++w > n - 3) break
+            e = i
+        }
+        s = substr(s, 1, e) "..."; w = n
+    }
+    while (w < n) { s = s " "; w++ }
+    return s
+}
+
 # row(ind, num, k, i, state) — one node as show and status print it; state is a column of its own when
 # given. ASCII only, so the columns line up on every awk.
 function row(ind, num, k, i, state,   kd, l, line, st) {
     kd = kind(k, i); l = attr[k, i, "level"]
     if (kd == "approval" && l == "") l = "L0"
-    st = (state == "") ? "" : sprintf("%-16s ", state)
+    st = (state == "") ? "" : fit(state, 16) " "
     line = sprintf("%s  %s%s%-16s %-8s %-2s", ind, num, st, nid[k, i], kd, l)
     if (kd == "call") line = line "  -> " attr[k, i, "run"]
     if (kd == "map") line = line "  -> " attr[k, i, "run"] ", per item"

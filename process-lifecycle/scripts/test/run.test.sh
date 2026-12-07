@@ -468,4 +468,37 @@ at "$p" record "$r" b answer no
 at "$p" status "$r"
 check "R16 no or (yes and no) is false: c skipped" "yes" "$(has 'skipped          c' "$out")"
 
+echo "run: long values in status"
+p=$(fresh longval); mkdir -p "$p/processes"
+def "$p/processes" talk <<'EOF2'
+---
+process: talk
+version: 1
+---
+### say
+kind: question
+level: L0
+
+### word
+kind: question
+level: L0
+needs: [say]
+
+### tag
+kind: question
+level: L0
+needs: [word]
+EOF2
+at "$p" start talk; r=$(runid)
+at "$p" record "$r" say answer "a long answer from team A about the deal"
+at "$p" record "$r" word answer "довга відповідь клієнта"
+at "$p" record "$r" tag answer "так"
+at "$p" status "$r"
+check "R31 a long value is cut to the column, the id stays in line" "yes" "$(has ' answer:a long... say ' "$out")"
+check "R31 the full value stays in the log" "yes" "$(has 'a long answer from team A about the deal' "$(cat "$p/.process-lifecycle/runs/$r/run.md")")"
+w="$(printf '%s\n' "$out" | grep ' word ')"
+check "R31 a cut never splits a letter, and the column holds" "0|yes" \
+    "$(( $(printf '%s' "$w" | LC_ALL=C tr -cd '\200-\377' | wc -c) % 2 ))|$(printf '%s\n' "$w" | grep -q 'answer:довга \.\.\. word  *question' && echo yes || echo no)"
+check "R31 a short value is padded by letters, not bytes" "yes" "$(has ' answer:так       tag ' "$out")"
+
 summary
