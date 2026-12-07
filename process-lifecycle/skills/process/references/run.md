@@ -226,7 +226,9 @@ the `by` column as `anna via mail 2026-12-06`.
 Delivery climbs a ladder, like a step does; take the lowest rung that works for that person:
 - **L0, always.** `request <run> <step>` prints a self-contained text: the step, who it is for, the run's
   inputs, the step's own text, the options and default, and for an approval what it covers. The user sends
-  it any way they like and passes the answer back; record it with `--via` naming the channel.
+  it any way they like and passes the answer back; record it with `--via` naming the channel. For someone
+  outside the team give the step an `ask:` line: the request then carries that question in place of the
+  step's text, and neither the run's inputs nor the approval's digest, which are the team's.
 - **A tool the session has** (mail, chat): Claude sends the same text and reads the reply, **each sending
   approved by the user**. The scripts never touch the network.
 - **An exchange folder**, for people who answer often: a local folder (`exchange` in

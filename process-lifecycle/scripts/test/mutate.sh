@@ -111,5 +111,7 @@ try "child checks its files"    process.sh '[ -z "$(pl_fm_key "$1/run.md" parent
 try "parents keep the review"   process.sh 'do logrow "$d" "$x" reviewed "$why" user; done' 'do :; done'
 try "lint review off"           lint.awk  'for (j = 1; j <= n; j++) if (!((k SUBSEP tmp[j]) in pinput))' 'for (j = 1; j <= n; j++) if (0)'
 try "lint rework off"           lint.awk  'if (attr[k, i, "rework"] != "") checkrework(k, i)' 'if (0) checkrework(k, i)'
+try "request ignores ask"       run.awk   'if (attr[K, i, "ask"] != "") {'   'if (0) {'
+try "lint ask off"              lint.awk  'if (attr[k, i, "ask"] != "" && kd' 'if (0 && kd'
 
 exit $survived

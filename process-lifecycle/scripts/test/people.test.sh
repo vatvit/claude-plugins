@@ -99,6 +99,58 @@ printf -- '---\nvalue: high\n---\n' > "$p/shared/$r/nope.carl.answer.md"
 at "$p" next "$r"
 check "X7 an answer for an unknown step is reported" "yes" "$(has 'nope.carl.answer.md' "$out")"
 
+echo "people: ask, the text for a respondent outside the team"
+q=$(fresh ask); mkdir -p "$q/processes"
+def "$q/processes" offer <<'EOF2'
+---
+process: offer
+version: 1
+inputs: [client]
+---
+### draft
+kind: action
+level: L2
+
+### gate
+kind: approval
+needs: [draft]
+by: client
+options: accepted | changes
+ask: Is the offer we sent you right for you, or what should change?
+Team: record changes in the inputs file and redo the leftmost affected step.
+
+### budget
+kind: question
+level: L0
+from: client
+ask: What budget do you plan for the first stage?
+Team: the budget limits the scope.
+
+EOF2
+at "$q" start offer client=acme; r=$(runid)
+at "$q" request "$r" budget
+check "A1 ask: the respondent's question replaces the team's text" "0|yes|no" \
+    "$rc|$(has 'What budget do you plan for the first stage?' "$out")|$(has 'Team:' "$out")"
+check "A1 and the run's inputs are left out" "no|yes" "$(has 'client=acme' "$out")|$(has 'Answer with your value' "$out")"
+at "$q" record "$r" draft done
+at "$q" request "$r" gate
+check "A2 an approval with ask: has no internal digest, keeps the options" "0|yes|no|no|yes" \
+    "$rc|$(has 'Is the offer we sent you right for you' "$out")|$(has 'covers:' "$out")|$(has 'Team:' "$out")|$(has 'Answer with one of: accepted | changes' "$out")"
+q=$(fresh askbad); mkdir -p "$q/processes"
+def "$q/processes" bad <<'EOF2'
+---
+process: bad
+version: 1
+---
+### act
+kind: action
+level: L0
+ask: not a question
+EOF2
+at "$q" lint
+check "A3 ask: only on a step that waits for someone" "ERROR ask" "$(codes)"
+check "A3 one finding" "1" "$(printf '%s\n' "$out" | grep -c 'ERROR')"
+
 echo "people: contacts"
 c=$(fresh contacts); mkdir -p "$c/cfg/process-lifecycle" "$c/lib/team"
 printf '### anna\nmail: anna@home.example\n' > "$c/cfg/process-lifecycle/contacts.md"

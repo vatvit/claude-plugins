@@ -37,7 +37,7 @@ and which are already scripts.
   outcome such as `changes` (`rework:`), or a change to a reviewed input (`review:`), waits until you
   choose the earliest step to redo, or say it needs none.
 - **Other people.** `request` prints a self-contained text for a step that waits for someone, to send any
-  way; their answer is recorded with who gave it and where it came from (`--by anna --via mail`). With an
+  way, with an `ask:` line in the respondent's own terms for someone outside the team; their answer is recorded with who gave it and where it came from (`--by anna --via mail`). With an
   exchange folder (synced by Drive, git, anything), requests and answers travel as files, one author each.
   How to reach each person is your own file by default; a team's or company's may add to it, and yours wins.
 - **Libraries.** Processes may come from several folders: the project's own, and the company's or a team's,
@@ -66,7 +66,7 @@ The format is in [`skills/process/references/format.md`](skills/process/referenc
 
 ## Status
 
-0.12: definitions are written, checked and run, with sub-processes, waits, stale steps and iterations; a ladder report
+0.13: definitions are written, checked and run, with sub-processes, waits, stale steps and iterations; a ladder report
 shows which steps could move up, down, or become scripts; processes may come from several libraries; and
 a step can be sent to another person as a request, by hand, a tool, or an exchange folder.
 

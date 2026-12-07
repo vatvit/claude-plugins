@@ -452,6 +452,7 @@ function request(   i, kd, j, s, a, b, w) {
     w = who(i)
     print "Request: " NODE " (" kd ") in " pid[K] " " pver[K] ", run " runfm["run"]
     if (w != "") print "For: " w
+    if (attr[K, i, "ask"] != "") { print ""; print attr[K, i, "ask"]; print ""; answerhow(i, kd); return }
     s = ""
     for (j = 1; j <= ninput; j++) s = s (j > 1 ? ", " : "") inorder[j] "=" inval[inorder[j]]
     if (s != "") print "Context: " s
@@ -462,6 +463,11 @@ function request(   i, kd, j, s, a, b, w) {
     for (j = a; j <= b; j++) { s = text[K, i, j]; sub(/^>[ ]?/, "", s); print s }
     if (a <= b) print ""
     if (kd == "approval") covers(i)
+    answerhow(i, kd)
+}
+
+# answerhow(i, kd) — the end of a request: the options, the default and how to answer.
+function answerhow(i, kd,   s) {
     if (attr[K, i, "options"] != "") print "Options: " attr[K, i, "options"]
     if ((s = dflt(i)) != "") print "Default: " s
     if (attr[K, i, "options"] != "") print "Answer with one of: " attr[K, i, "options"]

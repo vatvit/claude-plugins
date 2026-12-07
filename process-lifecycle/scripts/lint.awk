@@ -171,6 +171,8 @@ function checknode(k, i,   kd, l, j, nm, key, opts, m, x, found, f, A, cnt, c, D
     if (attr[k, i, "from"] != "" && kd != "question") err(k, i, "from", "from", "from: names who answers a question; an approval says by:")
     if (kd == "wait") checkwait(k, i)
     if (attr[k, i, "rework"] != "") checkrework(k, i)
+    if (attr[k, i, "ask"] != "" && kd != "question" && kd != "approval")
+        err(k, i, "ask", "ask", "ask: is what a question or an approval asks of someone")
 
     if (kd == "question" && attr[k, i, "default"] != "") {
         m = splitopts(attr[k, i, "options"], opts)

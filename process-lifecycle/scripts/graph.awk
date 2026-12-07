@@ -15,7 +15,7 @@ BEGIN {
     FS = "\t"
     MAXAPPROVAL = 20   # AI nodes one approval may cover before lint warns
     MAXDEPTH = 3       # call/map nesting levels before lint warns
-    KNOWNKEYS = " kind level needs when run each options default by from until check done out on-fail rework "
+    KNOWNKEYS = " kind level needs when run each options default by from until check done out on-fail rework ask "
     while (LIBS != "" && (getline line < LIBS) > 0) { split(line, c, "\t"); libof[c[1]] = c[2] }
     if (LIBS != "") close(LIBS)
 }

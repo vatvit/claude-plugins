@@ -67,6 +67,7 @@ is `[a, b]` or `a, b`. Options are `a | b | c`.
 | `each` | `map`, required | `<child input> in <list>`: the child input that gets each item, and the needed node or input holding the comma-separated list |
 | `options` | `question`, `approval` | the possible answers or outcomes |
 | `rework` | `approval` | outcomes (`a \| b`, among `options`) that mean another round: the run waits for the user to choose where rework starts |
+| `ask` | `question`, `approval` | what the respondent is asked, in their own terms, on one line: `request` prints it instead of the node's text and leaves out the run's inputs and what an approval covers, which are the team's (run.md, *Other people*) |
 | `default` | `question` | the proposed answer; may depend on earlier answers (below) |
 | `by` | `approval`, required | who approves: `user` (the session's user) or a person's name |
 | `from` | `question` | the person who answers, when it is not the session's user |
@@ -152,6 +153,7 @@ judgement: write it as a `question` node (it then becomes visible and approvable
 | `by` | ERROR | an approval without `by` |
 | `review` | ERROR | a `review` entry is not an input of the process |
 | `rework` | ERROR | `rework` on anything but an approval, on an approval without `options`, or naming an outcome not among them |
+| `ask` | ERROR | `ask` on anything but a question or an approval |
 | `from` | ERROR | `from` on anything but a question |
 | `wait` | ERROR | a `wait` with neither or both of `until` and `check` |
 | `until` | ERROR | `until` is not `YYYY-MM-DD` or `YYYY-MM-DD HH:MM` |
