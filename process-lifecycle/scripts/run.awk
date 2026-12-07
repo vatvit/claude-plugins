@@ -154,7 +154,8 @@ function uses(i, name,   L, n, j, R, O, V, C, DV, DC, m, y, c, e) {
 }
 
 # drop(j, why) — node j's result stops counting: it is stale and worked again.
-function drop(j, why) { st[j] = ""; val[j] = ""; fails[j] = 0; whyf[j] = ""; stale[j] = why }
+# A question's answer is kept as prev[j]: `keep` records it again, and the same answer again is no rework.
+function drop(j, why) { if (st[j] == "answered") prev[j] = val[j]; st[j] = ""; val[j] = ""; fails[j] = 0; whyf[j] = ""; stale[j] = why }
 
 # redone(j, why) — drop node j as reworked; a call/map's children are left as history (new generation).
 function redone(j, why) {
@@ -227,7 +228,10 @@ function apply(   e, i, x) {
         if (levent[e] == "reset") { reset(i, lval[e]); continue }
         if (levent[e] == "reopen") { reopen(i, lval[e]); continue }
         if (levent[e] == "done") { st[i] = "done"; val[i] = lval[e]; rtime[i] = ltime[e] }
-        else if (levent[e] == "answer") { st[i] = "answered"; val[i] = lval[e]; rtime[i] = ltime[e] }
+        else if (levent[e] == "answer") {
+            st[i] = "answered"; val[i] = lval[e]; rtime[i] = ltime[e]
+            if ((i in prev) && (prev[i] "") == (lval[e] "") && nreset[i] > 0) nreset[i]--
+        }
         else if (levent[e] == "approve") { st[i] = rework(i, lval[e]) ? "rework" : "approved"; val[i] = lval[e]; rtime[i] = ltime[e] }
         else if (levent[e] == "skip") st[i] = "skipped"
         else if (levent[e] == "spawn") { nk[i]++; kid[i, nk[i]] = lval[e] }
@@ -424,6 +428,7 @@ function shownext(   i, t, n, any, w, x) {
             w = who(i)
             any = 1; print "ready " nid[K, i] " (" what(i) ")" (w != "" && w != "user" ? " — waits for " w : "") (stale[i] != "" ? " — stale: " stale[i] : ""); detail(i)
             if (kind(K, i) == "approval") covers(i)
+            if (i in prev) print "  previous answer: " prev[i] " — the same again: keep " runfm["run"] " " nid[K, i]
         }
     }
     if (!any) print "waiting: nothing is ready"
@@ -583,6 +588,14 @@ END {
     if (MODE == "request") { request(); exit 0 }
     if (MODE == "kindof") { if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K]); print kind(K, ni[K, NODE]); exit 0 }
     if (MODE == "telemetry") { telemetry(); exit 0 }
+    if (MODE == "keep") {
+        if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])
+        i = ni[K, NODE]; s = kind(K, i)
+        if (s != "question") refuse(NODE " is a" (s == "action" || s == "approval" ? "n " : " ") s ": only a question's answer is kept")
+        if (isterm(i)) refuse(NODE " is already " st[i])
+        if (!(i in prev)) refuse(NODE " has no previous answer to keep")
+        print prev[i]; exit 0
+    }
     if (MODE == "redo") {
         if (!((K SUBSEP NODE) in ni)) refuse("no node " NODE " in " pid[K])
         i = ni[K, NODE]

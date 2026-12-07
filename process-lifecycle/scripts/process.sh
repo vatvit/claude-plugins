@@ -7,6 +7,7 @@
 #   process.sh start <process> [name=value]...          start a run: snapshot, inputs; prints what is ready
 #   process.sh next <run>                               what to do now
 #   process.sh record <run> <id> <event> [value] [--by who] [--via source]   log answer | approve | done | fail
+#   process.sh keep <run> <id>...                       a stale question's previous answer, recorded again
 #   process.sh request <run> <id> [--exchange]          the text to send to whoever a ready step waits for
 #   process.sh contact [who]                            how to reach a person, from the contact layers
 #   process.sh status <run>                             every step of the run with its state
@@ -21,7 +22,7 @@
 set -o pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
-usage() { sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 TMPD="$(mktemp -d)" || pl_die "cannot create a temp dir"
 trap 'pl_release_all; rm -rf "$TMPD"' EXIT
@@ -379,6 +380,23 @@ cmd_reviewed() {
     echo "reviewed: $name ($why)"
 }
 
+# keep <run> <id>... — record a stale question's previous answer again, step by step in the order given (a
+# later step may need an earlier one), each checked as record checks it. Logged as an answer, by "kept".
+cmd_keep() {
+    [ $# -ge 2 ] || usage
+    local d id v
+    d="$(rundir "$1")" || exit 1; shift
+    pl_lock "$d"; settle "$d"
+    for id in "$@"; do
+        v="$(runawk "$d" keep -v NODE="$id")" || pl_die "$v"
+        v="$(runawk "$d" check -v NODE="$id" -v EVENT=answer -v VALUE="$v")" || pl_die "$v"
+        logrow "$d" "$id" answer "$v" kept
+        settle "$d"
+        echo "kept: $id $v"
+    done
+    pl_unlock "$d"
+}
+
 # threshold <key> <default> — a whole number from .process-lifecycle.json, or the default.
 threshold() {
     local v
@@ -501,6 +519,7 @@ case "${1:-}" in
     redo) shift; cmd_redo "$@" ;;
     set) shift; cmd_set "$@" ;;
     reviewed) shift; cmd_reviewed "$@" ;;
+    keep) shift; cmd_keep "$@" ;;
     ladder) shift; cmd_ladder "$@" ;;
     libraries) shift; cmd_libraries "$@" ;;
     lint) shift; cmd_lint "$@" ;;

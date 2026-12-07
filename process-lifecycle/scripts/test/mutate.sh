@@ -113,5 +113,11 @@ try "lint review off"           lint.awk  'for (j = 1; j <= n; j++) if (!((k SUB
 try "lint rework off"           lint.awk  'if (attr[k, i, "rework"] != "") checkrework(k, i)' 'if (0) checkrework(k, i)'
 try "request ignores ask"       run.awk   'if (attr[K, i, "ask"] != "") {'   'if (0) {'
 try "lint ask off"              lint.awk  'if (attr[k, i, "ask"] != "" && kd' 'if (0 && kd'
+try "keep without a previous answer" run.awk 'if (!(i in prev)) refuse'   'if (0) refuse'
+try "same answer still rework"  run.awk   'nreset[i] > 0) nreset[i]--'       'nreset[i] > 0) i = i'
+try "next hides the previous answer" run.awk 'if (i in prev) print'          'if (0) print'
+try "keep any kind"             run.awk   'if (s != "question") refuse'      'if (0) refuse'
+try "drop forgets the answer"   run.awk   'if (st[j] == "answered") prev[j] = val[j]' 'if (0) prev[j] = val[j]'
+try "keep skips the check"      process.sh 'v="$(runawk "$d" check -v NODE="$id" -v EVENT=answer -v VALUE="$v")" || pl_die "$v"' 'v="$v"'
 
 exit $survived

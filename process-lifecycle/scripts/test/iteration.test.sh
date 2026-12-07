@@ -225,6 +225,71 @@ at "$p" next "$r"
 check "I13 a redo in the run itself is the choice too: nothing left to review" "yes|no" \
     "$(has 'state: running' "$out")|$(has 'rework notes changed' "$out")"
 
+echo "iteration: keep a stale answer"
+p=$(fresh keep); mkdir -p "$p/processes"; echo "v1" > "$p/notes.md"
+def "$p/processes" prof <<'EOF'
+---
+process: prof
+version: 1
+inputs: [notes]
+---
+### size
+kind: question
+level: L1
+needs: [notes]
+options: s | m | l
+
+### ux
+kind: question
+level: L1
+needs: [size]
+options: yes | no
+
+### extra
+kind: question
+level: L0
+needs: [notes, size]
+when: size = l
+
+### plan
+kind: action
+level: L0
+needs: [ux, extra]
+
+### ok
+kind: approval
+needs: [plan]
+by: user
+EOF
+at "$p" start prof notes=notes.md; r=$(runid)
+at "$p" record "$r" size answer m; at "$p" record "$r" ux answer no
+at "$p" keep "$r" ux
+check "K1 a step that is not stale keeps nothing" "1|yes" "$rc|$(has 'ux is already answered' "$out")"
+echo "v2" >> "$p/notes.md"
+at "$p" next "$r"
+check "K2 next shows the previous answer of a stale question" "yes" "$(has 'previous answer: m' "$out")"
+at "$p" keep "$r" ux
+check "K6 keep is checked as any answer: a step whose needs are open is refused" "1|yes" "$rc|$(has 'ux is not ready: it needs size' "$out")"
+at "$p" keep "$r" size ux
+check "K3 keep re-records the previous answers, several in one call, in order" "0|yes|yes" \
+    "$rc|$(has '| size | answer | m |' "$(logof "$r")")|$(has '| ux | answer | no |' "$(logof "$r")")"
+at "$p" status "$r"
+check "K3 they count as answers" "yes|yes" "$(rowis answer:m size)|$(rowis answer:no ux)"
+at "$p" record "$r" plan done
+echo "v3" >> "$p/notes.md"
+at "$p" next "$r"
+at "$p" keep "$r" plan
+check "K4 only a question's answer is kept" "1|yes" "$rc|$(has 'only a question' "$out")"
+at "$p" record "$r" size answer l
+at "$p" keep "$r" extra
+check "K4 a step that never had an answer has nothing to keep" "1|yes" "$rc|$(has 'extra has no previous answer' "$out")"
+at "$p" keep "$r" ux
+at "$p" record "$r" extra answer e; at "$p" record "$r" plan done; at "$p" record "$r" ok approve
+printf '{ "ladderUp": "1", "ladderMin": "1", "ladderDown": "100" }\n' > "$p/.process-lifecycle.json"
+at "$p" ladder
+check "K5 telemetry: a kept answer is clean, a changed one is rework" "yes|yes" \
+    "$(has 'up: prof ux L1' "$out")|$(has 'down: prof size L1' "$out")"
+
 echo "iteration: lint"
 p=$(fresh lint); mkdir -p "$p/processes"
 def "$p/processes" bad <<'EOF'

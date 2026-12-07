@@ -68,6 +68,7 @@ process.sh contact [who]                        how to reach a person, from the 
 process.sh status <run>                         every step with its state
 process.sh runs                                 every run with its state
 process.sh waits [who]                          every ready step that waits for someone or something
+process.sh keep <run> <id>...                   a stale question's previous answer, recorded again
 process.sh redo <run> <id> [reason]             the step and everything below it are worked again
 process.sh set <run> name=value                 change an input; the steps that read it are worked again
 process.sh reviewed <run> <input> [reason]      a reviewed input's change needs no rework
@@ -179,6 +180,11 @@ A stale step keeps its old rows as history; they stop counting. It shows as `rea
 generation in the id (`<run>.<step>.g2`, `<run>.<step>.g2-1`); the old ones stay. A run that was
 `complete` or `failed` is `running` again.
 
+A stale question that had an answer shows it in `next` (`previous answer: m`). When it still holds,
+`keep <run> <id>...` records it again, several steps in one call, in the order given (a later one may
+need an earlier one), each checked as `record` checks an answer; the log row is an `answer` by `kept`.
+The same answer again, kept or typed, is not a rework in the ladder report.
+
 An approval outcome such as `changes` resets nothing by itself. Ask the human which step to redo, then
 run `redo`.
 
@@ -203,8 +209,8 @@ it. `ladder` reads every run of the project (child runs included) and names the 
   minutes it took. Clean means no fail, no redo, and every approval above it accepted. An approval
   accepts when its outcome is `accepted` or the first of its `options`. From L3, the next step up is a script.
 - **`down`.** An L1–L4 step reworked in at least `ladderDown` percent of its runs, once it has
-  `ladderMin` runs. Reworked means failed (even if a retry then passed), redone, or an approval above it
-  asked for changes.
+  `ladderMin` runs. Reworked means failed (even if a retry then passed), redone (a question answered the same
+  again is not), or an approval above it asked for changes.
 - **`same`.** An L0–L2 question answered the same in the last `ladderUp` runs: make the answer its
   default, or a rule.
 
