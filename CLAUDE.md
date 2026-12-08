@@ -15,6 +15,11 @@ names hidden in **paths and identifiers**: a config dir, a container, a branch, 
 `~/.claude-<name>` once leaked this way into two task files). Describe an incident generically ("another
 project", "a second account") and use neutral example names. Before a commit, read the diff for such names.
 
+A pre-push hook backs this: `bash scripts/check-push-leaks.sh install` once per clone. It refuses a push whose
+new commits (message, author, paths, added lines) match the local deny list `.git/push-deny`, one regex per
+line. The list is never committed, since it names the words. A refused push is fixed by rewriting the
+unpushed commits, never by `--no-verify`.
+
 ## Repository Structure
 
 ```
