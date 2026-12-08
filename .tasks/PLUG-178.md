@@ -84,3 +84,8 @@ with these outputs; a pointer back to the source run). Decide after the sandbox 
 ## Current State
 
 Completed. The doc is in the user's claude.ai account; changes to it are made there.
+
+## Revision 2026-12-08
+
+- The user: team 1 and team 2 *are* team A and team B, so there is no separate lane for either. The sandbox now has the roles `a-lead` (team 1) and `b-manager` (team 2). The diagram has three lanes (team 1 · A, team 2 · B, client). The team B manager decides the hand-over gate. Approving the budget is a wait on team A. The sandbox was re-run: lint is clean, the scenario passes.
+- The user: runs of different teams are not linked, by design. Each person runs the process of their own team. The description covers all teams so that the process is whole end to end. This was removed from the doc's gaps and stated as a principle.
