@@ -40,8 +40,32 @@ receipt names the version and the hashes; a receipt whose hashes differ from wha
 **Receipt is not acceptance.** A receipt says only "it arrived, and it is this". Judging its quality is a
 separate step of the receiver's process, which blocks nothing on the sender's side.
 
-**Each team keeps its own register of outgoing messages**, as a team keeps its own question log today.
-No register has two writers.
+**A receipt comes in any form**: a mail, a chat message, a word said aloud. The sender records it in its own
+register, naming how it came. Two levels:
+- *confirmed*: the receiver says it arrived;
+- *confirmed and verified*: the receiver also named the version or the hashes, and they match. A mismatch is
+  a *discrepancy*.
+
+**Registers, one writer each.** Each team keeps a register of outgoing and a register of incoming.
+- A row of the outgoing register *is* the package's manifest: its number, to whom, when, by which
+  transport, the files with their versions and hashes. No separate manifest file.
+- A register of a team's inputs from a client is a case of its incoming register, the client being the
+  counterpart.
+- A question is a row too: asked, in the outgoing register; answered, in the incoming one, naming the
+  question's number. A shared question sheet for a client becomes a transport: an export of the register
+  for that counterpart.
+
+**`input` and `output` folders, nothing overwritten.** `output` holds copies of what went out, `input` what
+came in, split by counterpart. When a new version or the same file arrives again, the old copy moves to
+`archive/` with the date it was received and the start of its hash in the name, so names never clash. Work
+goes on with the latest version only; whoever needs an old one finds it in the archive.
+
+**An artifact is its source plus its name, not its file name.** `vision.md` from the client and
+`vision.md` from another team are two artifacts. A new file from the same source under the same name is
+offered as a new version; a person confirms.
+
+**The layout is each team's.** How folders nest (per client, per client and project, per anything else) is
+decided by each team for its own processes; the plugin sets only the rules above, never the nesting.
 
 **A package sent and not confirmed is visible**: it waits, with its age.
 
@@ -52,31 +76,23 @@ state, a definition is data). Each needs a yes, a change or a no.
 
 1. **Declared in the definition.** Two new step kinds:
    - `kind: send` with `to: <role>` and `package: <name>`, and `needs:` the steps that make its files. It
-     is done when a matching receipt arrives, not when the copy leaves. Before that it shows as *sent,
+     is done when a receipt is recorded (any form; verified if it names the hashes), not when the copy leaves. Before that it shows as *sent,
      waiting for receipt* in `next` and `waits`, with its age.
-   - `kind: receive` with `from: <role>` and `package: <name>`. It is done when the package arrives and its
-     hashes are checked. Recording it writes the receipt for the sender.
+   - `kind: receive` with `from: <role>` and `package: <name>`. It is done when the package is in `input/`
+     and its hashes are computed. Recording it writes the receipt for the sender.
 
    Today the same could be written as an action plus an approval `by:` the receiver. A kind of its own lets
    `lint` and `show` know a hand-over when they see one.
-2. **A package manifest.** `send` writes `<package>.<version>.package.md` with the package id, the version
-   as the sender names it, the sender, the receiver, the date, and one line per file: the path and its
-   hash. A message package holds its text instead of files. The receipt is
-   `<package>.<version>.<receiver>.receipt.md`, naming the same version and hashes. Each file has one
-   author, as exchange answer files do today.
-3. **The register is derived, not kept.** The register of outgoing messages is a report over the team's
-   run logs: `process.sh outgoing` lists every package sent, to whom, its version, sent when, and
-   *received* (when), *waiting* (how long) or *discrepancy*. It may also be written to a file for people,
-   regenerated each time, never edited. That keeps the log the only state.
-4. **The receiver's inbox.** `process.sh inbox` lists the packages and messages addressed to the team's
+2. **The plugin writes and reads the registers.** It appends a row when a step sends or receives, reads
+   the rows back, and a run's log names the row (`sent OUT-012`), which ties a step to its question.
+3. **The receiver's inbox.** `process.sh inbox` lists the packages and messages addressed to the team's
    roles in its exchange folders and not yet received. A package that is received starts a run or feeds a
    `receive` step.
-5. **Where packages wait.** One exchange folder per pair of teams, or one shared folder, both work: the
-   path names the receiver (`<exchange>/<to>/…`). Which is used is the project's configuration, not the
-   definition.
-6. **A question is a message package.** Its receipt is implied by its answer. A separate receipt is
+4. **A layout template per library**, filled from the run's inputs (e.g. `{client}/{project}/input/…`),
+   so a team states its nesting once.
+5. **A question is a message package.** Its receipt is implied by its answer. A separate receipt is
    required only when the answer will take a while: the step says so.
-7. **Teams checked against each other.** When two libraries are configured, `lint` reports a `send` whose
+6. **Teams checked against each other.** When two libraries are configured, `lint` reports a `send` whose
    package no `receive` takes, a `receive` no `send` gives, and a `from:` role that no library declares.
 
 ## Open questions
@@ -84,4 +100,5 @@ state, a definition is data). Each needs a yes, a change or a no.
 - Hash algorithm: SHA-256 where the system has it (`sha256sum`, `shasum -a 256`), and what to do where it
   has neither.
 - A version the sender reuses for different content: always a discrepancy, or a warning?
+- Where the registers live (a markdown table in `output/` and `input/`, or a sheet) and their columns.
 - A receipt that is never coming (the receiver dropped it): a way to withdraw a package.
