@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: docs.sh find — a hit as the doc, its description and the ## section to read, narrowed by the _index tree"
-status: in-progress
+status: completed
 priority: medium
 tags: ["docs-manager-plugin"]
 created: 2026-12-10 09:13
@@ -14,15 +14,15 @@ created: 2026-12-10 09:13
 |---|------|--------|-------|
 | 1 | context | done | same area as PLUG-180 in this session; reuse list in ## Context |
 | 2 | requirements | done | R1–R10; several terms = all in one section; see ## Requirements |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 3 | assessment | done | ready; risks: a bad regex, `.` matching a byte under LC_ALL=C; see ## Assessment |
+| 4 | poc | skipped | no unknown: same awk building blocks as PLUG-180, proven on four awks |
+| 5 | domain-lens | done | term, hit, section, description match; see ## Architecture |
+| 6 | architecture | done | find.sh; one awk pass over all files; minimal section rule; see ## Architecture |
+| 7 | tests | done | find.test.sh F1–F14, red first; see ## Tests |
+| 8 | subtasks | skipped | one slice |
+| 9 | implementation | done | find.sh, cut_chars, docs 2.2.0; 304a1c6; see ## Implementation |
+| 10 | tech-debt | done | folder walk unified into docs_dirs (3 copies → 1); test helpers stay PLUG-182 |
+| 11 | reflection | done | docs-manager CLAUDE.md, SKILL.md, READMEs; see ## Reflection |
 
 ## Description
 
@@ -91,6 +91,43 @@ already searches with grep, plus the one thing grep cannot do.
   to choose other words or a folder; exit 1. Found: exit 0. Bad usage or a missing root: exit 2.
 - R10. Read-only; the same walker and parsers as every other command.
 
+## Assessment
+
+Ready: every building block exists (PLUG-180). Two risks, both handled in code and tests:
+- A term that is not a valid ERE makes awk abort. Each term is tried once before the search
+  (`"" ~ term`); a failure is `bad term: …`, exit 2.
+- Under `LC_ALL=C` (needed for `lc()` and byte-safe cuts) a `.` in a term matches one byte, not one
+  character: `пр.віт` misses. Accepted and said in the skill: use `.*` or a class, as in any byte grep.
+
+## Architecture
+
+Terms: a **term** is one ERE argument; a **hit** is a line a term matches; a **section** is a heading with
+the lines up to the next heading of the same or a higher level; a **description match** is a term set matched
+in a folder card's or an entry's `description`.
+
+- `scripts/find.sh` (new, sourced by `docs.sh`): `cmd_find` parses `<term>… [--in <folder>]`, checks each
+  term, walks the folders (`docs_find`), and per folder takes `list_entries` once for both the descriptions
+  and the files to search (docs, external cards, remote cards, the folder's `_index.md`). One awk pass over
+  all files (`find_sections`) emits `path<TAB>first<TAB>last<TAB>heading<TAB>hits<TAB>line<TAB>snippet`; the
+  shell only formats. Terms reach awk in a temp file read with `getline` (not `-v`: backslashes).
+- **Which section is reported** (`find_sections`): a heading qualifies when every term hits inside its range
+  and at least one hit is on its own lines (not only in a sub-section); a qualifying heading under a reported
+  one is folded into it (reading the parent reads it). Lines before the first heading are `(top)`. When the
+  terms meet only across the whole doc, it is `(whole doc)` with the file's range. With one term this is
+  simply the innermost heading of each hit, merged upwards.
+- `AWK_CHARS` gains `cut_chars(s, n)`: the first n characters, never splitting a UTF-8 sequence.
+
+## Tests
+
+`scripts/test/find.test.sh`, host and docker, gawk and mawk:
+F1 a hit: heading, range (sub-sections included), count, snippet; F2 `(top)`; F3 two hits in one section are
+one line; F4 several terms: only the section holding all; spread across the doc → `(whole doc)`; F5 a folder
+card's and a doc's description matched with no text hit; F6 case-insensitive, Cyrillic both cases, right line
+numbers; F7 ERE alternation; F8 skipped: frontmatter, `AUTO-INDEX`, dot-folders, diagram sources, local
+copies, external bytes; external card text searched; F9 a `#` in a fence is no heading; F10 the 30-line cap
+and its `… N more` line; F11 nothing: exit 1 and the root's listing; F12 bad term and missing folder: exit 2;
+F13 `--in` narrows; F14 snippet cut at 100 characters without breaking a character.
+
 ## Acceptance criteria
 
 - A hit names the doc, its description, and the enclosing heading with its line range; a hit before the
@@ -114,3 +151,24 @@ already searches with grep, plus the one thing grep cannot do.
   the descriptions `find` printed.
 - Tests on host and docker, each case seen failing first; README, Upgrading if needed, release steps per the
   root CLAUDE.md.
+
+## Implementation
+
+- `scripts/find.sh` (new, sourced by `docs.sh`): `cmd_find`, `find_sections` (one awk pass), `find_descriptions`,
+  `find_format`. `lib.sh`: `cut_chars` in `AWK_CHARS`, `docs_dirs`. docs-manager 2.2.0.
+- The section rule changed once under test: "a hit on its own lines" let a parent take a pair of terms that
+  met only in its sub-section (F4f, seen red). Now the innermost section holding all terms wins.
+- busybox awk accepts a broken regex silently, so the term check is `grep -E` (F12 was red only in the container).
+- Results: find 36 on host, docker, no HOME, gawk, mawk; all other suites unchanged and green on both targets;
+  remote-docs 188; `check-descriptions.sh` ok. On this repo's `docs/`: ~1.7 s.
+
+## Reflection
+
+- docs-manager `CLAUDE.md`: `## scripts/find.sh` (the invariants above), `docs_dirs`, `cut_chars`.
+- `SKILL.md` `## Finding things in the docs`: synonyms in the query, the answer is final for those words,
+  a next search changes words or place, an answer outside the docs is a gap. Trigger phrases added; root
+  `CLAUDE.md` vocabulary updated. READMEs: a `## Find` section and a bullet. No Upgrading entry: nothing to do.
+
+## Current State
+
+Completed. Not pushed. Follow-up: PLUG-182 (shared test helpers, now 6 suites).

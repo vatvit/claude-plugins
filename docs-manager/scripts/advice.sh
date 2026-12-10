@@ -147,7 +147,7 @@ advice_records() {
       advice_descriptions "$descs" "$desc_words" "$desc_chars"
     fi
   done <<EOF
-$({ printf '%s\n' "$root"; docs_find "$root" "" -type d; } | sort)
+$(docs_dirs "$root")
 EOF
   rm -f "$tmp" "$entries" "$descs"
   printf 'excused\t%s\t%s\n' "$n_dirs" "$n_docs"

@@ -62,6 +62,8 @@ Sourced, never executed. Holds what more than one script in *this* plugin needs:
   walk; a no-op outside git, when git is missing, or when the root itself is ignored; tracked files
   stay). Do not add a bare `find` over the docs tree. The one exception is `diagram.sh`'s walk of a
   ref's *target* folder, which is usually code and feeds stored digests (PLUG-079).
+- `docs_dirs <root> [-r]` — the root and every folder under it, sorted (`-r`: deepest-first). `index`,
+  `advice` and `find` walk folders through it.
 - `normalize_path`, `block_rewrite`, `has_marker`, `write_if_changed`.
 - `AWK_FENCE` — awk `in_fence(line)`, **the one code-fence rule**: `md_link_dests`, `md_anchors` and
   `doc_measure` all use it. Call it once per line, in order; it keeps state. `AWK_CHARS` — awk `chars(s)`,

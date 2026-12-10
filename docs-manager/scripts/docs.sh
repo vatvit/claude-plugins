@@ -163,7 +163,7 @@ cmd_index() {
       write_if_changed "$tmp" "$idx" "UPDATED" || true
     fi
   done <<EOF
-$({ printf '%s\n' "$root"; docs_find "$root" "" -type d; } | sort -r)
+$(docs_dirs "$root" -r)
 EOF
   rm -f "$blockfile"
   return $rc

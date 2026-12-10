@@ -136,7 +136,7 @@ cmd_find() {
 $(list_entries "$dir")
 EOF
   done <<EOF
-$({ printf '%s\n' "$root"; docs_find "$root" "" -type d; } | sort)
+$(docs_dirs "$root")
 EOF
 
   matched="$(find_descriptions "$terms" "$descs")"

@@ -12,6 +12,11 @@
 # Walking the docs tree
 # ---------------------------------------------------------------------------
 
+# docs_dirs <root> [-r] -> <root> and every folder below it, sorted (-r: deepest-first, as `index` needs)
+docs_dirs() {
+  { printf '%s\n' "$1"; docs_find "$1" "" -type d; } | sort ${2:+"$2"}
+}
+
 # docs_find <root> <maxdepth|""> <find tests...> -> matching paths below <root>, unsorted
 #
 # Every walk of the docs tree goes through here, so all of them skip the same things:
