@@ -14,7 +14,7 @@ created: 2026-12-10 08:38
 |---|------|--------|-------|
 | 1 | context | done | code to touch, reuse list_docs/fm_parse/docs_find; char count needs a portable way; see ## Context |
 | 2 | requirements | done | R1–R13: flat advice-* keys, inheritance, 4 metrics, docs.sh advice + check summary; see ## Requirements |
-| 3 | assessment | — | |
+| 3 | assessment | done | ready; first refactor build_block → list_entries, extract AWK_FENCE, add card_setting; see ## Assessment |
 | 4 | poc | — | |
 | 5 | domain-lens | — | |
 | 6 | architecture | — | |
@@ -201,6 +201,34 @@ EARS. "Entry" = a line of the folder's `AUTO-INDEX` block other than a sub-folde
 - R13. SKILL.md: when Claude is about to edit a doc or folder that `advice` flags, it proposes the split or
   regrouping to the user and does not do it unasked; a new doc is written under the thresholds; and the short
   "write to be found by grep" guidance (acceptance criteria). Trigger phrases: at most two new ones.
+
+## Assessment
+
+The codebase is ready; three things need work before the metrics, all inside docs-manager:
+
+1. **The index entries are enumerated inline in `build_block`** (`docs.sh`): sub-folders, docs, externals with
+   or without a card, remote cards, each loop printing its own line. R7/R8 need the very same list. Copying
+   those loops into `advice.sh` would be a second definition of "what a folder lists" to drift. **Refactor
+   first:** a `list_entries <dir>` record stream (`kind<TAB>path<TAB>name<TAB>desc-file`) that `build_block`
+   prints from and the advice counts from. Guard: the existing suites (E2 byte-identical index, RC1–RC8,
+   idempotence) must pass unchanged before any advice code is added.
+2. **The code-fence rule is already in two awk programs** (`md_link_dests`, `md_anchors`: `/^ *(```|~~~)/`).
+   R6 needs a third. Extract it once (an `AWK_FENCE` snippet, as `AWK_FM_COMMENT` / `AWK_FOLD` are shared)
+   and use it in all three, rather than add a third copy.
+3. **Card inheritance (R2) does not exist.** New helper in `lib.sh`: `card_setting <dir> <root> <key>` walks
+   from `<dir>` up to `<root>` with `fm_field` and prints the first value found. One `fm_parse` per card per
+   key is cheap at docs scale; if it is not, resolve all `advice*` keys in one pass per card. Decide at
+   architecture, not before measuring.
+
+**Character count (R12) — the one risk, settled by a POC here, so the `poc` step has nothing left:**
+`LC_ALL=C awk '{ t = $0; n = gsub(/[\200-\277]/, "", t); c += length($0) - n + 1 }'` (bytes minus UTF-8
+continuation bytes, newline counted) gave the right count (21 for ASCII + Cyrillic + `ü` + `☁` + an emoji) on
+BSD awk (host), busybox (`bash:5`), gawk and mawk (alpine container). The same expression counts a section's
+characters in the heading pass, so R5 needs no second program.
+
+Also fine as they are: `fm_field` reads any new key (R1); `cmd_index` keeps card keys (R4 is a test only);
+`docs_find` already skips dot-entries and git-ignored paths (R9); description words split on ASCII space,
+which is the same in every awk.
 
 ## Acceptance criteria
 
