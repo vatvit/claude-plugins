@@ -58,6 +58,17 @@ One task, decided by the user (2026-12-10), three parts:
    - The skill: before searching or reading a remote source, run `due`; anything due gets the cheap check
      first; only files that changed are re-read. `find`'s copy marker stays offline and points there.
 
+**Clarified with the user (2026-12-10): what goes in git and what does not.**
+- `remote-modified` stays in the card, in git: it describes the card's content ("written from version T"),
+  the same in every clone. Only `stamp` writes it, after the card was rewritten from that version.
+- A check **never** writes the card. The version it saw at the provider and when it looked are one clone's
+  observation: both go to the per-project state, next to each other. `remote.sh check` compares the seen
+  version with `remote-modified` and reports `REMOTE CHANGED: <card> (provider T2, card T1)` — the card is
+  behind, not only its copy. Part 2's "record the result for every card" means this state, never the card.
+- No `.git`: the state is `<project>/.remote-docs/`. When git appears later, the state moves to
+  `.git/remote-docs/` and the old folder is unused; a test covers both. A fresh clone has no state: every
+  attachment is due, one cheap check each.
+
 ## Acceptance criteria
 
 - `find` reports hits in local copies under their card, with the copy's version; a stale copy is marked so;
@@ -65,6 +76,7 @@ One task, decided by the user (2026-12-10), three parts:
 - A filtered listing never produces `gone`; a full listing still does.
 - One query per attachment, built by the script from the cards; the listing format is today's
   `id<TAB>path<TAB>mimeType<TAB>modifiedTime`, rejected by line number when malformed.
+- A check changes no committed file; a version seen newer than the card gives `REMOTE CHANGED`.
 - `due` honours the default, the project setting and a per-attachment value; a check updates the
   last-checked record without touching any committed file.
 - Works with HOME unset or read-only (state is per project). Host and docker; bash 3.2.
