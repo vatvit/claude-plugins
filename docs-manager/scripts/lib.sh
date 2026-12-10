@@ -245,6 +245,22 @@ normalize_path() {
     print out }'
 }
 
+# AWK_FENCE — an awk function `in_fence(line)`: 1 when <line> opens or closes a fenced code block
+# (``` or ~~~) or lies inside one, else 0. Call it once per line, in order: it keeps the state. Every awk
+# program here that must ignore code examples uses it, so the fence rule is written once.
+AWK_FENCE='
+function in_fence(line) {
+  if (line ~ /^ *(```|~~~)/) { FENCE_OPEN = !FENCE_OPEN; return 1 }
+  return FENCE_OPEN
+}'
+
+# AWK_CHARS — an awk function `chars(s)`: the number of UTF-8 characters in <s>. Run the program under
+# LC_ALL=C: every awk then sees bytes, and characters are bytes minus UTF-8 continuation bytes
+# (0x80–0xBF). Same count on BSD awk, gawk, mawk and busybox (PLUG-180); `length` alone counts bytes on
+# some and characters on others.
+AWK_CHARS='
+function chars(s,   t, n) { t = s; n = gsub(/[\200-\277]/, "", t); return length(s) - n }'
+
 # md_link_dests <file> -> the destination of every inline link `[text](dest)`, one per line
 #
 # CommonMark destinations: `<…>` may hold spaces and parentheses; a bare one ends at
@@ -253,9 +269,8 @@ normalize_path() {
 # both wrong. Lines inside a fenced code block (``` or ~~~) hold examples and yield nothing.
 # With a second argument, each line is `<line number><TAB><dest>`.
 md_link_dests() {
-  awk -v withline="${2:-}" '
-  /^ *(```|~~~)/ { infence = !infence; next }
-  infence { next }
+  awk -v withline="${2:-}" "$AWK_FENCE"'
+  in_fence($0) { next }
   {
     s = $0
     while ((i = index(s, "](")) > 0) {
@@ -379,7 +394,7 @@ function lc(s,   out, n, i, c, d, b) {
 # Bytes >= 0x80 never appear in the ASCII DROP set, so the char loop is the same on gawk
 # (chars) and busybox/BSD awk (bytes).
 md_anchors() {
-  LC_ALL=C awk "$AWK_FOLD"'
+  LC_ALL=C awk "$AWK_FOLD$AWK_FENCE"'
   function attr(tag, name,   re, m, v) {
     re = "[ \t]" name "=\"[^\"]*\""
     if (match(tag, re)) { m = substr(tag, RSTART, RLENGTH); v = substr(m, index(m, "\"") + 1); sub(/"$/, "", v); return v }
@@ -407,8 +422,7 @@ md_anchors() {
     DROP = "!\"#$%&\047()*+,./:;<=>?@[\\]^`{|}~"
     nu = split("— – “ ” ‘ ’ … « » · × ¿ ¡ • ©", UP, " ")
   }
-  /^ *(```|~~~)/ { infence = !infence; next }
-  infence { next }
+  in_fence($0) { next }
   {
     s = $0
     while (match(s, /<[A-Za-z][^>]*>/)) {

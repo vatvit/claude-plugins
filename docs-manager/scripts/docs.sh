@@ -48,62 +48,82 @@ EOF
   return 0
 }
 
-# Print the AUTO-INDEX block (markers included) for a directory to stdout.
-build_block() {
-  local dir="$1" sub doc desc name ext
-  printf '%s\n' "$START"
-  printf '\n### Sub-folders\n'
-  if [ -z "$(list_subdirs "$dir")" ]; then
-    printf -- '- _(none)_\n'
-  else
-    while IFS= read -r sub; do
-      name="$(basename "$sub")"; desc=""
-      [ -f "$sub/_index.md" ] && desc="$(fm_field "$sub/_index.md" description)"
-      printf -- '- [`%s/`](%s) — %s\n' "$name" "$(md_dest "$name/_index.md")" "${desc:-_(no description)_}"
-    done <<EOF
+# list_entries <dir> -> every line a folder's index lists, in index order, one record each:
+#   kind<TAB>path<TAB>label<TAB>href<TAB>desc-file
+# kind: `sub` (a sub-folder; desc-file is its _index.md), `doc`, `ext` (an external file with its
+# card), `ext-nocard`, `remote` (a remote card). An empty field is `-`: `read` collapses empty tab
+# fields. The one definition of what a folder lists: `build_block` prints from it and `advice`
+# counts from it (PLUG-180).
+list_entries() {
+  local dir="$1" f name
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue; name="$(basename "$f")"
+    if [ -f "$f/_index.md" ]; then printf 'sub\t%s\t%s/\t%s\t%s\n' "$f" "$name" "$name/_index.md" "$f/_index.md"
+    else printf 'sub\t%s\t%s/\t%s\t-\n' "$f" "$name" "$name/_index.md"; fi
+  done <<EOF
 $(list_subdirs "$dir")
 EOF
-  fi
-  printf '\n### Documents\n'
-  if [ -z "$(list_docs "$dir")" ]; then
-    printf -- '- _(none)_\n'
-  else
-    while IFS= read -r doc; do
-      name="$(basename "$doc")"; desc="$(fm_field "$doc" description)"
-      printf -- '- [`%s`](%s) — %s\n' "$name" "$(md_dest "$name")" "${desc:-_(no description)_}"
-    done <<EOF
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue; name="$(basename "$f")"
+    printf 'doc\t%s\t%s\t%s\t%s\n' "$f" "$name" "$name" "$f"
+  done <<EOF
 $(list_docs "$dir")
 EOF
-  fi
-  # Only when there is something to list, so an index in a folder without externals or
-  # remote cards is byte-identical to what earlier versions generated — no DRIFT on upgrade.
   # Local files first, then remote cards (the file stays with the provider; PLUG-112). A remote card
   # is listed like a local file, no icon: its link names `<name>.gdrive.md` / `.artifact.md` (PLUG-180).
-  local externals remotes card
-  externals="$(list_externals "$dir" 1)"; remotes="$(list_remote_cards "$dir" 1)"
-  if [ -n "$externals$remotes" ]; then
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue; name="$(basename "$f")"
+    if [ -f "$f.md" ]; then printf 'ext\t%s\t%s\t%s\t%s\n' "$f" "$name" "$name.md" "$f.md"
+    else printf 'ext-nocard\t%s\t%s\t%s\t-\n' "$f" "$name" "$name"; fi
+  done <<EOF
+$(list_externals "$dir" 1)
+EOF
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue; name="$(basename "$f")"
+    printf 'remote\t%s\t%s\t%s\t%s\n' "$f" "${name%.*.md}" "$name" "$f"
+  done <<EOF
+$(list_remote_cards "$dir" 1)
+EOF
+  return 0
+}
+
+# Print the AUTO-INDEX block (markers included) for a directory to stdout.
+build_block() {
+  local entries kind path label href descf desc subs=0 docs=0 exts=0
+  entries="$(list_entries "$1")"
+  while IFS=$'\t' read -r kind path label href descf; do
+    case "$kind" in sub) subs=1 ;; doc) docs=1 ;; ext|ext-nocard|remote) exts=1 ;; esac
+  done <<EOF
+$entries
+EOF
+  printf '%s\n' "$START"
+  printf '\n### Sub-folders\n'; [ "$subs" = 1 ] || printf -- '- _(none)_\n'
+  entry_lines "$entries" sub
+  printf '\n### Documents\n'; [ "$docs" = 1 ] || printf -- '- _(none)_\n'
+  entry_lines "$entries" doc
+  # Only when there is something to list, so an index in a folder without externals or
+  # remote cards is byte-identical to what earlier versions generated — no DRIFT on upgrade.
+  if [ "$exts" = 1 ]; then
     printf '\n### External documents\n'
-    while IFS= read -r ext; do
-      [ -n "$ext" ] || continue
-      name="$(basename "$ext")"
-      if [ -f "$ext.md" ]; then
-        desc="$(fm_field "$ext.md" description)"
-        printf -- '- [`%s`](%s) — %s\n' "$name" "$(md_dest "$name.md")" "${desc:-_(no description)_}"
-      else
-        printf -- '- [`%s`](%s) — _(no card yet)_\n' "$name" "$(md_dest "$name")"
-      fi
-    done <<EOF
-$externals
-EOF
-    while IFS= read -r card; do
-      [ -n "$card" ] || continue
-      name="$(basename "$card")"; desc="$(fm_field "$card" description)"
-      printf -- '- [`%s`](%s) — %s\n' "${name%.*.md}" "$(md_dest "$name")" "${desc:-_(no description)_}"
-    done <<EOF
-$remotes
-EOF
+    entry_lines "$entries" ext
   fi
   printf '%s\n' "$END"
+}
+
+# entry_lines <entries> <sub|doc|ext> -> the index lines of one section, from list_entries records
+entry_lines() {
+  local kind path label href descf desc
+  while IFS=$'\t' read -r kind path label href descf; do
+    case "$2:$kind" in sub:sub|doc:doc|ext:ext|ext:ext-nocard|ext:remote) ;; *) continue ;; esac
+    if [ "$kind" = ext-nocard ]; then
+      printf -- '- [`%s`](%s) — _(no card yet)_\n' "$label" "$(md_dest "$href")"; continue
+    fi
+    desc=""; [ "$descf" = - ] || desc="$(fm_field "$descf" description)"
+    printf -- '- [`%s`](%s) — %s\n' "$label" "$(md_dest "$href")" "${desc:-_(no description)_}"
+  done <<EOF
+$1
+EOF
+  return 0
 }
 
 cmd_index() {

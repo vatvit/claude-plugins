@@ -15,11 +15,11 @@ created: 2026-12-10 08:38
 | 1 | context | done | code to touch, reuse list_docs/fm_parse/docs_find; char count needs a portable way; see ## Context |
 | 2 | requirements | done | R1–R13: flat advice-* keys, inheritance, 4 metrics, docs.sh advice + check summary; see ## Requirements |
 | 3 | assessment | done | ready; first refactor build_block → list_entries, extract AWK_FENCE, add card_setting; see ## Assessment |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
+| 4 | poc | skipped | the one unknown (char count on four awks) was settled in assessment |
+| 5 | domain-lens | done | terms fixed; *folder card*, never bare *card*; see ## Domain |
+| 6 | architecture | done | advice.sh + list_entries + AWK_FENCE/AWK_CHARS + folder_card_chain; see ## Architecture |
+| 7 | tests | done | advice.test.sh A1–A12, written red before the code; see ## Tests |
+| 8 | subtasks | skipped | one slice; the refactor is its first commit, not a task of its own |
 | 9 | implementation | — | |
 | 10 | tech-debt | — | |
 | 11 | reflection | — | |
@@ -229,6 +229,58 @@ characters in the heading pass, so R5 needs no second program.
 Also fine as they are: `fm_field` reads any new key (R1); `cmd_index` keeps card keys (R4 is a test only);
 `docs_find` already skips dot-entries and git-ignored paths (R9); description words split on ASCII space,
 which is the same in every awk.
+
+## Domain
+
+Terms, used verbatim in code, output and docs:
+- **advice** — the feature and the command; a **finding** is one line of it; a **metric** is what a finding
+  measures (`doc-chars`, `doc-sections`, `folder-files`, `desc`); a **threshold** is a metric's limit.
+- **folder card** — a folder's `_index.md` frontmatter. Always *folder card*, never a bare *card*: in this
+  plugin *card* already means an external file's card (`x.pdf.md`) and remote-docs' remote card.
+- **entry** — a non-folder line of a folder's index (doc, external file, remote card).
+- **excused** — a folder or doc whose own frontmatter says `advice: off`.
+
+## Architecture
+
+- **`scripts/advice.sh`** (new, sourced by `docs.sh` like `diagram.sh`): `cmd_advice [root]`, `advice_records
+  <root>` (the record stream, `metric<TAB>path<TAB>text`, sorted), one function per metric
+  (`advice_doc`, `advice_folder_files`, `advice_descriptions`), and `advice_summary` for `check`. A new metric
+  is one function plus a call: the printer only formats records.
+- **`list_entries <dir>`** (`docs.sh`, beside `list_docs`): the one definition of what a folder's index lists,
+  records `kind<TAB>path<TAB>label<TAB>href<TAB>desc-file` with `-` for an empty field (`read` collapses
+  empty tab fields). `build_block` prints from it; advice counts and checks from it.
+- **`lib.sh`**: `AWK_FENCE` (`in_fence(line)`: 1 for a fence line or a line inside one) replaces the two
+  copies in `md_link_dests` / `md_anchors`; `AWK_CHARS` (`chars(s)`: UTF-8 characters under `LC_ALL=C`);
+  `folder_card_chain <dir> <root>`: `card<TAB>key<TAB>value` for every scalar of every folder card from `<dir>`
+  up to `<root>`, nearest first. Generic; advice picks its keys from it. One `fm_parse` per card.
+- **`doc_measure <file>`** (`advice.sh`): one awk pass: total characters, `##` count, and per `##` section its
+  characters and heading, fences honoured via `AWK_FENCE` (lines in a fence count as characters, never as
+  headings).
+- Settings resolve in awk from the chain: first valid value per key wins, an invalid one becomes an
+  `ADVICE SETTING` finding and is skipped; findings are `sort -u`, so a bad key is reported once.
+- `cmd_check` calls `advice_summary` last; it prints only when there is something, and never touches `rc`.
+
+## Tests
+
+`scripts/test/advice.test.sh`, dual-target, fixtures under `mktemp -d`; thresholds set low in folder cards so
+fixtures stay small:
+- A1 an oversized doc: measure, limit, `##` sections largest first; exit 0.
+- A2 Cyrillic counted in characters: a doc at exactly the limit passes, one character more is reported.
+- A3 `##` count over the limit; a `## ` line inside a fence is not a heading.
+- A4 a crowded folder: sub-folders and `_index.md` not counted; an external file and its card count once; a
+  remote card counts; groups of 3+ by first word suggested; none → "by description".
+- A5 descriptions: missing, `TODO`, too few words, too long, the same in two entries (both named); a
+  sub-folder's folder card is checked in its parent.
+- A6 inheritance: root folder card sets a threshold, a sub-folder inherits and another overrides it.
+- A7 `advice: off` in a folder card excuses the subtree; in a doc, that doc; a doc's `advice: on` inside an
+  excused folder is measured; `excused: N folders, M docs`.
+- A8 a bad value is one `ADVICE SETTING` line and the inherited value applies; `0` turns a metric off.
+- A9 defaults apply with no settings anywhere.
+- A10 `check`: summary line with findings, exit code unchanged; a clean tree's output is unchanged.
+- A11 `index --write` keeps the advice keys of a folder card.
+- A12 dot-entries are skipped.
+Refactor guard: the existing four suites pass unchanged after `list_entries` / `AWK_FENCE`, before any advice
+code.
 
 ## Acceptance criteria
 
