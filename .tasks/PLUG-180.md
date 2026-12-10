@@ -55,19 +55,41 @@ Wanted by the user:
 - Not the remote-docs `.source.md`: plugins never depend on each other. `DOCS_MANAGER_ROOT` stays an
   environment variable: the hook needs the root before it can read any card.
 
+**Decided with the user (2026-12-10): a combined check, several metrics, each its own threshold** (each a
+key in the folder card, inherited and overridable like the rest; defaults below are proposals):
+- **A doc**:
+  - size in **characters**, not lines or bytes: what a reader (and Claude) pays is close to characters; a
+    table can be one line, wrapped prose many. Default about 20 000. Count characters, not bytes, for
+    non-ASCII text (awk traps in the root CLAUDE.md);
+  - the number of `##` sections, a sign of several purposes in one doc. Default about 8–10;
+  - instruction files read into every session (`CLAUDE.md`, `AGENTS.md`) get a lower size threshold of
+    their own: their size is paid on every step (ties in with `how-to-claude-md.md`).
+- **A folder**:
+  - the number of **files** in it: no sub-folders, no cards (`_index.md`, an external file's card, a remote
+    card); an external file and its card count once. Default about 25;
+  - **their descriptions**: missing, `TODO`, too short to say anything, or the same in two docs of one folder.
+    For Claude an index with good descriptions matters more than its length.
+
+Why several metrics: size alone is a proxy. What costs a reader is a doc with several purposes (an edit in
+one place contradicts another place in the same doc) and an index whose descriptions do not say which doc
+to open. When the user asked, Claude said lines barely matter to it; tokens, close to characters, do.
+
+Measured on this repo at the time (87 docs outside `.tasks/`): median about 4 800 characters; over 20 000:
+`how-to-remote-docs.md` (34k), `questionnaire.md` (31k), `docs-manager/CLAUDE.md` (24k), the root
+`CLAUDE.md` (21k), `crew/CLAUDE.md` (20k).
+
 Still open, for the design:
-- Size measure: lines, words or characters, and whether frontmatter, fences and generated blocks
-  (`AUTO-INDEX`, `AUTO-DIAGRAM`) count. Count characters, not bytes, for non-ASCII text (awk traps in the
-  root CLAUDE.md). Default thresholds.
-- File count: docs only, or sub-folders too; whether external files and their cards count.
-- Where it shows: `check` (as advice lines that do not change its exit code), and possibly a command of its own.
+- Whether frontmatter, fences and generated blocks (`AUTO-INDEX`, `AUTO-DIAGRAM`) count in a doc's size.
+- What "too short" means for a description.
+- Where it shows: `check` (advice lines that do not change its exit code), and possibly a command of its own.
 - Git-ignored paths and dot-entries are already skipped everywhere; the new checks follow the same rule.
 
 ## Acceptance criteria
 
-- A doc over the size threshold and a folder over the file-count threshold are each reported with the
-  measure, the limit and a recommendation; `check`'s exit code does not change because of them.
-- Both thresholds are set in the folder card (`_index.md` frontmatter), inherited per key by sub-folders;
+- Each metric over its threshold is reported with the measure, the limit and a recommendation: a doc's
+  characters and `##` sections (a lower size limit for `CLAUDE.md` / `AGENTS.md`); a folder's file count
+  (no sub-folders, no cards) and its weak descriptions. `check`'s exit code does not change because of them.
+- The thresholds are set in the folder card (`_index.md` frontmatter), inherited per key by sub-folders;
   without any, sensible defaults apply.
 - A folder (with everything under it) is excused in its card, a single doc in its own frontmatter; `check`
   says how many are excused.
