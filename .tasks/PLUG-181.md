@@ -57,9 +57,12 @@ folders to search first, or which to name when the words are not in any doc's te
 - Non-ASCII text (Cyrillic) found and line ranges right on both targets.
 - SKILL.md tells Claude to use it instead of a bare grep over the docs root, with trigger phrases kept few
   (the skill description is already long, PLUG-139).
-- SKILL.md also advises the fallback (the user, 2026-12-10): when `find` returns nothing, **or what it returns
-  does not answer the question**, search the old way with grep: other words (a synonym, the term the code
-  uses), and beyond the docs root (code, tasks, `CLAUDE.md`), plus `docs.sh external text` for the text of
-  external files. Advice in the skill, not a grep built into `find`, which would search the same files twice.
+- SKILL.md also says what to do when `find` returns nothing, or nothing that answers the question (the user,
+  2026-12-10), worded so Claude does not search twice out of distrust: **`find`'s answer is final for those
+  words in the docs root; never re-grep the docs root with the same words.** The next step always changes
+  something: other words (a synonym, the term the code uses; `find` again), or another place (code, tasks,
+  `CLAUDE.md` by grep; external files' text by `docs.sh external text`). An answer found outside the docs is a
+  gap in the docs: say so, and propose adding it. No grep built into `find`, which would search the same
+  files twice.
 - Tests on host and docker, each case seen failing first; README, Upgrading if needed, release steps per the
   root CLAUDE.md.
