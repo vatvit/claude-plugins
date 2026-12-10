@@ -13,7 +13,7 @@ created: 2026-12-10 09:13
 | # | Step | Status | Notes |
 |---|------|--------|-------|
 | 1 | context | done | same area as PLUG-180 in this session; reuse list in ## Context |
-| 2 | requirements | — | |
+| 2 | requirements | done | R1–R10; several terms = all in one section; see ## Requirements |
 | 3 | assessment | — | |
 | 4 | poc | — | |
 | 5 | domain-lens | — | |
@@ -60,6 +60,36 @@ task reuses, so nothing is written twice:
 - Same exclusions as `index`: dot-entries, git-ignored paths, diagram sources, local copies of remote cards,
   the bytes of external files; the generated `AUTO-INDEX` block (it repeats descriptions, searched separately).
 - Collisions: none; PLUG-182 (test helpers) is proposed, not started.
+
+## Requirements
+
+**How it searches** (the user left it to Claude, 2026-12-10, "you know how you search"): the way Claude
+already searches with grep, plus the one thing grep cannot do.
+- R1. `docs.sh find <term>… [--in <folder>]`: each term is an extended regular expression (`retry|повтор` for
+  synonyms), matched case-insensitively, Cyrillic and Latin-1/Greek included (`AWK_FOLD`).
+- R2. One term: every line it matches. **Several terms: a section is a hit only when every term matches in
+  it**, on any of its lines: what grep, being line-based, cannot do, and what Claude otherwise does with two
+  searches and a whole-file read.
+
+**Where**
+- R3. Text: docs, cards of external files, remote cards, and the prose of `_index.md`; frontmatter and the
+  `AUTO-INDEX` block are not text. Descriptions: every folder card and every listed entry, matched apart.
+- R4. Skipped as everywhere: dot-entries, git-ignored paths, diagram sources, local copies of remote cards,
+  the bytes of external files.
+
+**What it prints**
+- R5. First the description matches (`folder` or doc, path, description): the `_index` tree used to narrow.
+  Then the text hits grouped by doc: the doc's path and description, then one line per section,
+  `<heading> (<first>–<last>) · <n> hits · <line>: <snippet>`, where first–last is the range to Read.
+- R6. A section is the nearest heading above the hit, to the line before the next heading of the same or a
+  higher level (sub-sections included); a hit above the first heading is `(top)`. A `#` line in a code fence
+  is no heading. Several hits in one section are one line.
+- R7. The snippet is the first hit line, trimmed, cut at 100 characters (never inside a UTF-8 character).
+- R8. At most 30 section lines; past them one line `… N more sections in M docs — narrow the terms or use
+  --in <folder>`.
+- R9. Nothing found: `nothing in <root> for <terms>`, then the top-level folders with their descriptions,
+  to choose other words or a folder; exit 1. Found: exit 0. Bad usage or a missing root: exit 2.
+- R10. Read-only; the same walker and parsers as every other command.
 
 ## Acceptance criteria
 
