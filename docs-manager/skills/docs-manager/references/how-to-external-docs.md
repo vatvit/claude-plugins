@@ -226,7 +226,7 @@ A changed file can make an authored doc wrong without any link breaking: the doc
 ## Remote cards
 
 A **remote card** (`<name>.gdrive.md`, `<name>.artifact.md`) describes a file that stays with its provider
-(Google Drive, a Claude Artifact). Here it is listed in `_index.md` with ☁ under *External documents*, its
+(Google Drive, a Claude Artifact). Here it is listed in `_index.md` under *External documents*, its
 `relates-to:` and links are checked, and `check` counts it (`REMOTE CARDS: N`) without failing on it.
 Attaching, reading, refreshing and validating remote documents belong to the **remote-docs** plugin; the
 old `external remote…` commands say where they went.

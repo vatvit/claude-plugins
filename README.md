@@ -96,7 +96,7 @@ A hook regenerates it whenever a task file changes. [More →](task-roadmap/READ
 - **External reference files:** a PDF, Word, Excel, PowerPoint or OpenDocument file dropped into `docs/external/` gets a
   **card** saying what it holds and where inside it to look, and `check` reports files with no
   card or a stale one.
-- **Remote cards** for Google Drive files and Claude Artifacts are listed as ☁ in the index; the
+- **Remote cards** for Google Drive files and Claude Artifacts are listed in the index under *External documents*; the
   remote-docs plugin manages them.
 - **Legacy projects:** surveys the docs a project already has and, once you approve the plan,
   builds `docs/` from them, keeping git history and links.

@@ -301,7 +301,7 @@ docs/external/
 ### Remote cards
 
 A Google Drive file or a Claude Artifact kept as reference has a **remote card** (`pricing-model.gdrive.md`,
-`dashboard.artifact.md`). docs-manager lists it with `☁` in `_index.md` and checks its links; attaching,
+`dashboard.artifact.md`). docs-manager lists it in `_index.md` like a local external file and checks its links; attaching,
 refreshing and validating remote documents is the job of the separate **remote-docs** plugin, which works
 alone or together with this one.
 
@@ -372,6 +372,12 @@ When installed, invoke the tool as `bash <PLUGIN_ROOT>/scripts/docs.sh …` (the
 What a project needs after you update to a release. A release not listed here needs nothing beyond
 updating and running `/reload-plugins` in every open session. Entries start with the releases of
 2026-11-16; for earlier ones, see the git history.
+
+### 2.1.0
+
+- **Remote cards are listed without the ☁ icon**, like a local external file; the link's
+  `.gdrive.md` / `.artifact.md` name still tells them apart. A folder with remote cards reports
+  `DRIFT` in `index --check` and `check` until you run `docs.sh index --write` once.
 
 ### 2.0.0
 

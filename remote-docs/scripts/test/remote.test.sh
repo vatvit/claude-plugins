@@ -694,7 +694,7 @@ check "FC15 how-to folder example: recursive is true" "true" "$( . "$LIB"; fm_fi
 
 echo "== the card contract shared with docs-manager (PLUG-144) =="
 
-# --- CT1: the names and fields this plugin reads. docs-manager lists the same names with ☁; a change
+# --- CT1: the names and fields this plugin reads. docs-manager lists the same names; a change
 # here is a change to both plugins, so this case and docs-manager's CT1 move together. ----------
 R=$(fresh ct1); A="$R/external/c"; mkdir -p "$A"
 printf -- '---\nprovider: gdrive\npublish: commit\nprocessed: local\n---\n' > "$A/.source.md"

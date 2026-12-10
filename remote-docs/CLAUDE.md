@@ -30,7 +30,7 @@ remote-docs/
 
 The two plugins never source each other. They share **data**: the file names `<name>.<provider>.md`,
 `<name>.<provider>.local.md` and `.source.md`, and the card fields `title`, `description`, `read-when`,
-`relates-to`. docs-manager lists cards with ☁ by those names and checks their links; this plugin owns
+`relates-to`. docs-manager lists cards by those names and checks their links; this plugin owns
 everything else. `REMOTE_PROVIDERS` exists in both, and each suite's CT1 pins the names: a new provider
 changes both plugins.
 

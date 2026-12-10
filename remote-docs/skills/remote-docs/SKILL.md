@@ -29,5 +29,5 @@ The rest (`status`, `stamp`, `gone`, `copy-stamp`, `diff`, `purpose`) are in the
 
 ## With docs-manager
 
-When the docs-manager plugin is installed, its `_index.md` lists remote cards with ☁ and its link check
+When the docs-manager plugin is installed, its `_index.md` lists remote cards and its link check
 covers them; its `check` only counts them and leaves their validation to `remote.sh check`. Run both.

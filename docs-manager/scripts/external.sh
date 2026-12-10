@@ -231,7 +231,7 @@ EOF2
 $(external_status "$root")
 EOF
   [ -z "$links" ] || rm -f "$links"
-  # Remote cards are listed (☁) and link-checked here, validated by the remote-docs plugin
+  # Remote cards are listed and link-checked here, validated by the remote-docs plugin
   # (PLUG-144): say so, never fail on them.
   local n
   n="$(list_remote_cards "$root" | grep -c . || true)"

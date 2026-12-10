@@ -21,7 +21,7 @@
 #
 # A remote card is `<name>.<provider>.md` (PLUG-112): Google Drive (`gdrive`) or a Claude Artifact
 # (`artifact`, PLUG-141). The name alone classifies it. Default root is "docs". Moved out of
-# docs-manager unchanged (PLUG-144); docs-manager still lists these cards with ☁ by their names.
+# docs-manager unchanged (PLUG-144); docs-manager still lists these cards by their names.
 set -euo pipefail
 
 ROOT_DEFAULT="docs"

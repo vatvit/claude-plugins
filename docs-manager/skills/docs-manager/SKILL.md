@@ -176,7 +176,7 @@ with no card, cards gone stale, and cards whose file is gone.
 before adding, cataloguing, moving or answering a question from an external file**, and work from
 that file. This section deliberately states neither the card format nor the procedure.
 **Remote cards** (`<name>.gdrive.md`, `<name>.artifact.md`: a Google Drive file or a Claude Artifact kept
-with its provider) are listed in `_index.md` with ☁ and their links are checked here; attaching,
+with its provider) are listed in `_index.md` and their links are checked here; attaching,
 refreshing and validating them is the remote-docs plugin's job.
 
 ## The agent instruction file

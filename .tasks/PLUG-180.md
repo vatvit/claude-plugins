@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: advise on oversized docs and crowded folders — size and file-count checks, configurable, with an ignore list"
-status: proposed
+status: in-progress
 priority: medium
 tags: ["docs-manager-plugin", "quality"]
 created: 2026-12-10 08:38
@@ -12,7 +12,7 @@ created: 2026-12-10 08:38
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
+| 1 | context | done | code to touch, reuse list_docs/fm_parse/docs_find; char count needs a portable way; see ## Context |
 | 2 | requirements | — | |
 | 3 | assessment | — | |
 | 4 | poc | — | |
@@ -87,6 +87,56 @@ Still open, for the design:
 - What "too short" means for a description.
 - Where it shows: `check` (advice lines that do not change its exit code), and possibly a command of its own.
 - Git-ignored paths and dot-entries are already skipped everywhere; the new checks follow the same rule.
+
+## Context
+
+**Added by the user (2026-12-10), done alongside:** remove the ☁ icon from remote-card lines in `_index.md`.
+The user never saw it, yet a user's Claude mentions it and that confuses. A remote card is now listed like a
+local external file; its link (`.gdrive.md` / `.artifact.md`) still tells them apart. Tests first (4 red in
+`external.test.sh`, then green), mentions removed from both plugins' docs, an Upgrading `### 2.1.0` entry in
+the docs-manager README (DRIFT until `index --write`). The version bump to 2.1.0 waits for this task's release.
+
+**Code organisation (the user, 2026-12-10):** follow best practice, SOLID and DRY. For this task that means:
+the advice is its own module `scripts/advice.sh`, sourced by `docs.sh` like `diagram.sh` / `external.sh`
+(one purpose per file); each metric is a small function behind one record shape
+(`kind<TAB>path<TAB>measure<TAB>limit<TAB>advice`), so a new metric adds a function, not a branch in the
+printer (open/closed); the card settings are read through one helper in `lib.sh` (inheritance in one place),
+the tree through `docs_find`, frontmatter through `fm_parse`, a folder's files through `list_docs`; no second
+copy of any of them.
+
+
+**Prior tasks:** no epic. Related, not overlapping: PLUG-139 (blocked, another session's file) measures
+*skill* size and found docs-manager's SKILL.md `description:` already at ~2 980 characters, over the
+1 024 Agent Skills limit, so its trailing trigger phrases may be cut. Adding phrases here (acceptance
+criteria) makes that worse; keep them few and note it in PLUG-139's favour, do not fix it here.
+PLUG-140 (completed) gave `fm_parse` YAML-comment handling, which the card keys inherit for free.
+
+**Docs:** `docs-manager/CLAUDE.md` (layout, `lib.sh` rules, testing) is the canonical guide; it says
+`DOCS_MANAGER_ROOT` is the plugin's only setting (line ~161): that sentence changes with this task, since
+card keys become settings too. README and SKILL.md need a section for the advice.
+
+**Code to touch:**
+- `docs-manager/scripts/docs.sh`: `cmd_check` (l. ~224) runs index/diagram/external/links and ORs
+  their rc; the advice joins it as a step that never sets `rc`. `list_docs` (l. ~41) already gives a
+  folder's docs without `_index.md`, diagram sources, cards, remote cards and remote copies: that is the
+  "files, no cards" count, so reuse it rather than a second filter; an external file must then be added
+  once (`list_cards` in `external.sh` gives its card). `list_subdirs` gives the folders.
+- `docs-manager/scripts/lib.sh`: `fm_parse` / `fm_field` (l. ~123/184) are the only frontmatter readers,
+  do not add another; `docs_find` is the only tree walk (dot-entries and git-ignored paths skipped).
+  Inheritance of card keys does not exist yet: a walk root → leaf carrying the parent's values is new code;
+  `cmd_index` walks deepest-first (`sort -r`), the advice walk can sort the other way.
+- `cmd_index` creates a missing `_index.md` with `title` + `description: TODO` only and regenerates only the
+  `AUTO-INDEX` block, so keys added to a card survive `index --write` (verify in a test).
+- Character count: `wc -m` or awk `length` depend on locale; busybox/mawk count bytes (root CLAUDE.md
+  awk traps). Needs a portable character count, e.g. count bytes that are not UTF-8 continuation bytes
+  (`LC_ALL=C`, byte not in 0x80–0xBF).
+
+**Tests:** `docs-manager/scripts/test/docs.test.sh` (index/links/check; `fresh`, `doc`, `check`, `has`
+helpers), host + `docker … bash:5`, plus the no-HOME loop; commands in `docs-manager/CLAUDE.md` *Testing*.
+A new `advice.test.sh` or a section in `docs.test.sh`.
+
+**Parallel-session collisions:** none: no other in-progress task; crew sessions (delay, kickoff) do not
+touch `docs-manager/`.
 
 ## Acceptance criteria
 

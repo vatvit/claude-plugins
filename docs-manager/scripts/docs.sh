@@ -77,7 +77,8 @@ EOF
   fi
   # Only when there is something to list, so an index in a folder without externals or
   # remote cards is byte-identical to what earlier versions generated — no DRIFT on upgrade.
-  # Local files first, then remote cards (☁, the file stays with the provider; PLUG-112).
+  # Local files first, then remote cards (the file stays with the provider; PLUG-112). A remote card
+  # is listed like a local file, no icon: its link names `<name>.gdrive.md` / `.artifact.md` (PLUG-180).
   local externals remotes card
   externals="$(list_externals "$dir" 1)"; remotes="$(list_remote_cards "$dir" 1)"
   if [ -n "$externals$remotes" ]; then
@@ -97,7 +98,7 @@ EOF
     while IFS= read -r card; do
       [ -n "$card" ] || continue
       name="$(basename "$card")"; desc="$(fm_field "$card" description)"
-      printf -- '- ☁ [`%s`](%s) — %s\n' "${name%.*.md}" "$(md_dest "$name")" "${desc:-_(no description)_}"
+      printf -- '- [`%s`](%s) — %s\n' "${name%.*.md}" "$(md_dest "$name")" "${desc:-_(no description)_}"
     done <<EOF
 $remotes
 EOF

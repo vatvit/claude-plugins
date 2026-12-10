@@ -224,7 +224,7 @@ A remote card (`<name>.<provider>.md`: Drive `gdrive`, Claude Artifact `artifact
 validates them. docs-manager keeps only the **name classifier** (`REMOTE_PROVIDERS`, `remote_provider`,
 `is_remote_card`, `is_remote_copy`, `list_remote_cards`), so that:
 
-- `index` lists a card with ☁ under *External documents*, after local files; a folder with neither still
+- `index` lists a card under *External documents*, after local files and like them, no icon (PLUG-180); a folder with neither still
   regenerates byte-identical (E2);
 - `list_docs` skips cards and copies, and a card never reaches the orphan loop;
 - `links` checks a card's `relates-to:`;

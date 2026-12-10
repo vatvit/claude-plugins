@@ -413,15 +413,16 @@ rcard() {
 }
 
 
-# --- RC1: listed with ☁ under External documents, not as a document ------------
+# --- RC1: listed under External documents like a local file, no icon (PLUG-180), not as a document ------------
 R=$(fresh rc1)
 rcard "$R/external/vendor/spec-v3.pdf.gdrive.md" "Vendor spec on Drive"
 bin "$R/external/vendor/local.pdf"; doc "$R/external/vendor/local.pdf.md" "Local copy" </dev/null
 doc "$R/external/vendor/notes.md" "Our notes" </dev/null
 bash "$DOCS" index --write "$R" >/dev/null 2>&1
 idx=$(cat "$R/external/vendor/_index.md")
-check "RC1a remote card listed with ☁" "yes" \
-  "$(has "$idx" '- ☁ [`spec-v3.pdf`](spec-v3.pdf.gdrive.md) — Vendor spec on Drive')"
+check "RC1a remote card listed, no icon" "yes" \
+  "$(has "$idx" '- [`spec-v3.pdf`](spec-v3.pdf.gdrive.md) — Vendor spec on Drive')"
+check "RC1g no cloud icon anywhere" "no" "$(has "$idx" '☁')"
 check "RC1b remote card not a document" "no" "$(has "$idx" '[`spec-v3.pdf.gdrive.md`]')"
 check "RC1c local external still listed" "yes" "$(has "$idx" '- [`local.pdf`](local.pdf.md) — Local copy')"
 check "RC1d remote after local" "yes" \
@@ -437,7 +438,7 @@ rcard "$R/external/drive/pricing-model.gdrive.md" "Pricing model"
 bash "$DOCS" index --write "$R" >/dev/null 2>&1
 idx=$(cat "$R/external/drive/_index.md")
 check "RC2a section opens for remote cards alone" "yes" "$(has "$idx" '### External documents')"
-check "RC2b native file, no extension" "yes" "$(has "$idx" '- ☁ [`pricing-model`](pricing-model.gdrive.md) — Pricing model')"
+check "RC2b native file, no extension" "yes" "$(has "$idx" '- [`pricing-model`](pricing-model.gdrive.md) — Pricing model')"
 
 
 # --- RC5: a complete remote card keeps docs.sh check clean; its URL is not a link -----------
@@ -464,19 +465,19 @@ printf -- '---\nprovider: gdrive\ncontent: remote\nprocessed: none\npublish: com
 bash "$DOCS" index --write "$R" >/dev/null 2>&1
 check "RC8d .source.md is not a doc" "no" "$(has "$(cat "$R/external/vendor/_index.md")" 'source')"
 
-# --- LC1: a local copy is never a document in _index.md; its card is still ☁ ------------------
+# --- LC1: a local copy is never a document in _index.md; its card is still listed ------------------
 R=$(fresh lc1); A="$R/external/acme"
 rcard "$A/spec.gdrive.md" "Spec"; printf 'Spec\n' > "$A/spec.gdrive.local.md"
 bash "$DOCS" index --write "$R" >/dev/null 2>&1
 idx=$(cat "$A/_index.md")
 check "LC1a copy not indexed" "no" "$(has "$idx" 'spec.gdrive.local')"
-check "LC1b card still listed" "yes" "$(has "$idx" '☁')"
+check "LC1b card still listed" "yes" "$(has "$idx" '[`spec`](spec.gdrive.md)')"
 
 # --- AR1: an artifact card is listed like a Drive card -----------------------------------------
 R=$(fresh ar1); A="$R/external/proto"; mkdir -p "$A"
 printf -- '---\ntitle: t\ndescription: Dashboard\nremote-id: a1\nremote-url: https://claude.ai/artifact/a1\nremote-modified: 2026-11-16T10:00:00Z\n---\n' > "$A/dashboard.artifact.md"
 bash "$DOCS" index --write "$R" >/dev/null 2>&1
-check "AR1a listed with ☁" "yes" "$(has "$(cat "$A/_index.md")" '- ☁ [`dashboard`](dashboard.artifact.md) — Dashboard')"
+check "AR1a listed" "yes" "$(has "$(cat "$A/_index.md")" '- [`dashboard`](dashboard.artifact.md) — Dashboard')"
 
 # --- CT1: the names docs-manager classifies — the card contract it shares with remote-docs, whose
 # CT1 pins the same names; a change here is a change to both plugins. ----------------------------
@@ -485,7 +486,7 @@ rcard "$A/d.gdrive.md" "Drive doc"; rcard "$A/p.artifact.md" "Artifact"; printf 
 doc "$A/x.notaprovider.md" "Plain" </dev/null
 bash "$DOCS" index --write "$R" >/dev/null 2>&1
 idx=$(cat "$A/_index.md")
-check "CT1a <name>.gdrive.md and <name>.artifact.md are ☁ cards" "yesyes" "$(has "$idx" '☁ [`d`]')$(has "$idx" '☁ [`p`]')"
+check "CT1a <name>.gdrive.md and <name>.artifact.md are remote cards" "yesyes" "$(has "$idx" '[`d`](d.gdrive.md)')$(has "$idx" '[`p`](p.artifact.md)')"
 check "CT1b <name>.<provider>.local.md is neither card nor document" "no" "$(has "$idx" 'local.md')"
 check "CT1c another *.x.md is a document" "yes" "$(has "$idx" '[`x.notaprovider.md`]')"
 

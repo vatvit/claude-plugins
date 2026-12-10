@@ -5,7 +5,7 @@ the repo as bytes. Its **remote card** is a markdown file under the docs root th
 holds, when to open it and where inside it to look, so a later session opens the provider only when the
 card says the answer is there, and only the part it names.
 
-With the docs-manager plugin installed, cards are listed in `_index.md` with ☁ and their links are
+With the docs-manager plugin installed, cards are listed in `_index.md` and their links are
 checked there; without it, everything below still works.
 
 ## The card
@@ -167,7 +167,7 @@ docs/external/vendor-api/
 
 - **The name classifies it:** `<name>.gdrive.md`. `<name>` is the Drive title in kebab-case, keeping an
   uploaded file's extension; a native Google file has none. Same title twice in a folder: append `-2`.
-  `index` lists it under *External documents* as `☁`, and it is never an orphan.
+  `index` lists it under *External documents*, and it is never an orphan.
 - **Frontmatter:** the card fields above (`title`, `description`, `read-when`, `relates-to`) plus
   `remote-id` (Drive file id), `remote-url` (its view URL), `remote-type` (its mimeType) and
   `remote-modified`. There is no `digest`. The id lives in the card because there is no local file whose
