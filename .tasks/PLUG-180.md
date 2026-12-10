@@ -168,6 +168,12 @@ touch `docs-manager/`.
 - The skill tells Claude what to do with it: when it is about to edit a doc or folder the advice flags,
   propose the split or the regrouping to the user, never do it unasked; when it writes a new doc, keep it
   under the thresholds from the start.
+- **How Claude really finds docs (the user asked, 2026-12-10):** by grep, then Read of the hit, whole or
+  from a line; the `_index.md` tree mostly when it does not know the word to search for. So doc size and
+  `##` sections weigh most (a heading is where a read can start), descriptions and folder count less.
+  SKILL.md gains short guidance, no check: write a doc to be found by grep — names of files and headings
+  that say what is there, the glossary's terms verbatim, one subject per `##` so a hit lands in a section
+  that can be read alone.
 - The thresholds are set in the folder card (`_index.md` frontmatter), inherited per key by sub-folders;
   without any, sensible defaults apply.
 - A folder (with everything under it) is excused in its card, a single doc in its own frontmatter; `check`
