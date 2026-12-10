@@ -108,5 +108,9 @@ already searches with grep, plus the one thing grep cannot do.
   `CLAUDE.md` by grep; external files' text by `docs.sh external text`). An answer found outside the docs is a
   gap in the docs: say so, and propose adding it. No grep built into `find`, which would search the same
   files twice.
+- Synonyms are Claude's job, not the script's (the user asked, 2026-12-10; no aliases for now): SKILL.md says to
+  put synonyms and the other language's word into one query with `|`, to look up the project's glossary
+  (a doc like any other) when unsure of the canonical term, and after an empty result to take the words from
+  the descriptions `find` printed.
 - Tests on host and docker, each case seen failing first; README, Upgrading if needed, release steps per the
   root CLAUDE.md.
