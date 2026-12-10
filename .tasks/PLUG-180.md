@@ -26,8 +26,8 @@ created: 2026-12-10 08:38
 
 ## Description
 
-**Goal (the user, 2026-12-10):** help both people and Claude organise docs more granularly and
-efficiently. A check is worth only what it makes easier to do next, so each piece of advice says what to do,
+**Goal (the user, 2026-12-10):** help Claude first, and people second, organise docs more granularly and
+efficiently. The user: the focus is Claude; a person can find the information in other sources. A check is worth only what it makes easier to do next, so each piece of advice says what to do,
 not only what is over a limit.
 
 A docs set grows in two ways that hurt it and that nothing reports today:
