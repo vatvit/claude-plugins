@@ -20,9 +20,9 @@ created: 2026-12-10 08:38
 | 6 | architecture | done | advice.sh + list_entries + AWK_FENCE/AWK_CHARS + folder_card_chain; see ## Architecture |
 | 7 | tests | done | advice.test.sh A1–A12, written red before the code; see ## Tests |
 | 8 | subtasks | skipped | one slice; the refactor is its first commit, not a task of its own |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 9 | implementation | done | refactor 99c2fa9, advice 623cc9e; 42 tests, host/docker/gawk/mawk/no-HOME/standalone |
+| 10 | tech-debt | done | PLUG-182: one helper file for the test suites |
+| 11 | reflection | done | root CLAUDE.md awk trap: counting characters; docs-manager CLAUDE.md, README, SKILL updated |
 
 ## Description
 
@@ -305,3 +305,29 @@ code.
   says how many are excused.
 - Tests on both targets (host, docker), each new check seen failing first; the README, SKILL.md trigger
   phrases and release steps per the root CLAUDE.md.
+
+## Implementation
+
+- `99c2fa9` refactor, behaviour unchanged (every suite green before any advice code): `list_entries` is the one
+  list of a folder's index entries, `build_block` prints from it; `AWK_FENCE` is the one code-fence rule
+  (`md_link_dests`, `md_anchors`, `doc_measure`).
+- `623cc9e` `scripts/advice.sh` (`docs.sh advice`, summary in `check`), `folder_card_chain` and `AWK_CHARS`
+  in `lib.sh`; docs-manager 2.1.0 (plugin.json, marketplace, README with Upgrading, SKILL.md `## Advice` with
+  two trigger phrases, CLAUDE.md, root README and trigger-word list).
+- Tests: `advice.test.sh` 42 cases, written red first (24 failing); the negative checks proven by mutation
+  (fence ignored, doc and folder excuses ignored, sub-folders counted, a description its own duplicate,
+  `check`'s exit code changed): each turned at least one case red. One mutation turned none, which added A7f.
+- Green: host (bash 3.2, BSD awk), `bash:5` (busybox), gawk and mawk as `awk`, no HOME, the plugin copied
+  out alone. On this repo's `docs/`: 1.2 s, one real finding (a 217-character description, shortened).
+
+## Reflection
+
+- Root `CLAUDE.md`, awk portability traps: how to count characters the same on every awk.
+- docs-manager `CLAUDE.md`: `advice.sh` section, `list_entries`, `AWK_FENCE`, `AWK_CHARS`,
+  `folder_card_chain`; `DOCS_MANAGER_ROOT` is now the only *environment* setting.
+- Memory: a scripted insert before a heading once dropped the heading; check headings after such edits.
+
+## Current State
+
+Completed. docs-manager 2.1.0 committed, not pushed. Follow-ups: PLUG-181 (`docs.sh find`), PLUG-182 (test
+helpers). The skill description is longer still by two phrases: PLUG-139.

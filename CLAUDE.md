@@ -107,6 +107,9 @@ constraints, not preferences — a plugin that breaks them breaks on someone's m
   aborts when the cut lands inside a multibyte character. Lowercase whole strings and compare with `index`.
   A regex match (`~`) against such a cut aborts too (`towc: multibyte conversion failure`): a byte-wise walk
   compares characters with `==` and runs under `LC_ALL=C` (docs-manager `AWK_FM_COMMENT`, PLUG-140).
+  To *count* characters, run under `LC_ALL=C` and subtract the UTF-8 continuation bytes:
+  `t = s; n = gsub(/[\200-\277]/, "", t); length(s) - n` gives one count on BSD awk, gawk, mawk and busybox,
+  where `length` alone is bytes on some and characters on others (docs-manager `AWK_CHARS`, PLUG-180).
   And `$1 == id` compares *numerically* when both sides look like numbers, which a hex ID can: busybox
   reads `75e763` and `7e1794` as infinity, so they are equal, and every awk reads `010` as `10`. Compare
   an id, name or path as `($1 "") == id`; leave a bare `==` only for integers meant as numbers (ports,
