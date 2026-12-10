@@ -1,6 +1,6 @@
 ---
 title: "remote-docs: remote.sh find (local copies + provider queries, docs.sh find's format); modified times checked in a batch, with a last-checked age"
-status: proposed
+status: completed
 priority: medium
 tags: ["remote-docs-plugin", "docs-manager-plugin"]
 created: 2026-12-10 12:00
@@ -12,17 +12,17 @@ created: 2026-12-10 12:00
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | remote.sh: status/check/diff/src_val; no state dir, no json config, no awk fold; see ## Architecture |
+| 2 | requirements | done | Description + Acceptance criteria, agreed 2026-12-10 |
+| 3 | assessment | done | ready; the provider part is untestable here (no MCP in tests): listings are fixtures |
+| 4 | poc | skipped | engine proven in PLUG-181; Drive query syntax read from the connector's own tool description |
+| 5 | domain-lens | done | check, seen version, due, local copy hit; see ## Architecture |
+| 6 | architecture | done | see ## Architecture |
+| 7 | tests | done | remote-docs find.test.sh D1–D5, C1–C6, F1–F7, H1 (red first); docs-manager F15 |
+| 8 | subtasks | skipped | one slice, two plugins, disjoint files |
+| 9 | implementation | done | 505c93d; see ## Implementation |
+| 10 | tech-debt | done | diff_records shared by diff and checked; engine copy across plugins is the independence price, noted in both CLAUDE.md |
+| 11 | reflection | done | see ## Reflection |
 
 ## Description
 
@@ -93,6 +93,35 @@ remote source is about to be used, not on a schedule. It needs:
   "not checked since <time>";
 - a per-attachment X for folders that rarely change (a company folder: days).
 
+## Architecture
+
+Terms: a **check** is one cheap provider call for an attachment (metadata, no content); the **seen version**
+is a file's modified time a check saw, when it differs from its card's `remote-modified`; an attachment is
+**due** when its last check is older than its `check-every`.
+
+- **Settings follow the plugin's model, not a new JSON file**: `check-every:` (`<n>m|h|d`, `0` = always) is a
+  `.source.md` key, resolved per key by `src_val` like every other (a `.source.md` at the docs root is the
+  project default); default `1h`; a bad value is `BAD SETTING`. This replaces the `.remote-docs.json` named in
+  the Description: one place for settings, inherited down the tree.
+- **State** (`state_dir`, `state_get`, `state_put` in `remote.sh`): `$(git rev-parse --git-common-dir)/remote-docs/`
+  of the docs root's repo, or `<project>/.remote-docs/` (the root's parent folder) outside git. One file,
+  `checks.tsv`: `checked<TAB>dir<TAB>epoch<TAB>utc` and `seen<TAB>card<TAB>time`, paths relative to the root.
+  Written whole to a temp file in the same folder, then `mv`; a lost race costs one more check, never a
+  wrong answer. Nothing from HOME.
+- **`due [root]`**: `due<TAB>dir<TAB>last|never<TAB>how` per due attachment; `how` is the query for a Drive
+  folder (`'<id>' in ancestors` or `parentId = '<id>'` when not recursive, no folders, `modifiedTime >` the
+  oldest card stamp), `metadata: <n> cards` for files attached one by one, `list: artifacts`. Exit 0.
+- **`checked <dir> <listing> [root]`**: runs `diff`'s comparison, drops `gone` (a filtered listing cannot
+  show deletion), stores every `changed` record as a seen version (replacing the dir's earlier ones), records
+  the check time, prints `new`/`changed`. `cmd_diff` is split into `diff_records` so both share one comparison.
+- **`check`** adds `REMOTE CHANGED: <card>` (seen version ≠ `remote-modified`): the card is behind.
+- **`find <term>… [--in <folder>]`** (`scripts/find.sh`, sourced): local copies only; the section engine and
+  output format of docs-manager's `find`, carried as this plugin's own code (independence; the format is the
+  contract, pinned by both suites). A copy's doc line adds `(copy as of <copy-modified>[; STALE: …][; due: …])`.
+  Then `provider:` lines, one query per Drive folder attachment in scope: `a|b` → `or`, a term with other regex
+  syntax left out and named. Exit 0 a copy hit, 1 none, 2 usage.
+- docs-manager: only the skill line and a format test.
+
 ## Acceptance criteria
 
 - `remote.sh find` reports hits in local copies under their card, with the copy's version, stale and
@@ -112,7 +141,29 @@ remote source is about to be used, not on a schedule. It needs:
 - Skill text: check before trusting a copy or card when a decision rests on it; a script never calls a
   provider. Both plugins' versions, READMEs, trigger phrases, marketplace; `check-descriptions.sh` ok.
 
+## Implementation
+
+- remote-docs 1.4.0: `due`, `checked` and check state in `remote.sh` (`state_dir`, `every_secs`, `due_state`,
+  `check_how`, `diff_records` split out of `cmd_diff`); `changed` status row and `REMOTE CHANGED` in `check`;
+  `check-every` validated as `BAD SETTING`; `provider_data` gains `query` and `listing`. `scripts/find.sh`:
+  the section engine copied from docs-manager, `copy_marks`, `provider_term`, `provider_queries`.
+- docs-manager 2.2.1: F15 pins the shared format; the skill points at `remote.sh find`.
+- Two bugs caught by the suite: `allowed` returned 0 for a bad `check-every` (no explicit `return 1`, D4c),
+  and one test expected "retry" to match "retries". Mutations seen red: the seen-version reset (C3), the
+  section line format (F7c).
+- Results: remote-docs find 39 (host, docker with git, gawk, mawk, no HOME, standalone copy) and remote 188 /
+  182+4 skipped; docs-manager find 39; `check-descriptions.sh` ok.
+
+## Reflection
+
+- remote-docs `CLAUDE.md`: *Checks and search* (the invariants); how-to: *Checking for changes*, *Searching
+  remote material*, the recursive query in *Refreshing*; SKILL commands, *With docs-manager*, triggers; READMEs.
+- Root `CLAUDE.md`: remote-docs vocabulary gains *search the Drive docs / is the Drive doc current / check the
+  Drive for changes*.
+- No Upgrading entry: nothing fails on existing files until a check records a newer version.
+- Settings went to `.source.md` (`check-every`), not the `.remote-docs.json` named in the Description: the
+  plugin already has one inherited settings model.
+
 ## Current State
 
-Proposed. Design agreed with the user 2026-12-10 (see Description): remote search in remote-docs, joined to
-`docs.sh find` through the skills and a shared output format. Next: `/task do`.
+Completed. Not pushed.
