@@ -13,7 +13,7 @@ created: 2026-12-10 08:38
 | # | Step | Status | Notes |
 |---|------|--------|-------|
 | 1 | context | done | code to touch, reuse list_docs/fm_parse/docs_find; char count needs a portable way; see ## Context |
-| 2 | requirements | — | |
+| 2 | requirements | done | R1–R13: flat advice-* keys, inheritance, 4 metrics, docs.sh advice + check summary; see ## Requirements |
 | 3 | assessment | — | |
 | 4 | poc | — | |
 | 5 | domain-lens | — | |
@@ -50,7 +50,7 @@ Wanted by the user:
 - The folder card is the folder's `_index.md` frontmatter: docs-manager already reads its `title` and
   `description`, and only the `AUTO-INDEX` block is generated, so keys there are kept.
 - Keys are inherited down the tree, key by key: the project's thresholds go in the root `_index.md`, a
-  sub-folder inherits them and may override; `advice: off` (name to settle) turns the advice off for the
+  sub-folder inherits them and may override; `advice: off` turns the advice off for the
   folder and everything under it.
 - A single doc opts out in its own frontmatter, the same key.
 - Why: a setting sits next to what it governs and moves with it; no list of paths to go stale on a rename;
@@ -156,6 +156,51 @@ A new `advice.test.sh` or a section in `docs.test.sh`.
 
 **Parallel-session collisions:** none: no other in-progress task; crew sessions (delay, kickoff) do not
 touch `docs-manager/`.
+
+## Requirements
+
+EARS. "Entry" = a line of the folder's `AUTO-INDEX` block other than a sub-folder: a doc, an external file
+(with or without its card, counted once), a remote card. "Card" = the folder's `_index.md` frontmatter.
+
+**Settings**
+- R1. Settings are flat frontmatter keys, so they read with `fm_field` and grep as one word:
+  `advice-doc-chars` (15000), `advice-doc-sections` (8), `advice-folder-files` (20), `advice-desc-words` (4),
+  `advice-desc-chars` (200), and `advice` (`on` | `off`, default `on`).
+- R2. The value of a key for a folder is the one in the nearest card from that folder up to the root, else the
+  default. A doc uses its folder's values; a doc's own `advice:` overrides its folder's for that doc.
+- R3. A threshold of `0` turns that metric off. A value that is not a non-negative integer, or an `advice`
+  value other than `on`/`off`, is reported as `ADVICE SETTING: <card>: <key>: <value>` and the inherited value
+  is used.
+- R4. `index --write` keeps every key in a card byte for byte (only `AUTO-INDEX` is regenerated).
+
+**Metrics** (each skipped where `advice` resolves to `off`, or its threshold is `0`)
+- R5. When a doc has more characters (not bytes; the whole file, frontmatter and generated blocks included)
+  than `advice-doc-chars`, report it with the count, the limit, and its `##` sections with each one's
+  characters, largest first, as the split candidates.
+- R6. When a doc has more `##` headings (ATX, outside code fences) than `advice-doc-sections`, report it with
+  the count, the limit and the headings.
+- R7. When a folder has more entries than `advice-folder-files`, report it with the count and the limit, and
+  the groups of three or more entries whose file names share a first word (split at `-`, `_`, `.`), as
+  candidate sub-folders; with no such group, say "group by description".
+- R8. For each entry of a folder and each sub-folder's card, report a description that is missing, `TODO`,
+  shorter than `advice-desc-words` words, longer than `advice-desc-chars` characters, or identical to another
+  one in the same folder (both are named).
+- R9. `_index.md` itself, diagram sources, cards of external files and local copies are never measured as
+  docs; dot-entries and git-ignored paths are skipped, as everywhere (`docs_find`).
+
+**Output**
+- R10. `docs.sh advice [root]` prints one line per finding, `ADVICE <metric>: <path>: <measure> > <limit> —
+  <recommendation>`, sorted by path then metric, then
+  `excused: N folders, M docs` when any are off. It exits 0 whatever it finds; 1 only for a missing root.
+- R11. `docs.sh check` prints `advice: N findings (docs.sh advice)` when there are any, and the excused line
+  when any; neither changes its exit code. With no findings and nothing excused it prints nothing new, so the
+  output of a clean tree is unchanged.
+- R12. Characters are counted the same on BSD awk, gawk, mawk and busybox, for any UTF-8 text.
+
+**Skill**
+- R13. SKILL.md: when Claude is about to edit a doc or folder that `advice` flags, it proposes the split or
+  regrouping to the user and does not do it unasked; a new doc is written under the thresholds; and the short
+  "write to be found by grep" guidance (acceptance criteria). Trigger phrases: at most two new ones.
 
 ## Acceptance criteria
 
