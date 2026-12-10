@@ -20,6 +20,7 @@ docs-manager/
 │   ├── extract.sh               ← docx/xlsx/pptx/odt/ods/odp → outline / plain text (unzip + awk)
 │   ├── survey.sh                ← legacy project: survey its doc sources, onboard a plan
 │   ├── advice.sh                ← advice: oversized docs, crowded folders, weak descriptions
+│   ├── find.sh                  ← find: hits as doc + section to read; terms meet in one section
 │   └── test/
 │       ├── *.test.sh            ← the suites (no framework, no dependencies)
 │       └── fixtures/            ← built OOXML/ODF fixtures; XML sources in src/, rebuilt by build.sh
@@ -65,7 +66,8 @@ Sourced, never executed. Holds what more than one script in *this* plugin needs:
 - `AWK_FENCE` — awk `in_fence(line)`, **the one code-fence rule**: `md_link_dests`, `md_anchors` and
   `doc_measure` all use it. Call it once per line, in order; it keeps state. `AWK_CHARS` — awk `chars(s)`,
   UTF-8 characters under `LC_ALL=C` (bytes minus continuation bytes): the same count on BSD awk, gawk, mawk
-  and busybox, where `length` is bytes on some and characters on others (PLUG-180).
+  and busybox, where `length` is bytes on some and characters on others (PLUG-180). `cut_chars(s, n)` cuts
+  at a character boundary (PLUG-181).
 - `folder_card_chain <dir> <root>` — every scalar of every folder card (`_index.md` frontmatter) from `<dir>`
   up to `<root>`, nearest first. How a folder-card key inherits: the first value a caller accepts wins.
 - `relpath <from-dir> <to-path>` — lexical relative path. Exists because a ref is written relative
@@ -99,7 +101,7 @@ associative arrays.
 
 ## scripts/docs.sh
 
-Subcommands: `index [--write|--check]`, `links`, `diagram …`, `external …`, `check`,
+Subcommands: `index [--write|--check]`, `links`, `diagram …`, `external …`, `check`, `advice`, `find`,
 `survey [project]`, `onboard <plan> [project]`. Default root `docs`.
 
 Key behaviors (don't regress these):
@@ -128,6 +130,20 @@ Key behaviors (don't regress these):
   thanks to the dedupe, and the inherited value applies.
 - **Size is the whole file in characters** (`doc_measure`, `AWK_CHARS`): what a reader pays to read it.
 - A file with no card is skipped by the description check: `external check` already reports it.
+
+## scripts/find.sh
+
+`find <term>… [--in <folder>]` (PLUG-181). Sourced by `docs.sh`. Read-only.
+
+- **What is searched is what is listed**: the folders from `docs_find` and, per folder, `list_entries` plus
+  its `_index.md`. No second walk and no second idea of what a doc is.
+- **One awk pass over every file** (`find_sections`) emits `path, first, last, label, hits, line, snippet`;
+  the shell only formats (`find_format`). Terms reach awk in a temp file, never `-v` (backslashes).
+- **The innermost section wins**: a heading is reported when all terms hit in its range, unless a
+  sub-section holds them all and its own lines do not (F4f). Frontmatter and AUTO-INDEX are not text.
+- **A term is checked with `grep -E`, not awk**: busybox awk takes a broken regex silently and matches it
+  literally (F12, found in the container).
+- Under `LC_ALL=C` a `.` is one byte; the skill says so instead of the code pretending otherwise.
 
 ## scripts/diagram.sh
 
@@ -359,6 +375,7 @@ bash scripts/test/onboard.test.sh                                             # 
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/onboard.test.sh   # container
 bash scripts/test/docs.test.sh                                                # host (git-ignore + #anchor checks)
 bash scripts/test/advice.test.sh                                              # host (advice; also run it with gawk and mawk as awk)
+bash scripts/test/find.test.sh                                                # host (find; gawk and mawk too, and in the container)
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/advice.test.sh    # container
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/docs.test.sh      # container
 docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q git && git config --global --add safe.directory "*" && bash scripts/test/docs.test.sh'   # container, git cases included

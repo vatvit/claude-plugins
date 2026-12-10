@@ -11,6 +11,7 @@
 #   external outline|text <file>      headings, sheets or slides / plain text; see extract.sh
 #   check  [root]                     Run every --check above + links; non-zero exit on any issue
 #   advice [root]                     Oversized docs, crowded folders, weak descriptions; never fails; see advice.sh
+#   find <term>… [--in <folder>]      Each hit as its doc, description and the section to read; see find.sh
 #   survey [project]                  Legacy project: list its doc sources as a plan; writes nothing
 #   onboard <plan> [project]          Apply an approved plan: build docs/ from those sources; see survey.sh
 #
@@ -37,6 +38,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/survey.sh"
 # shellcheck source=advice.sh
 . "$SCRIPT_DIR/advice.sh"
+# shellcheck source=find.sh
+. "$SCRIPT_DIR/find.sh"
 
 list_subdirs() { docs_find "$1" 1 -type d | sort; }
 # Diagram sources and cards are not documents: a source is the input to a generated block,
@@ -279,7 +282,8 @@ case "$sub" in
   external) cmd_external "$@" ;;
   check)    cmd_check "$@" ;;
   advice)   cmd_advice "$@" ;;
+  find)     cmd_find "$@" ;;
   survey)   cmd_survey "$@" ;;
   onboard)  cmd_onboard "$@" ;;
-  *) echo "Usage: docs.sh {index [--write|--check]|links|diagram index [--write|--check]|external {status|check|stamp|move|related|outline|text}|check|advice} [root] | survey [project] | onboard <plan> [project]" >&2; exit 2 ;;
+  *) echo "Usage: docs.sh {index [--write|--check]|links|diagram index [--write|--check]|external {status|check|stamp|move|related|outline|text}|check|advice} [root] | find <term>… [--in <folder>] | survey [project] | onboard <plan> [project]" >&2; exit 2 ;;
 esac

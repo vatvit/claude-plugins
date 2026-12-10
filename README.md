@@ -101,6 +101,8 @@ A hook regenerates it whenever a task file changes. [More →](task-roadmap/READ
 - **Advice:** names docs too large or with too many sections, folders with too many files and weak
   descriptions, and says what to split or regroup; never fails a check. Thresholds live in the folder's
   `_index.md`.
+- **Find:** `docs.sh find` searches the docs for several words that meet in one section and names the doc
+  and the lines to read.
 - **Legacy projects:** surveys the docs a project already has and, once you approve the plan,
   builds `docs/` from them, keeping git history and links.
 

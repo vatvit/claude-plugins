@@ -254,12 +254,21 @@ function in_fence(line) {
   return FENCE_OPEN
 }'
 
-# AWK_CHARS — an awk function `chars(s)`: the number of UTF-8 characters in <s>. Run the program under
+# AWK_CHARS — awk functions `chars(s)`: the number of UTF-8 characters in <s>, and `cut_chars(s, n)`: its
+# first <n> characters, never cut inside one (PLUG-181). Run the program under
 # LC_ALL=C: every awk then sees bytes, and characters are bytes minus UTF-8 continuation bytes
 # (0x80–0xBF). Same count on BSD awk, gawk, mawk and busybox (PLUG-180); `length` alone counts bytes on
 # some and characters on others.
 AWK_CHARS='
-function chars(s,   t, n) { t = s; n = gsub(/[\200-\277]/, "", t); return length(s) - n }'
+function chars(s,   t, n) { t = s; n = gsub(/[\200-\277]/, "", t); return length(s) - n }
+function cut_chars(s, n,   i, k, b) {
+  k = 0
+  for (i = 1; i <= length(s); i++) {
+    b = substr(s, i, 1)
+    if (b !~ /[\200-\277]/) { if (k == n) return substr(s, 1, i - 1); k++ }
+  }
+  return s
+}'
 
 # md_link_dests <file> -> the destination of every inline link `[text](dest)`, one per line
 #

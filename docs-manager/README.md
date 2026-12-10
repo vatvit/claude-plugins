@@ -86,6 +86,9 @@ bash scripts/docs.sh check
 # Advice: oversized docs, crowded folders, weak descriptions (never fails)
 bash scripts/docs.sh advice
 
+# Find: each hit as its doc and the section to read (with line range); several terms meet in one section
+bash scripts/docs.sh find retry backoff
+
 # Legacy project: print a plan of its existing docs (writes nothing), then apply the approved plan
 bash scripts/docs.sh survey /path/to/project > /tmp/plan.tsv
 bash scripts/docs.sh onboard /tmp/plan.tsv /path/to/project
@@ -113,6 +116,16 @@ doc whose description to rewrite. Advice never fails: `advice` exits 0, and `che
 Thresholds are keys in a **folder card** (the folder's `_index.md` frontmatter), inherited down the tree;
 `advice: off` excuses a folder and everything under it, or a single doc in its own frontmatter. The keys
 and their defaults are in [the skill](skills/docs-manager/SKILL.md#advice), which is what Claude reads.
+
+## Find
+
+`docs.sh find <term>… [--in <folder>]` searches the docs the way Claude reads them. Each term is a
+case-insensitive extended regular expression, and several terms must meet in one section. Matching folder
+and doc descriptions come first, then each hit as its doc, its description and the section to read with
+its line range. Frontmatter, generated index blocks, diagram sources and external files are not searched;
+external files' cards are. Exit 0 when something is found, 1 when nothing is (with the root's listing to
+pick other words from), 2 on bad usage. How Claude uses it is in
+[the skill](skills/docs-manager/SKILL.md#finding-things-in-the-docs).
 
 ## Diagrams
 
@@ -367,7 +380,7 @@ that decision repeated is how the large problem is built.
 ```bash
 bash scripts/test/diagram.test.sh                                    # host
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/diagram.test.sh   # container
-# same two targets for scripts/test/external.test.sh, onboard.test.sh, docs.test.sh and advice.test.sh
+# same two targets for scripts/test/external.test.sh, onboard.test.sh, docs.test.sh, advice.test.sh and find.test.sh
 ```
 
 Run both: the host target (macOS `bash` 3.2 + BSD userland) and the container target (bash 5 + GNU

@@ -1,6 +1,6 @@
 ---
 name: docs-manager
-description: Use when creating or maintaining a markdown documentation set treated as a product — per-folder _index.md navigation, broken cross-doc link checks, the docs-as-product conventions (frontmatter, single source of truth, DRY via cross-links), and diagrams that live in text sources beside the docs they illustrate. Activate on "update the docs index", "regenerate _index.md", "check doc links", "broken anchor", "link to a heading that was renamed", "are the docs consistent", "how should the docs be organised", "is this doc too big", "too many files in the docs folder", or after adding/moving/removing docs. Also activate for diagrams in docs — "add a diagram to this doc", "draw the auth flow", "explain this with a picture", "update the diagram", "is the diagram still accurate", "bless the diagram" — and whenever a doc would be clearer as a picture than as prose. Also activate for rendering a diagram to a standalone image — "render the diagram", "export the diagram as SVG/PNG/HTML", "interactive diagram page", "why is nothing rendered", ".docs-manager-render", "set up a diagram renderer". Also activate for entity-relationship diagrams specifically — "draw an ERD", "erDiagram", "diagram the data model", "diagram the schema", "picture of these entities/tables/types and how they relate", "is this ERD still right" — and before drawing or changing any ERD, whether it depicts tables, interfaces, structs or JSON schemas. Also activate for external reference material — "catalogue the external docs", "ingest these documents", "I added files to docs/external", "index the reference material", "what is in the external docs", "card for this document", "NO CARD", "external stamp", "the external doc changed", "which docs depend on this external file", "outline of the external file", "extract the external document" — and before answering a question from a vendor spec, contract or spreadsheet kept under docs/. Also activate for the project's agent instruction file — "optimise CLAUDE.md", "CLAUDE.md is too long", "clean up AGENTS.md", "move this out of CLAUDE.md", "should this go in CLAUDE.md or the docs", "where does this rule belong" — and before adding anything to such a file. Also activate for a legacy project whose docs are scattered — "onboard a legacy project", "survey the existing docs", "where are the docs in this project", "gather the scattered docs into docs/", "build docs/ from the existing docs", "this project has no docs/ yet", "/docs-manager:docs-manager init".
+description: Use when creating or maintaining a markdown documentation set treated as a product — per-folder _index.md navigation, broken cross-doc link checks, the docs-as-product conventions (frontmatter, single source of truth, DRY via cross-links), and diagrams that live in text sources beside the docs they illustrate. Activate on "update the docs index", "regenerate _index.md", "check doc links", "broken anchor", "link to a heading that was renamed", "are the docs consistent", "how should the docs be organised", "is this doc too big", "too many files in the docs folder", "search the docs", "find in the docs", "where in the docs is", or after adding/moving/removing docs. Also activate for diagrams in docs — "add a diagram to this doc", "draw the auth flow", "explain this with a picture", "update the diagram", "is the diagram still accurate", "bless the diagram" — and whenever a doc would be clearer as a picture than as prose. Also activate for rendering a diagram to a standalone image — "render the diagram", "export the diagram as SVG/PNG/HTML", "interactive diagram page", "why is nothing rendered", ".docs-manager-render", "set up a diagram renderer". Also activate for entity-relationship diagrams specifically — "draw an ERD", "erDiagram", "diagram the data model", "diagram the schema", "picture of these entities/tables/types and how they relate", "is this ERD still right" — and before drawing or changing any ERD, whether it depicts tables, interfaces, structs or JSON schemas. Also activate for external reference material — "catalogue the external docs", "ingest these documents", "I added files to docs/external", "index the reference material", "what is in the external docs", "card for this document", "NO CARD", "external stamp", "the external doc changed", "which docs depend on this external file", "outline of the external file", "extract the external document" — and before answering a question from a vendor spec, contract or spreadsheet kept under docs/. Also activate for the project's agent instruction file — "optimise CLAUDE.md", "CLAUDE.md is too long", "clean up AGENTS.md", "move this out of CLAUDE.md", "should this go in CLAUDE.md or the docs", "where does this rule belong" — and before adding anything to such a file. Also activate for a legacy project whose docs are scattered — "onboard a legacy project", "survey the existing docs", "where are the docs in this project", "gather the scattered docs into docs/", "build docs/ from the existing docs", "this project has no docs/ yet", "/docs-manager:docs-manager init".
 version: 1.11.0
 ---
 
@@ -91,6 +91,9 @@ bash <PLUGIN_ROOT>/scripts/docs.sh check [root]
 
 # Advice: oversized docs, crowded folders, weak descriptions — every finding, exit 0 always
 bash <PLUGIN_ROOT>/scripts/docs.sh advice [root]
+
+# Find: each hit as its doc, description and the section to read, with line range; exit 1 when nothing
+bash <PLUGIN_ROOT>/scripts/docs.sh find <term>… [--in <folder>]
 ```
 
 Notes:
@@ -127,6 +130,24 @@ folder and every folder under it until one sets it again; `0` turns a metric off
 - Writing a new doc → keep it under the thresholds from the start.
 - Write so grep finds the right place: file names and `##` headings that say what is there, the glossary's
   terms verbatim, one subject per `##` so a hit lands in a section that can be read alone.
+
+## Finding things in the docs
+
+To look something up in the docs set, run `docs.sh find` instead of grep. Each term is an extended regular
+expression, case-insensitive; **several terms must all meet in one section**, which grep cannot do. It
+prints the folders and docs whose descriptions match, then each hit as its doc, the doc's description and
+the section to read with its line range: `## Retry (9–14) · 2 hits · 9: <line>`. Read exactly those lines
+(Read with offset and limit), not the whole doc.
+
+- **The query carries the synonyms.** Put them, and the word in the docs' other language, into one term
+  with `|`: `'retry|повтор|backoff'`. Unsure of the canonical term → the project's glossary first; the docs
+  use its terms verbatim. A `.` matches one byte, so for a non-ASCII letter use `.*` or a class.
+- **Its answer is final for those words in that folder.** Do not grep the same words again to double-check.
+  A next search always changes something: other words (take them from the descriptions `find` printed,
+  also after `nothing in …`), fewer terms, or another place (`--in`, the code).
+- **Too many sections** (`… N more sections`) → add a term or narrow with `--in`.
+- **An answer found outside the docs is a docs gap**: say so, and propose the doc or section that should
+  hold it.
 
 ## Diagrams
 
