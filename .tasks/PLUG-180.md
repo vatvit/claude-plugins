@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: advise on oversized docs and crowded folders — size and file-count checks, configurable, with an ignore list"
-status: in-progress
+status: completed
 priority: medium
 tags: ["docs-manager-plugin", "quality"]
 created: 2026-12-10 08:38
