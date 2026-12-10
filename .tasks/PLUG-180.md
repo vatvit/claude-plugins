@@ -61,9 +61,9 @@ key in the folder card, inherited and overridable like the rest; defaults below 
   - size in **characters**, not lines or bytes: what a reader (and Claude) pays is close to characters; a
     table can be one line, wrapped prose many. Default about 20 000. Count characters, not bytes, for
     non-ASCII text (awk traps in the root CLAUDE.md);
-  - the number of `##` sections, a sign of several purposes in one doc. Default about 8–10;
-  - instruction files read into every session (`CLAUDE.md`, `AGENTS.md`) get a lower size threshold of
-    their own: their size is paid on every step (ties in with `how-to-claude-md.md`).
+  - the number of `##` sections, a sign of several purposes in one doc. Default about 8–10.
+- **Out of scope** (the user, 2026-12-10): checking `CLAUDE.md` / `AGENTS.md`. They live outside the docs
+  root the checks walk; their size stays a matter for `how-to-claude-md.md`, applied by hand.
 - **A folder**:
   - the number of **files** in it: no sub-folders, no cards (`_index.md`, an external file's card, a remote
     card); an external file and its card count once. Default about 25;
@@ -87,7 +87,7 @@ Still open, for the design:
 ## Acceptance criteria
 
 - Each metric over its threshold is reported with the measure, the limit and a recommendation: a doc's
-  characters and `##` sections (a lower size limit for `CLAUDE.md` / `AGENTS.md`); a folder's file count
+  characters and `##` sections; a folder's file count
   (no sub-folders, no cards) and its weak descriptions. `check`'s exit code does not change because of them.
 - The thresholds are set in the folder card (`_index.md` frontmatter), inherited per key by sub-folders;
   without any, sensible defaults apply.
