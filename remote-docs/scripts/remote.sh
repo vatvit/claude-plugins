@@ -18,6 +18,9 @@
 #   pack <dir>                  an attachment's .source.md files and cards as one text, for Drive (PLUG-148)
 #   unpack <text> <dir>         that text back into files, in an empty folder
 #   extracted <card>            record that the card's material was reviewed for decisions (PLUG-149)
+#   due [root]                  attachments not checked against the provider for longer than check-every
+#   checked <dir> <listing> [root]   record a check: seen versions and when; prints new / changed (PLUG-183)
+#   find <term>… [--in <folder>]     search the local copies; the provider queries to run (find.sh)
 #
 # A remote card is `<name>.<provider>.md` (PLUG-112): Google Drive (`gdrive`) or a Claude Artifact
 # (`artifact`, PLUG-141). The name alone classifies it. Default root is "docs". Moved out of
@@ -30,6 +33,8 @@ EXTERNAL_DIR="external"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
+# shellcheck source=find.sh
+. "$SCRIPT_DIR/find.sh"
 
 REMOTE_PROVIDERS="gdrive artifact"
 # ORIGIN_PROVIDERS — a `.source.md` `provider:` for a folder of plain local files with no cards, fetched
@@ -43,11 +48,15 @@ is_origin() { case " $ORIGIN_PROVIDERS " in *" $1 "*) return 0 ;; esac; return 1
 # (PLUG-141). Every other line of the remote-card code is the same for all of them.
 #   container  the listing type of a container row (a Drive folder), which `diff` skips
 #   keys       URL query parameters that are access secrets, never committed (an artifact's `sk=`)
+#   query      the query language a check or a search of a container is written in (`drive_scope`)
+#   listing    `all` when one listing holds every item the user can see, so a check is one listing
 # Prints nothing for a field a provider does not have.
 provider_data() {
   case "$1:$2" in
     gdrive:container) echo application/vnd.google-apps.folder ;;
+    gdrive:query)     echo drive ;;
     artifact:keys)    echo sk ;;
+    artifact:listing) echo all ;;
   esac
   return 0
 }
@@ -142,12 +151,13 @@ remote_place() {
 #        | copy | copy-stale | copy-unstamped | copy-unasked | copy-orphan (a card's local text
 #          copy, `file` is the copy: in step with the card, behind it, never stamped, not agreed
 #          in `.source.md`, without a card; PLUG-115)
+#        | changed (the last check saw a provider time other than the card's: the card is behind; PLUG-183)
 #        | extract (a card whose material may hold decisions and changed since it was last reviewed
 #          for them; an extra row, after the card's own; PLUG-149).
 # An empty field is "-": tab is whitespace to `read`, so a truly empty field would collapse
 # and shift the ones after it.
 remote_status() {
-  local root="$1" card
+  local root="${1%/}" card seen
   while IFS= read -r card; do
     [ -n "$card" ] || continue
     if has_access_key "$card"; then
@@ -161,6 +171,10 @@ remote_status() {
       printf 'remote\t%s\t-\t%s\n' "$(remote_place "$root" "$card")" "$card"
     else
       printf 'incomplete\t%s\t-\t%s\n' "$(remote_place "$root" "$card")" "$card"; continue
+    fi
+    seen="$(state_get "$root" seen "$card")"
+    if [ -n "$seen" ] && [ "$seen" != "$(fm_field "$card" remote-modified)" ]; then
+      printf 'changed\t%s\t-\t%s\n' "$(remote_place "$root" "$card")" "$card"
     fi
     if wants_extraction "$card" "$root" \
        && [ "$(fm_field "$card" extracted-at)" != "$(fm_field "$card" remote-modified)" ]; then
@@ -209,7 +223,8 @@ cmd_status() {
 }
 
 cmd_check() {
-  local root="${1:-$ROOT_DEFAULT}" rc=0 state place f card
+  local root="${1:-$ROOT_DEFAULT}" rc=0 state place f card s
+  root="${root%/}"
   [ -d "$root" ] || { echo "No such root: $root" >&2; return 1; }
   while IFS=$'\t' read -r state place f card; do
     case "$state" in
@@ -220,6 +235,8 @@ cmd_check() {
       copy-unstamped) echo "LOCAL COPY UNSTAMPED: $f (run: remote.sh copy-stamp $card <time>)"; rc=1 ;;
       copy-unasked)   echo "LOCAL COPY NOT AGREED: $f (its .source.md does not say processed: local: ask the user, or delete it)"; rc=1 ;;
       copy-orphan)    echo "LOCAL COPY ORPHAN: $f (no card beside it)"; rc=1 ;;
+      changed)   s="$(state_get "$root" seen "$card")"
+                 echo "REMOTE CHANGED: $card (the provider has $s, the card $(fm_field "$card" remote-modified): re-read it, update the card, then: remote.sh stamp $card $s)"; rc=1 ;;
       extract)   echo "EXTRACT?: $card (changed since it was last reviewed for decisions: propose each into the doc it belongs to, then: remote.sh extracted $card)"; rc=1 ;;
     esac
   done <<EOF
@@ -347,8 +364,13 @@ EOF
 # sort, so a time is only ever equal or not. A card already marked gone is not reported again,
 # and is `changed` once its file is back, so stamping it clears the mark.
 cmd_diff() {
-  local dir="${1:-}" listing="${2:-}" src rec inc exc rows cards card id path mime mod prov box skip pointer
-  [ -n "$dir" ] && [ -n "$listing" ] || { echo "Usage: remote.sh diff <attachment-dir> <listing.tsv>" >&2; return 2; }
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] || { echo "Usage: remote.sh diff <attachment-dir> <listing.tsv>" >&2; return 2; }
+  diff_records "$1" "$2"
+}
+
+# diff_records <attachment-dir> <listing.tsv> — `diff`'s comparison, shared with `checked` (PLUG-183)
+diff_records() {
+  local dir="$1" listing="$2" src rec inc exc rows cards card id path mime mod prov box skip pointer
   dir="${dir%/}"; src="$dir/.source.md"
   [ -f "$src" ] || { echo "No .source.md in $dir: not a remote attachment" >&2; return 1; }
   prov="$(fm_field "$src" provider)"; prov="${prov:-gdrive}"
@@ -427,6 +449,7 @@ allowed() {
     truth)  case "$2" in yes|no) return 0 ;; esac; return 1 ;;
     cards)  case "$2" in files|pointer) return 0 ;; esac; return 1 ;;
     cards-at) case "$2" in local|drive) return 0 ;; esac; return 1 ;;
+    check-every) [ -n "$(every_secs "$2")" ] && return 0; return 1 ;;
   esac
   return 0
 }
@@ -504,7 +527,7 @@ source_check() {
   while IFS= read -r d; do
     [ -n "$d" ] || continue
     f="$d/.source.md"
-    for k in writes truth cards cards-at; do
+    for k in writes truth cards cards-at check-every; do
       v="$(fm_field "$f" "$k")"
       if [ -n "$v" ] && ! allowed "$k" "$v"; then echo "BAD SETTING: $f $k=$v"; rc=1; fi
     done
@@ -813,6 +836,174 @@ EOF
   return 0
 }
 
+# --- checks against the provider: state, due, checked (PLUG-183) ---------------------------------------
+#
+# A check is one cheap provider call per attachment (metadata, no content), made by Claude. What it saw is
+# one clone's observation, so it never goes into a card (git noise, team conflicts): it is per-project state,
+# `checks.tsv` in `state_dir`, with paths relative to the docs root:
+#
+#   checked<TAB>dir<TAB>epoch<TAB>utc      when an attachment was last checked
+#   seen<TAB>card<TAB>time                 a provider time that differs from the card's `remote-modified`
+#
+# Written whole through a temp file and `mv`. Two sessions checking at once may lose one record, which costs
+# one more check, never a wrong answer. Nothing comes from HOME.
+
+CHECK_EVERY_DEFAULT=1h
+
+# every_secs <n>m|<n>h|<n>d|0 -> seconds; nothing for a value it does not understand
+every_secs() {
+  case "$1" in
+    0) echo 0 ;;
+    *[!0-9mhd]*|[mhd]*|*[mhd]*[mhd]*) ;;
+    *m) echo $(( ${1%m} * 60 )) ;;
+    *h) echo $(( ${1%h} * 3600 )) ;;
+    *d) echo $(( ${1%d} * 86400 )) ;;
+  esac
+  return 0
+}
+
+# now_epoch — seconds since the epoch; RD_NOW (digits only) stands in for the clock in tests
+now_epoch() {
+  case "${RD_NOW:-}" in ''|*[!0-9]*) date +%s ;; *) echo "$RD_NOW" ;; esac
+}
+
+# epoch_utc <epoch> -> RFC 3339 UTC; BSD `date -r` first, then GNU/busybox `date -d @`
+epoch_utc() {
+  date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ
+}
+
+# state_dir <root> -> where this project's check state lives: the git common dir of the root's repo, so
+# every worktree shares it, else the project folder (the root's parent). Never inside the docs, never HOME.
+state_dir() {
+  local root="${1%/}" g
+  if command -v git >/dev/null 2>&1 && g="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)"; then
+    case "$g" in /*) ;; *) g="$(cd "$root" && cd "$g" && pwd)" ;; esac
+    echo "$g/remote-docs"
+  else
+    echo "$(cd "$root/.." && pwd)/.remote-docs"
+  fi
+}
+
+# rel_to_root <root> <path> -> <path> relative to the root ("." for the root itself)
+rel_to_root() {
+  local root="${1%/}" p="${2%/}"
+  [ "$p" = "$root" ] && { echo .; return 0; }
+  echo "${p#"$root"/}"
+}
+
+# state_get <root> <kind> <path> -> the fields after kind and path, tab-separated; nothing when absent
+state_get() {
+  local f; f="$(state_dir "$1")/checks.tsv"
+  [ -f "$f" ] || return 0
+  awk -F'\t' -v k="$2" -v p="$(rel_to_root "$1" "$3")" '($1 "") == k && ($2 "") == p { sub(/^[^\t]*\t[^\t]*\t/, ""); print; exit }' "$f"
+  return 0
+}
+
+# due_state <attachment-dir> <root> -> last-checked utc or "never" when the attachment is due; nothing when not
+due_state() {
+  local every secs last ep ut
+  every="$(src_val "$1" check-every "$2")"; secs="$(every_secs "${every:-$CHECK_EVERY_DEFAULT}")"
+  [ -n "$secs" ] || secs="$(every_secs "$CHECK_EVERY_DEFAULT")"
+  last="$(state_get "$2" checked "$1")"
+  [ -n "$last" ] || { echo never; return 0; }
+  IFS=$'\t' read -r ep ut <<EOF
+$last
+EOF
+  if [ "$secs" -eq 0 ] || [ $(( $(now_epoch) - ep )) -ge "$secs" ]; then echo "$ut"; fi
+  return 0
+}
+
+# drive_scope <dir> -> the condition naming what an attachment of a `query: drive` provider covers
+drive_scope() {
+  local box rec
+  box="$(fm_field "$1/.source.md" remote-id)"; rec="$(fm_field "$1/.source.md" recursive)"
+  case "$rec" in false|no) printf "parentId = '%s'" "$box" ;; *) printf "'%s' in ancestors" "$box" ;; esac
+  printf " and mimeType != '%s'" "$(provider_data "$(attachment_provider "$1")" container)"
+}
+
+# attachment_provider <dir> -> the provider of an attachment folder (default gdrive)
+attachment_provider() { local p; p="$(fm_field "$1/.source.md" provider)"; echo "${p:-gdrive}"; }
+
+# remote_attachments <root> -> every attachment folder whose provider has cards, sorted
+remote_attachments() {
+  local d
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    is_attachment "$d/.source.md" || continue
+    case " $REMOTE_PROVIDERS " in *" $(attachment_provider "$d") "*) printf '%s\n' "$d" ;; esac
+  done <<EOF
+$(source_dirs "$1")
+EOF
+  return 0
+}
+
+# check_how <dir> -> how to check an attachment: one query, one listing, or a metadata read per card
+check_how() {
+  local prov oldest n
+  prov="$(attachment_provider "$1")"
+  if [ -n "$(fm_field "$1/.source.md" remote-id)" ] && [ "$(provider_data "$prov" query)" = drive ]; then
+    oldest="$(provider_cards "$1" "$prov" | while IFS= read -r c; do fm_field "$c" remote-modified; done | awk 'NF' | LC_ALL=C sort | head -n 1)"
+    printf 'query: %s' "$(drive_scope "$1")"
+    [ -z "$oldest" ] || printf " and modifiedTime > '%s'" "$oldest"
+    echo
+  elif [ "$(provider_data "$prov" listing)" = all ]; then
+    echo "list: ${prov}s"
+  else
+    n="$(provider_cards "$1" "$prov" | awk 'NF' | wc -l | tr -d ' ')"
+    echo "metadata: $n cards"
+  fi
+}
+
+# provider_cards <dir> <provider> -> the attachment's cards of that provider, git-ignored ones too
+provider_cards() {
+  local c
+  while IFS= read -r c; do
+    [ -n "$c" ] && [ "$(remote_provider "$c")" = "$2" ] && printf '%s\n' "$c"
+  done <<EOF
+$(RD_KEEP_IGNORED=1 list_remote_cards "$1")
+EOF
+  return 0
+}
+
+# due [root] — `due<TAB>dir<TAB>last|never<TAB>how` for every attachment whose last check is older than its
+# `check-every` (default 1h, `0` = always). Nothing printed: every attachment was checked recently. Exit 0.
+cmd_due() {
+  local root="${1:-$ROOT_DEFAULT}" d last
+  root="${root%/}"
+  [ -d "$root" ] || { echo "No such root: $root" >&2; return 1; }
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    last="$(due_state "$d" "$root")"
+    [ -n "$last" ] && printf 'due\t%s\t%s\t%s\n' "$d" "$last" "$(check_how "$d")"
+  done <<EOF
+$(remote_attachments "$root")
+EOF
+  return 0
+}
+
+# checked <dir> <listing.tsv> [root] — record a check: the listing Claude saved from the query `due` printed
+# (filtered, or a full one). Runs `diff`'s comparison, prints its `new` and `changed` records and never `gone`
+# (a filtered listing cannot show a deletion), keeps each `changed` time as the card's seen version
+# (replacing the attachment's earlier ones) and the check time. Writes no card.
+cmd_checked() {
+  local dir="${1:-}" listing="${2:-}" root="${3:-$ROOT_DEFAULT}" recs sd f tmp rel now
+  [ -n "$dir" ] && [ -n "$listing" ] || { echo "Usage: remote.sh checked <attachment-dir> <listing.tsv> [root]" >&2; return 2; }
+  dir="${dir%/}"; root="${root%/}"
+  recs="$(diff_records "$dir" "$listing")" || return 1
+  sd="$(state_dir "$root")"; mkdir -p "$sd"; f="$sd/checks.tsv"; tmp="$(mktemp "$sd/checks.XXXXXX")"
+  rel="$(rel_to_root "$root" "$dir")"; now="$(now_epoch)"
+  { [ ! -f "$f" ] || awk -F'\t' -v d="$rel" '
+      ($1 "") == "checked" && ($2 "") == d { next }
+      ($1 "") == "seen" && (d == "." || index($2, d "/") == 1) { next }
+      { print }' "$f"
+    printf 'checked\t%s\t%s\t%s\n' "$rel" "$now" "$(epoch_utc "$now")"
+    printf '%s\n' "$recs" | awk -F'\t' -v r="$root/" '($1 "") == "changed" { c = $3; if (index(c, r) == 1) c = substr(c, length(r) + 1); print "seen\t" c "\t" $4 }'
+  } > "$tmp"
+  mv "$tmp" "$f"
+  printf '%s\n' "$recs" | awk -F'\t' 'NF && ($1 "") != "gone"'
+  return 0
+}
+
 sub="${1:-check}"; shift || true
 case "$sub" in
   status)     cmd_status "$@" ;;
@@ -830,5 +1021,8 @@ case "$sub" in
   pack)       cmd_pack "$@" ;;
   unpack)     cmd_unpack "$@" ;;
   extracted)  cmd_extracted "$@" ;;
-  *) echo "Usage: remote.sh {status|check|list|purposes} [root] | stamp <card> <time> | gone <card> | copy-stamp <card> <time> | diff <dir> <listing.tsv> | purpose <path> [root] | questions <dir> [root] | guard <card> <time> | repoint <card> <id> <url> <type> <time> | pack <dir> | unpack <packed.md> <dir> | extracted <card>" >&2; exit 2 ;;
+  due)        cmd_due "$@" ;;
+  checked)    cmd_checked "$@" ;;
+  find)       cmd_find "$@" ;;
+  *) echo "Usage: remote.sh {status|check|list|purposes} [root] | stamp <card> <time> | gone <card> | copy-stamp <card> <time> | diff <dir> <listing.tsv> | purpose <path> [root] | questions <dir> [root] | guard <card> <time> | repoint <card> <id> <url> <type> <time> | pack <dir> | unpack <packed.md> <dir> | extracted <card> | due [root] | checked <dir> <listing.tsv> [root] | find <term>… [--in <folder>]" >&2; exit 2 ;;
 esac

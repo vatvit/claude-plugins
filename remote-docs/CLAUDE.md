@@ -17,8 +17,9 @@ remote-docs/
 ├── scripts/
 │   ├── lib.sh             ← this plugin's helpers: docs walk, frontmatter (copied from docs-manager)
 │   ├── remote.sh          ← the CLI: status / check / list / stamp / gone / copy-stamp / diff, purpose /
-│   │                         purposes / questions, guard / repoint, pack / unpack, extracted
-│   └── test/remote.test.sh
+│   │                         purposes / questions, guard / repoint, pack / unpack, extracted, due / checked
+│   ├── find.sh            ← `find`: local copies in docs-manager's find format; provider queries
+│   └── test/{remote,find}.test.sh
 ├── skills/remote-docs/
 │   ├── SKILL.md
 │   └── references/how-to-remote-docs.md   ← card format, attach / refresh / copy / artifact procedures
@@ -155,10 +156,26 @@ the scripts stay offline.
   the file makes `check` fail with `EXTRACT?` again (EX1e). It is an extra `status` row (`extract`),
   printed after the card's own, and never for an incomplete card.
 
+## Checks and search (PLUG-183)
+
+- **A check never writes a card.** What a check saw is one clone's observation: per-project state
+  (`state_dir`: the git common dir's `remote-docs/`, or `.remote-docs/` beside the docs root), `checks.tsv`,
+  paths relative to the root, written whole via temp file + `mv`. `remote-modified` stays `stamp`'s alone.
+- **`checked` drops `gone`**: the listing is usually filtered by `modifiedTime`, which cannot show deletion.
+  `diff_records` is `diff`'s comparison, shared by both; do not grow a second one.
+- **`check-every` is a `.source.md` key** (`every_secs`; `0` = always; default `CHECK_EVERY_DEFAULT`),
+  resolved by `src_val`; there is no JSON config. `RD_NOW` (digits) stands in for the clock in tests.
+- **What differs per provider is `provider_data`** (`query`, `listing`); the Drive query syntax is in
+  `drive_scope` and `provider_term`, used only for a provider whose `query` is `drive`.
+- **`find.sh` carries a copy of docs-manager's section engine** (`find_sections`, `AWK_FOLD`, `AWK_FENCE`,
+  `AWK_CHARS`). The output format is the contract: both suites pin the same three patterns (here F7,
+  docs-manager F15). A fix to the engine is checked against the other copy.
+
 ## Testing
 
 ```bash
 bash scripts/test/remote.test.sh                                             # host (git cases too)
+bash scripts/test/find.test.sh                                               # host (checks and find; also in the container and with gawk/mawk)
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/remote.test.sh   # container (git cases skipped)
 docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q git && git config --global --add safe.directory "*" && bash scripts/test/remote.test.sh'
 docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'env -u HOME bash scripts/test/remote.test.sh'   # no HOME

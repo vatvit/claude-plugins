@@ -45,10 +45,13 @@ bash <PLUGIN_ROOT>/scripts/remote.sh repoint <card> <id> <url> <type> <time>   #
 bash <PLUGIN_ROOT>/scripts/remote.sh pack <dir>                  # an attachment's card set as one text, for Drive
 bash <PLUGIN_ROOT>/scripts/remote.sh unpack <text> <empty-dir>   # that text back into files
 bash <PLUGIN_ROOT>/scripts/remote.sh extracted <card>            # its material was reviewed for decisions
+bash <PLUGIN_ROOT>/scripts/remote.sh due [root]                  # attachments not checked within check-every, with the query
+bash <PLUGIN_ROOT>/scripts/remote.sh checked <dir> <listing.tsv> [root]   # record a check; prints new / changed
+bash <PLUGIN_ROOT>/scripts/remote.sh find <term>… [--in <folder>]         # search the local copies; provider queries
 ```
 
 `status` emits `state<TAB>place<TAB>file<TAB>card`, `-` for an empty field. `state` is `remote |
-incomplete | gone | keyed | copy | copy-stale | copy-unstamped | copy-unasked | copy-orphan`; `place` is
+incomplete | gone | keyed | changed | copy | copy-stale | copy-unstamped | copy-unasked | copy-orphan`; `place` is
 `filed | unfiled | outside` (under `<root>/external/<topic>/`, at the top of `external/`, elsewhere).
 The default root is `docs`.
 
@@ -254,7 +257,9 @@ Run this when the user asks to refresh the Drive docs, or the first time in a se
 folder's material is used.
 
 1. **List the folder through the MCP** into a temp file outside the repo, never into it: every page of
-   results, and every sub-folder when `recursive` is not `false`. One row per Drive item, tab-separated:
+   results, and every sub-folder when `recursive` is not `false`. When the server has a recursive condition
+   (Drive's `'<id>' in ancestors`), that is one query for the whole tree; take the scope part of the query
+   `remote.sh due` prints, without its `modifiedTime` filter, since a full refresh must also see deletions. One row per Drive item, tab-separated:
    `id<TAB>path<TAB>mimeType<TAB>modifiedTime`, where `path` is relative to the attached folder
    (`specs/payments-spec.pdf`). Take `modifiedTime` as Drive reports it; never reformat it.
 2. **`remote.sh diff <dir> <listing>`** compares it with the attachment's cards, matching by Drive
@@ -364,6 +369,48 @@ container it compares only carded ids, so the hundreds of artifacts the project 
   say so and give its date: "from the local copy of 2026-11-11; Drive may be newer".
 - **Drive not reachable** (no MCP, signed out, no access): say so. Never answer from the card as if
   you had read the file; the card says where to look, not what is there now.
+
+### Checking for changes
+
+A card and its copy carry the provider version they were written from (`remote-modified`, `copy-modified`).
+`LOCAL COPY STALE` proves a copy is behind its card; **no warning proves nothing**, because the provider may
+have changed since the card was written. Asking the provider for modified times is cheap (metadata, no
+content); refreshing a card is not. So check often, and re-read only what changed.
+
+1. **Before you search or read remote material, run `remote.sh due [root]`.** It prints each attachment not
+   checked within its `check-every` (`.source.md` key, inherited down the tree like the others: `30m`, `1h`,
+   `7d`, `0` = every time; default `1h`), with how to check it:
+   - `query: …` — run it once through the provider's search, metadata only (Drive: no content snippets),
+     every page. It names the folder and asks only for files changed after the oldest card;
+   - `list: artifacts` — one listing of the artifacts;
+   - `metadata: N cards` — files attached one by one: read each card's file's metadata.
+   Nothing printed: everything was checked recently; go on.
+2. **Write what came back** as a listing (`id<TAB>path<TAB>mimeType<TAB>modifiedTime`, as in *Refreshing*)
+   to a temp file outside the repo, and run **`remote.sh checked <dir> <listing> [root]`**. It records the
+   check for every session of this project and prints `new` and `changed` as `diff` does, never `gone`: a
+   filtered listing cannot show a deletion; the full refresh does.
+3. **`changed` is a card behind its file**; `check` reports it as `REMOTE CHANGED` until the card is
+   re-read and stamped. Re-read it when the material is needed now, as in *Refreshing*; otherwise say it is
+   behind. `new` in a folder attachment: offer to card it.
+4. **No provider reachable** (no connector, offline): never block. Answer from the card or copy and say
+   "not checked since <time>" (what `due` printed).
+
+The check state is per project and never committed (`.git/remote-docs/`, or `.remote-docs/` beside the
+docs root outside git); a check never writes a card.
+
+### Searching remote material
+
+`docs.sh find` (docs-manager) searches the cards; **`remote.sh find <term>… [--in <folder>]`** searches the
+local copies, in the same format, and prints the provider queries. Run both with the same terms (the
+docs-manager skill's *Finding things in the docs* holds the rules for terms). Run `due` first.
+
+- A copy's doc line says how far to trust it: `(copy as of <version>[; STALE: …][; due: …])`. STALE: the
+  card or a check saw a newer version. `due:`: not checked within `check-every`.
+- **`provider queries`**: when the local answer is not enough, run the query for the attachment the cards
+  point to, metadata plus snippets, and read only the file it finds, only the part you need. A term that is
+  a regular expression is left out (the provider matches words), and the output names it.
+- **An answer found only at the provider is a card gap**: add it to the card's `## Where to look`, so the
+  next search finds it locally.
 
 ### Writing to a remote file
 

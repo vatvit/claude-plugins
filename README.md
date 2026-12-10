@@ -131,6 +131,9 @@ the docs without being copied into the repo, and written back where each folder 
   reads the same one, and a project without git can keep its docs there.
 - **Local-only on request:** private cards can stay git-ignored, and a text copy can be kept for offline
   reading, with a check that says when it falls behind.
+- **Fresh enough to trust:** before using Drive material, one cheap query per folder asks Drive only for
+  what changed since the cards (at most once an hour, or as each folder sets), and a card behind its file
+  is reported. Local copies are searched in the same format as docs-manager's `find`.
 
 Works alone; with docs-manager the cards also appear in its `_index.md` navigation.
 [More →](remote-docs/README.md)

@@ -146,6 +146,9 @@ the section to read with its line range: `## Retry (9–14) · 2 hits · 9: <lin
   A next search always changes something: other words (take them from the descriptions `find` printed,
   also after `nothing in …`), fewer terms, or another place (`--in`, the code).
 - **Too many sections** (`… N more sections`) → add a term or narrow with `--in`.
+- **Remote documents** (Drive files, Claude Artifacts): `find` searches their cards, never their local copies
+  or the provider. With the remote-docs plugin installed, run `remote.sh find` with the same terms too: it
+  searches the local copies in the same format and prints the provider queries.
 - **An answer found outside the docs is a docs gap**: say so, and propose the doc or section that should
   hold it.
 

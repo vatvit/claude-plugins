@@ -145,6 +145,16 @@ snip=$(find_ "$R" тапір | grep '6: ' | sed 's/.*6: //')
 check "F14a snippet cut at 100 characters" "100" "$(printf '%s' "$snip" | LC_ALL=C awk '{ t = $0; n = gsub(/[\200-\277]/, "", t); print length($0) - n }')"
 check "F14b never inside a character" "$snip" "$(printf '%s' "$snip" | iconv -f UTF-8 -t UTF-8 2>/dev/null || echo broken)"
 
+echo "== the format contract with remote-docs (F15) =="
+
+# remote-docs' `remote.sh find` (local copies of remote documents) prints this same format, pinned by the
+# same three patterns in its find.test.sh (F7), so one search of all docs reads both outputs alike (PLUG-183).
+R=$(fresh f15); card "$R" "The root of the docs set"; guide "$R/guide.md"
+out=$(find_ "$R" retry)
+check "F15a header" "1" "$(echo "$out" | grep -cE '^find: [0-9]+ descriptions, [0-9]+ sections in [0-9]+ docs$')"
+check "F15b doc line" "1" "$(echo "$out" | grep -cE '^[^ ].* — .+')"
+check "F15c section line" "1" "$(echo "$out" | grep -cE '^  .+ \([0-9]+–[0-9]+\) · [0-9]+ hits · [0-9]+: ')"
+
 echo
 echo "passed: $pass   failed: $fail"
 [ "$fail" -eq 0 ]

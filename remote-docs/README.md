@@ -49,6 +49,12 @@ the card says the answer is there, and tells you when Drive has a newer version 
   copied by hand gets the same `.source.md` with `provider: git` (and its `remote-url`) or `provider: copy`,
   so its purpose, write rule and scope read like any attached folder's. `check` fails on a provider it does
   not know.
+- **Knows when a card may be behind, and searches local copies.** A check asks the provider only for
+  modified times, one query per attached folder, and runs when the last one is older than `check-every`
+  (default an hour): `remote.sh due` says which folders and prints the query, `remote.sh checked` records
+  the answer for every session of the project, never in a card. A card behind its file fails `check` with
+  `REMOTE CHANGED`. `remote.sh find` searches local copies in docs-manager's `find` format, marks stale
+  ones, and prints the provider queries for the rest.
 - The procedure and the card format: [`how-to-remote-docs.md`](skills/remote-docs/references/how-to-remote-docs.md).
 
 ## Commands
@@ -65,6 +71,9 @@ bash scripts/remote.sh purposes docs                                 # what each
 bash scripts/remote.sh purpose docs/external/team/drafts             # one folder, inheritance resolved
 bash scripts/remote.sh guard docs/external/team/plan.gdrive.md 2026-11-12T08:00:00.000Z   # before a write
 bash scripts/remote.sh extracted docs/external/team/drafts.gdrive.md   # reviewed for decisions
+bash scripts/remote.sh due docs                                      # what to check against Drive, and the query
+bash scripts/remote.sh checked docs/external/vendor /tmp/changed.tsv # record that check
+bash scripts/remote.sh find retry backoff                            # search the local copies
 ```
 
 Pure bash and awk, bash 3.2 and BSD or GNU userland, no network calls. Tests: see [`CLAUDE.md`](CLAUDE.md#testing).
