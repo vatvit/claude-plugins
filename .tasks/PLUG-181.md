@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: docs.sh find — a hit as the doc, its description and the ## section to read, narrowed by the _index tree"
-status: proposed
+status: in-progress
 priority: medium
 tags: ["docs-manager-plugin"]
 created: 2026-12-10 09:13
@@ -12,7 +12,7 @@ created: 2026-12-10 09:13
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
+| 1 | context | done | same area as PLUG-180 in this session; reuse list in ## Context |
 | 2 | requirements | — | |
 | 3 | assessment | — | |
 | 4 | poc | — | |
@@ -46,6 +46,20 @@ folders to search first, or which to name when the words are not in any doc's te
 - Output short enough to read whole; a cap with "N more" past it.
 
 **Out of scope:** ranking beyond "description hits, then text hits"; any index file or cache; fuzzy search.
+
+## Context
+
+Covered by PLUG-180's context and implementation in the same session (2026-12-10); not re-explored. What this
+task reuses, so nothing is written twice:
+- `docs_find` (the one walk), `list_entries` (`docs.sh`: what a folder lists: docs, carded externals, remote
+  cards, sub-folders with their folder card), `fm_field` (descriptions).
+- `lib.sh` awk snippets: `AWK_FENCE` (a `#` inside a code fence is no heading), `AWK_CHARS` (character
+  count), `AWK_FOLD` (`lc()`: lower-case Latin-1/Greek/Cyrillic the same on every awk, for a case-insensitive
+  match). Passing text into awk: `ENVIRON`, not `-v` (backslashes), as `extract.sh` does.
+- New module `scripts/find.sh`, sourced by `docs.sh` like `advice.sh`; tests in `scripts/test/find.test.sh`.
+- Same exclusions as `index`: dot-entries, git-ignored paths, diagram sources, local copies of remote cards,
+  the bytes of external files; the generated `AUTO-INDEX` block (it repeats descriptions, searched separately).
+- Collisions: none; PLUG-182 (test helpers) is proposed, not started.
 
 ## Acceptance criteria
 
