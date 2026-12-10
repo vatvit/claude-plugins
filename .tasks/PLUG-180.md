@@ -63,16 +63,29 @@ Wanted by the user:
 key in the folder card, inherited and overridable like the rest; defaults below are proposals):
 - **A doc**:
   - size in **characters**, not lines or bytes: what a reader (and Claude) pays is close to characters; a
-    table can be one line, wrapped prose many. Default about 20 000. Count characters, not bytes, for
+    table can be one line, wrapped prose many. Default: see *Defaults* below. Count characters, not bytes, for
     non-ASCII text (awk traps in the root CLAUDE.md);
-  - the number of `##` sections, a sign of several purposes in one doc. Default about 8–10.
+  - the number of `##` sections, a sign of several purposes in one doc. Default: see *Defaults* below.
 - **Out of scope** (the user, 2026-12-10): checking `CLAUDE.md` / `AGENTS.md`. They live outside the docs
   root the checks walk; their size stays a matter for `how-to-claude-md.md`, applied by hand.
 - **A folder**:
   - the number of **files** in it: no sub-folders, no cards (`_index.md`, an external file's card, a remote
-    card); an external file and its card count once. Default about 25;
+    card); an external file and its card count once. Default: see *Defaults* below;
   - **their descriptions**: missing, `TODO`, too short to say anything, or the same in two docs of one folder.
     For Claude an index with good descriptions matters more than its length.
+
+**Defaults (the user, 2026-12-10: "pick what is convenient for YOU, it is all for you"; not tuned to the
+user's existing projects, which may already have the problem):** chosen from how Claude works with a doc,
+not from any repo's numbers. Claude reads a doc whole to change one part of it, so size is paid on every edit;
+it chooses which doc to open from the index line alone, so descriptions matter more than count.
+- doc: **15 000 characters** of authored text (about 4k tokens of English, 5–6k of Cyrillic): one read
+  that still leaves room to work; above it, a doc almost always holds more than one purpose;
+- doc: **8 `##` sections**: one purpose rarely needs more;
+- folder: **20 files**: an index read once and chosen from without scrolling back;
+- description: **at least 4 words**, and **at most 200 characters** (one index line; a longer one is the
+  doc's text leaking into the index). Missing, `TODO`, or the same text as another doc in the folder is
+  always flagged.
+Each is a key in the folder card, so a project with other needs overrides it.
 
 Why several metrics: size alone is a proxy. What costs a reader is a doc with several purposes (an edit in
 one place contradicts another place in the same doc) and an index whose descriptions do not say which doc
@@ -84,7 +97,6 @@ Measured on this repo at the time (87 docs outside `.tasks/`): median about 4 80
 
 Still open, for the design:
 - Whether frontmatter, fences and generated blocks (`AUTO-INDEX`, `AUTO-DIAGRAM`) count in a doc's size.
-- What "too short" means for a description.
 - Where it shows: `check` (advice lines that do not change its exit code), and possibly a command of its own.
 - Git-ignored paths and dot-entries are already skipped everywhere; the new checks follow the same rule.
 
