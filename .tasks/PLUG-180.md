@@ -26,6 +26,10 @@ created: 2026-12-10 08:38
 
 ## Description
 
+**Goal (the user, 2026-12-10):** help both people and Claude organise docs more granularly and
+efficiently. A check is worth only what it makes easier to do next, so each piece of advice says what to do,
+not only what is over a limit.
+
 A docs set grows in two ways that hurt it and that nothing reports today:
 - **A doc too large.** One doc holding several purposes is hard to read, link to and keep current, which
   breaks the plugin's own *one doc, one purpose* rule (SOLID *S*). Past some size it should be split into
@@ -89,6 +93,12 @@ Still open, for the design:
 - Each metric over its threshold is reported with the measure, the limit and a recommendation: a doc's
   characters and `##` sections; a folder's file count
   (no sub-folders, no cards) and its weak descriptions. `check`'s exit code does not change because of them.
+- The advice is actionable: for a large doc it names the `##` sections as candidates for docs of their own;
+  for a crowded folder it suggests grouping by the docs' descriptions or names; for a weak description it
+  names the doc.
+- The skill tells Claude what to do with it: when it is about to edit a doc or folder the advice flags,
+  propose the split or the regrouping to the user, never do it unasked; when it writes a new doc, keep it
+  under the thresholds from the start.
 - The thresholds are set in the folder card (`_index.md` frontmatter), inherited per key by sub-folders;
   without any, sensible defaults apply.
 - A folder (with everything under it) is excused in its card, a single doc in its own frontmatter; `check`
