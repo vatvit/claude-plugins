@@ -53,7 +53,7 @@ One task, decided by the user (2026-12-10), three parts:
      card** (a check rewriting every card is git noise and team conflicts): `.git/remote-docs/`, or
      `<project>/.remote-docs/` outside git, never committed (root `CLAUDE.md`, per-project state).
    - `remote.sh due` lists the attachments whose last check is older than X, with their queries.
-     X defaults to 24 h, set in `.remote-docs.json`, optionally per attachment (a company folder changes
+     X defaults to 1 h (the user, 2026-12-10), set in `.remote-docs.json`, optionally per attachment (a company folder changes
      rarely, a team folder often).
    - The skill: before searching or reading a remote source, run `due`; anything due gets the cheap check
      first; only files that changed are re-read. `find`'s copy marker stays offline and points there.
@@ -68,6 +68,14 @@ One task, decided by the user (2026-12-10), three parts:
 - No `.git`: the state is `<project>/.remote-docs/`. When git appears later, the state moves to
   `.git/remote-docs/` and the old folder is unused; a test covers both. A fresh clone has no state: every
   attachment is due, one cheap check each.
+
+**X = 1 h (the user, 2026-12-10).** Affordable because only the cheap check is forced, and only when a
+remote source is about to be used, not on a schedule. It needs:
+- the state written atomically (temp file + `mv`), the later check winning: parallel sessions share it, and
+  one session's check serves the others for the hour;
+- no provider reachable (no connector, offline) never blocks: Claude answers from the card or copy, marked
+  "not checked since <time>";
+- a per-attachment X for folders that rarely change (a company folder: days).
 
 ## Acceptance criteria
 
