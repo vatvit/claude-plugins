@@ -98,6 +98,9 @@ A hook regenerates it whenever a task file changes. [More →](task-roadmap/READ
   card or a stale one.
 - **Remote cards** for Google Drive files and Claude Artifacts are listed in the index under *External documents*; the
   remote-docs plugin manages them.
+- **Advice:** names docs too large or with too many sections, folders with too many files and weak
+  descriptions, and says what to split or regroup; never fails a check. Thresholds live in the folder's
+  `_index.md`.
 - **Legacy projects:** surveys the docs a project already has and, once you approve the plan,
   builds `docs/` from them, keeping git history and links.
 

@@ -83,6 +83,9 @@ bash scripts/docs.sh external text docs/external/law/contract.docx
 # All checks
 bash scripts/docs.sh check
 
+# Advice: oversized docs, crowded folders, weak descriptions (never fails)
+bash scripts/docs.sh advice
+
 # Legacy project: print a plan of its existing docs (writes nothing), then apply the approved plan
 bash scripts/docs.sh survey /path/to/project > /tmp/plan.tsv
 bash scripts/docs.sh onboard /tmp/plan.tsv /path/to/project
@@ -98,6 +101,18 @@ title: Short title
 description: One line — shown in the parent _index.md listing.
 ---
 ```
+
+## Advice: doc size, crowded folders, descriptions
+
+`docs.sh advice` reports what makes a docs set slow to use, Claude first: a doc too large to read for one
+fact, a doc with many `##` sections (several purposes in one), a folder whose index lists too many entries,
+and a description that is missing, `TODO`, too short, too long, or the same as a neighbour's. Each finding
+says what to do: the largest sections as split candidates, file-name groups as candidate sub-folders, the
+doc whose description to rewrite. Advice never fails: `advice` exits 0, and `check` adds one summary line.
+
+Thresholds are keys in a **folder card** (the folder's `_index.md` frontmatter), inherited down the tree;
+`advice: off` excuses a folder and everything under it, or a single doc in its own frontmatter. The keys
+and their defaults are in [the skill](skills/docs-manager/SKILL.md#advice), which is what Claude reads.
 
 ## Diagrams
 
@@ -352,7 +367,7 @@ that decision repeated is how the large problem is built.
 ```bash
 bash scripts/test/diagram.test.sh                                    # host
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/diagram.test.sh   # container
-# same two targets for scripts/test/external.test.sh and scripts/test/onboard.test.sh
+# same two targets for scripts/test/external.test.sh, onboard.test.sh, docs.test.sh and advice.test.sh
 ```
 
 Run both: the host target (macOS `bash` 3.2 + BSD userland) and the container target (bash 5 + GNU
@@ -375,6 +390,8 @@ updating and running `/reload-plugins` in every open session. Entries start with
 
 ### 2.1.0
 
+- **`check` may print two new lines**, `advice: N findings (run: docs.sh advice)` and `excused: …`. They
+  never change its exit code; a script that compares `check`'s whole output may need updating.
 - **Remote cards are listed without the ☁ icon**, like a local external file; the link's
   `.gdrive.md` / `.artifact.md` name still tells them apart. A folder with remote cards reports
   `DRIFT` in `index --check` and `check` until you run `docs.sh index --write` once.

@@ -238,7 +238,8 @@ with no `## Upgrading` section, and on a major release with no entry there (step
 **Check trigger phrases against the other plugins' skill descriptions.** Two plugins
 competing for the same words is a coin flip at activation time. Today the vocabularies are
 disjoint: docs-manager owns *docs / index / links / diagram / picture / CLAUDE.md / AGENTS.md /
-external docs / catalogue / ingest / reference material / onboard / survey / legacy project / scattered docs*,
+external docs / catalogue / ingest / reference material / onboard / survey / legacy project / scattered docs /
+doc too big / too many files in the docs folder*,
 remote-docs owns *Google Drive doc as reference / Drive folder / refresh the Drive docs / local copy of a Drive doc /
 remote card / Claude artifact as reference / artifact card / folder purpose / what is this Drive folder for / team folder / company folder / scope of the folder / write to the Drive doc / update the shared sheet / convert to Google Docs / create a file on Drive / which file type on Drive / two sessions writing the same Drive file / share the cards with the team / cards on Drive / extract decisions / origin of a folder / folder cloned from git / folder copied by hand* (moved from docs-manager in PLUG-144; purpose PLUG-145), task-roadmap owns *roadmap / gantt /
 timeline*, session-storage owns *storage / session data*, delay owns *delay / run later / run

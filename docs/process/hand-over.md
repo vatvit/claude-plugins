@@ -1,6 +1,6 @@
 ---
 title: Hand-over between teams — draft
-description: Draft protocol for what one team hands another — a versioned package, sending it, a receipt, the sender's register of outgoing — independent of the transport. Agreed points and proposals awaiting agreement (PLUG-179).
+description: Draft protocol for handing a versioned package from one team to another — sending, receipt, registers — over any transport; agreed points and proposals (PLUG-179).
 ---
 
 # Hand-over between teams — draft

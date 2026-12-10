@@ -11,7 +11,7 @@ description: The process-lifecycle idea: its vision and agreed decisions, and th
 - _(none)_
 
 ### Documents
-- [`hand-over.md`](hand-over.md) — Draft protocol for what one team hands another — a versioned package, sending it, a receipt, the sender's register of outgoing — independent of the transport. Agreed points and proposals awaiting agreement (PLUG-179).
+- [`hand-over.md`](hand-over.md) — Draft protocol for handing a versioned package from one team to another — sending, receipt, registers — over any transport; agreed points and proposals (PLUG-179).
 - [`prototype-plugin-release.md`](prototype-plugin-release.md) — The release of a plugin in this repo written by hand in a candidate process-lifecycle definition format, to test the model before any code. Format, derived order, and what the attempt revealed.
 - [`vision.md`](vision.md) — Draft vision of a future `process` plugin: any process described as steps that Claude drives, with nesting and a ladder from human to script. Agreed points and open questions.
 <!-- AUTO-INDEX:END -->

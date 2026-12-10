@@ -1,11 +1,11 @@
 {
   "name": "docs-manager",
   "description": "Docs as a product: auto-generated _index.md navigation, link and anchor checks, text-source diagrams with staleness tracking, and a catalogue of external reference docs.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": {
     "name": "Vat",
     "url": "https://github.com/vatvit"
   },
   "license": "MIT",
-  "keywords": ["documentation", "docs", "index", "markdown", "links", "anchors", "gitignore", "diagrams", "mermaid", "erd", "schema", "data-model", "claude-md", "agents-md", "external-docs", "reference-material", "catalogue", "docx", "xlsx", "pptx", "opendocument", "extraction", "legacy", "survey", "conventions", "solid", "dry"]
+  "keywords": ["documentation", "docs", "index", "markdown", "links", "anchors", "gitignore", "diagrams", "mermaid", "erd", "schema", "data-model", "claude-md", "agents-md", "external-docs", "reference-material", "catalogue", "docx", "xlsx", "pptx", "opendocument", "extraction", "legacy", "survey", "conventions", "solid", "dry", "advice", "doc-size", "granularity"]
 }

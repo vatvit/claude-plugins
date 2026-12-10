@@ -1,6 +1,6 @@
 ---
 name: docs-manager
-description: Use when creating or maintaining a markdown documentation set treated as a product — per-folder _index.md navigation, broken cross-doc link checks, the docs-as-product conventions (frontmatter, single source of truth, DRY via cross-links), and diagrams that live in text sources beside the docs they illustrate. Activate on "update the docs index", "regenerate _index.md", "check doc links", "broken anchor", "link to a heading that was renamed", "are the docs consistent", "how should the docs be organised", or after adding/moving/removing docs. Also activate for diagrams in docs — "add a diagram to this doc", "draw the auth flow", "explain this with a picture", "update the diagram", "is the diagram still accurate", "bless the diagram" — and whenever a doc would be clearer as a picture than as prose. Also activate for rendering a diagram to a standalone image — "render the diagram", "export the diagram as SVG/PNG/HTML", "interactive diagram page", "why is nothing rendered", ".docs-manager-render", "set up a diagram renderer". Also activate for entity-relationship diagrams specifically — "draw an ERD", "erDiagram", "diagram the data model", "diagram the schema", "picture of these entities/tables/types and how they relate", "is this ERD still right" — and before drawing or changing any ERD, whether it depicts tables, interfaces, structs or JSON schemas. Also activate for external reference material — "catalogue the external docs", "ingest these documents", "I added files to docs/external", "index the reference material", "what is in the external docs", "card for this document", "NO CARD", "external stamp", "the external doc changed", "which docs depend on this external file", "outline of the external file", "extract the external document" — and before answering a question from a vendor spec, contract or spreadsheet kept under docs/. Also activate for the project's agent instruction file — "optimise CLAUDE.md", "CLAUDE.md is too long", "clean up AGENTS.md", "move this out of CLAUDE.md", "should this go in CLAUDE.md or the docs", "where does this rule belong" — and before adding anything to such a file. Also activate for a legacy project whose docs are scattered — "onboard a legacy project", "survey the existing docs", "where are the docs in this project", "gather the scattered docs into docs/", "build docs/ from the existing docs", "this project has no docs/ yet", "/docs-manager:docs-manager init".
+description: Use when creating or maintaining a markdown documentation set treated as a product — per-folder _index.md navigation, broken cross-doc link checks, the docs-as-product conventions (frontmatter, single source of truth, DRY via cross-links), and diagrams that live in text sources beside the docs they illustrate. Activate on "update the docs index", "regenerate _index.md", "check doc links", "broken anchor", "link to a heading that was renamed", "are the docs consistent", "how should the docs be organised", "is this doc too big", "too many files in the docs folder", or after adding/moving/removing docs. Also activate for diagrams in docs — "add a diagram to this doc", "draw the auth flow", "explain this with a picture", "update the diagram", "is the diagram still accurate", "bless the diagram" — and whenever a doc would be clearer as a picture than as prose. Also activate for rendering a diagram to a standalone image — "render the diagram", "export the diagram as SVG/PNG/HTML", "interactive diagram page", "why is nothing rendered", ".docs-manager-render", "set up a diagram renderer". Also activate for entity-relationship diagrams specifically — "draw an ERD", "erDiagram", "diagram the data model", "diagram the schema", "picture of these entities/tables/types and how they relate", "is this ERD still right" — and before drawing or changing any ERD, whether it depicts tables, interfaces, structs or JSON schemas. Also activate for external reference material — "catalogue the external docs", "ingest these documents", "I added files to docs/external", "index the reference material", "what is in the external docs", "card for this document", "NO CARD", "external stamp", "the external doc changed", "which docs depend on this external file", "outline of the external file", "extract the external document" — and before answering a question from a vendor spec, contract or spreadsheet kept under docs/. Also activate for the project's agent instruction file — "optimise CLAUDE.md", "CLAUDE.md is too long", "clean up AGENTS.md", "move this out of CLAUDE.md", "should this go in CLAUDE.md or the docs", "where does this rule belong" — and before adding anything to such a file. Also activate for a legacy project whose docs are scattered — "onboard a legacy project", "survey the existing docs", "where are the docs in this project", "gather the scattered docs into docs/", "build docs/ from the existing docs", "this project has no docs/ yet", "/docs-manager:docs-manager init".
 version: 1.11.0
 ---
 
@@ -86,7 +86,11 @@ bash <PLUGIN_ROOT>/scripts/docs.sh diagram bless <name> [root]
 bash <PLUGIN_ROOT>/scripts/docs.sh diagram render [root]
 
 # index --check + diagram index --check + diagram check + external check + links combined
+# (+ one advice summary line, which never changes the exit code)
 bash <PLUGIN_ROOT>/scripts/docs.sh check [root]
+
+# Advice: oversized docs, crowded folders, weak descriptions — every finding, exit 0 always
+bash <PLUGIN_ROOT>/scripts/docs.sh advice [root]
 ```
 
 Notes:
@@ -96,6 +100,33 @@ Notes:
   the parent listing updates.
 - The tool is mechanical (no LLM tokens). For *semantic* consistency review across many docs, read
   via the `_index.md` tree and delegate bulk reading to a sub-agent so file dumps stay out of context.
+
+## Advice
+
+The docs set is organised for Claude first: it finds a doc by grep, then reads it, often whole, and picks
+between docs by the index line. So a large doc is paid for on every read, and a vague description sends it
+to the wrong doc. `docs.sh advice` reports both kinds of trouble; each finding has its measure, threshold
+and what to do. It is advice: it never fails anything.
+
+| Key (folder card) | Default | Finding |
+|---|---|---|
+| `advice-doc-chars` | 15000 | a doc with more characters (the whole file) — its largest `##` sections are the split candidates |
+| `advice-doc-sections` | 8 | a doc with more `##` sections — several purposes in one doc |
+| `advice-folder-files` | 20 | a folder listing more entries (sub-folders not counted) — groups of names that could be sub-folders |
+| `advice-desc-words` | 4 | a description with fewer words; missing, `TODO` and duplicates are always reported |
+| `advice-desc-chars` | 200 | a description longer than one index line |
+| `advice` | `on` | `off` excuses the folder and everything under it; in a doc's frontmatter, that doc |
+
+The **folder card** is the folder's `_index.md` frontmatter (`index --write` keeps it). A key applies to the
+folder and every folder under it until one sets it again; `0` turns a metric off; a bad value is reported as
+`ADVICE SETTING` and the inherited one is used.
+
+**What to do with a finding:**
+- About to edit a doc or folder that advice flags → propose the split or regrouping to the user, with the
+  sections or groups the finding names. **Never split or move docs unasked.**
+- Writing a new doc → keep it under the thresholds from the start.
+- Write so grep finds the right place: file names and `##` headings that say what is there, the glossary's
+  terms verbatim, one subject per `##` so a hit lands in a section that can be read alone.
 
 ## Diagrams
 

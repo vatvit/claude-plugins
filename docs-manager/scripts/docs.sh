@@ -10,6 +10,7 @@
 #   external related <file> [root]    Docs that depend on a file: its card's relates-to + back-links
 #   external outline|text <file>      headings, sheets or slides / plain text; see extract.sh
 #   check  [root]                     Run every --check above + links; non-zero exit on any issue
+#   advice [root]                     Oversized docs, crowded folders, weak descriptions; never fails; see advice.sh
 #   survey [project]                  Legacy project: list its doc sources as a plan; writes nothing
 #   onboard <plan> [project]          Apply an approved plan: build docs/ from those sources; see survey.sh
 #
@@ -34,6 +35,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/diagram.sh"
 # shellcheck source=survey.sh
 . "$SCRIPT_DIR/survey.sh"
+# shellcheck source=advice.sh
+. "$SCRIPT_DIR/advice.sh"
 
 list_subdirs() { docs_find "$1" 1 -type d | sort; }
 # Diagram sources and cards are not documents: a source is the input to a generated block,
@@ -252,6 +255,7 @@ cmd_check() {
   cmd_diagram_check "$root" || rc=1
   cmd_external_check "$root" || rc=1
   cmd_links "$root" || rc=1
+  advice_summary "$root"          # advice only: never changes rc (PLUG-180)
   [ "$rc" -eq 0 ] && echo "docs check: OK"
   return $rc
 }
@@ -274,7 +278,8 @@ case "$sub" in
   diagram)  cmd_diagram "$@" ;;
   external) cmd_external "$@" ;;
   check)    cmd_check "$@" ;;
+  advice)   cmd_advice "$@" ;;
   survey)   cmd_survey "$@" ;;
   onboard)  cmd_onboard "$@" ;;
-  *) echo "Usage: docs.sh {index [--write|--check]|links|diagram index [--write|--check]|external {status|check|stamp|move|related|outline|text}|check} [root] | survey [project] | onboard <plan> [project]" >&2; exit 2 ;;
+  *) echo "Usage: docs.sh {index [--write|--check]|links|diagram index [--write|--check]|external {status|check|stamp|move|related|outline|text}|check|advice} [root] | survey [project] | onboard <plan> [project]" >&2; exit 2 ;;
 esac

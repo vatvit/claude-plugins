@@ -19,6 +19,7 @@ docs-manager/
 │   ├── external.sh              ← external files (pdf, docx, …) and their cards
 │   ├── extract.sh               ← docx/xlsx/pptx/odt/ods/odp → outline / plain text (unzip + awk)
 │   ├── survey.sh                ← legacy project: survey its doc sources, onboard a plan
+│   ├── advice.sh                ← advice: oversized docs, crowded folders, weak descriptions
 │   └── test/
 │       ├── *.test.sh            ← the suites (no framework, no dependencies)
 │       └── fixtures/            ← built OOXML/ODF fixtures; XML sources in src/, rebuilt by build.sh
@@ -61,6 +62,12 @@ Sourced, never executed. Holds what more than one script in *this* plugin needs:
   stay). Do not add a bare `find` over the docs tree. The one exception is `diagram.sh`'s walk of a
   ref's *target* folder, which is usually code and feeds stored digests (PLUG-079).
 - `normalize_path`, `block_rewrite`, `has_marker`, `write_if_changed`.
+- `AWK_FENCE` — awk `in_fence(line)`, **the one code-fence rule**: `md_link_dests`, `md_anchors` and
+  `doc_measure` all use it. Call it once per line, in order; it keeps state. `AWK_CHARS` — awk `chars(s)`,
+  UTF-8 characters under `LC_ALL=C` (bytes minus continuation bytes): the same count on BSD awk, gawk, mawk
+  and busybox, where `length` is bytes on some and characters on others (PLUG-180).
+- `folder_card_chain <dir> <root>` — every scalar of every folder card (`_index.md` frontmatter) from `<dir>`
+  up to `<root>`, nearest first. How a folder-card key inherits: the first value a caller accepts wins.
 - `relpath <from-dir> <to-path>` — lexical relative path. Exists because a ref is written relative
   to the source but must link correctly from every doc that embeds it, at any depth.
 - `parse_ref <value>` — splits `scheme:path "optional label"` into three tab-separated fields.
@@ -104,6 +111,23 @@ Key behaviors (don't regress these):
 - The generated block is passed to `awk` via a **temp file read with `getline`**, never `awk -v`
   (which cannot carry newlines — doing so reintroduces the "newline in string" bug).
 - No GNU-only flags — must work with macOS/BSD `find`/`grep`/`sed` and bash 3.2.
+- **`list_entries <dir>` is the one definition of what a folder's index lists** (sub-folders, docs,
+  external files with or without a card, remote cards; `-` for an empty field). `build_block` prints from
+  it and `advice` counts from it; never enumerate a folder's entries a second way.
+
+## scripts/advice.sh
+
+`advice [root]` and the summary in `check` (PLUG-180). Sourced by `docs.sh`.
+
+- **Advice never fails.** `cmd_advice` exits 0 whatever it finds; `advice_summary` prints only when there
+  is a finding or an excuse, so a clean tree's `check` output is byte-identical to before (A10).
+- **One function per metric, one record shape** (`<path>\t<metric>\t<line>`); `advice_lines` sorts and
+  dedupes. A new metric is a function and a call, never a branch in the printer.
+- **Settings are folder-card keys** (`ADVICE_DEFAULTS` lists them with defaults), resolved by
+  `advice_settings` from `folder_card_chain`; a value it rejects is an `ADVICE SETTING` finding, reported once
+  thanks to the dedupe, and the inherited value applies.
+- **Size is the whole file in characters** (`doc_measure`, `AWK_CHARS`): what a reader pays to read it.
+- A file with no card is skipped by the description check: `external check` already reports it.
 
 ## scripts/diagram.sh
 
@@ -158,8 +182,9 @@ project, on every edit. Non-negotiable:
 - **Never write.** It reports; blessing stays a human act.
 - **Cheap when idle.** No `docs/`, or no `*.diagram.md` under it → return after one `find`.
 - Do **not** wrap its body in `2>/dev/null` — the warning it exists to emit goes to stderr.
-- `DOCS_MANAGER_ROOT` (default `docs`) is the **only** setting this plugin has, and it exists purely
-  because a hook receives no arguments. Do not grow it into a config file: every path in the diagram
+- `DOCS_MANAGER_ROOT` (default `docs`) is the **only** environment setting this plugin has, and it exists
+  purely because a hook receives no arguments; the other settings are advice keys in folder cards, next to
+  what they govern (PLUG-180). Do not grow either into a config file: every path in the diagram
   format is source-relative precisely so that none is needed.
 
 ### The render port
@@ -333,6 +358,8 @@ docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/external.test.sh  # 
 bash scripts/test/onboard.test.sh                                             # host (git cases too)
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/onboard.test.sh   # container
 bash scripts/test/docs.test.sh                                                # host (git-ignore + #anchor checks)
+bash scripts/test/advice.test.sh                                              # host (advice; also run it with gawk and mawk as awk)
+docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/advice.test.sh    # container
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/docs.test.sh      # container
 docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q git && git config --global --add safe.directory "*" && bash scripts/test/docs.test.sh'   # container, git cases included
 docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'for t in scripts/test/*.test.sh; do env -u HOME bash "$t" | tail -1; done'   # container, no HOME

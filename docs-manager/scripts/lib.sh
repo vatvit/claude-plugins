@@ -448,6 +448,21 @@ md_anchors() {
   }' "$1"
 }
 
+# folder_card_chain <dir> <root> -> `card<TAB>key<TAB>value` for every scalar in every folder card
+# (`_index.md` frontmatter) from <dir> up to <root>, nearest first. A caller resolves a setting as the
+# first value it accepts, which is what makes folder-card keys inherit down the tree (PLUG-180).
+# <dir> must be <root> or below it, as every docs_find path is.
+folder_card_chain() {
+  local d="${1%/}" root="${2%/}"
+  while :; do
+    [ -f "$d/_index.md" ] && fm_parse "$d/_index.md" \
+      | awk -F'\t' -v c="$d/_index.md" '$1 == "scalar" { print c "\t" $2 "\t" $3 }'
+    [ "$d" = "$root" ] && break
+    case "$d" in "$root"/*) d="${d%/*}" ;; *) break ;; esac
+  done
+  return 0
+}
+
 # relpath <from-dir> <to-path>
 #
 # The path to <to-path> as seen from <from-dir>. Purely lexical — no filesystem
