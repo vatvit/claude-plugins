@@ -95,9 +95,16 @@ Measured on this repo at the time (87 docs outside `.tasks/`): median about 4 80
 `how-to-remote-docs.md` (34k), `questionnaire.md` (31k), `docs-manager/CLAUDE.md` (24k), the root
 `CLAUDE.md` (21k), `crew/CLAUDE.md` (20k).
 
-Still open, for the design:
-- Whether frontmatter, fences and generated blocks (`AUTO-INDEX`, `AUTO-DIAGRAM`) count in a doc's size.
-- Where it shows: `check` (advice lines that do not change its exit code), and possibly a command of its own.
+**Decided (2026-12-10):**
+- A doc's size counts **the whole file as read**: frontmatter, fences and generated blocks (`AUTO-DIAGRAM`)
+  included. The metric is what a reader pays to read the doc, and Claude reads all of it; a generated
+  diagram moves with the section that embeds it when the doc is split, so the advice stays actionable.
+  Simplest rule, nothing to explain. (Claude decided, the user asked it to.)
+- Where it shows (the user agreed): `check` prints one summary line (`advice: N docs, M folders — run
+  docs.sh advice`), exit code unchanged; `docs.sh advice [root]` prints every finding with its measure,
+  limit and recommendation.
+
+Also:
 - Git-ignored paths and dot-entries are already skipped everywhere; the new checks follow the same rule.
 
 ## Context
