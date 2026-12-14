@@ -65,6 +65,10 @@ other cores. Two options on `request` and `run` say what actually conflicts:
   shown. A slot that declares nothing always fits.
 - `--group <name>` puts the slot in a named group: at most one slot of a group runs at a time, and
   anything outside the group runs beside it. For example, `slot run cpu 30 --mem 10 --group heavy-build -- ./build.sh`.
+  **A group is a kind of conflict, not a kind of job.** When two different jobs must never run together (a full
+  test suite and a GPU job give false failures side by side), give both one group named for what they fight
+  over, e.g. `--group gpu-or-suite`, never `--group suite` and `--group gpu`: two groups never wait for each
+  other. Say which job it is in `--why`, which `slot list` shows (PLUG-156).
 
 A slot never passes a waiting slot it competes with that was requested before it: a `cpu` slot an
 `exclusive` or `quiet` one, a slot with memory another with memory, a group member another of its
