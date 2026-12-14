@@ -183,4 +183,4 @@ else
     "$SCRIPT_DIR/read-tasks.sh" "$TASKS_DIR" "$PREFIX" --all --records >> "$IN"
 fi
 
-awk -f "$SCRIPT_DIR/list-render.awk" "$IN"
+ccoll awk -f "$SCRIPT_DIR/list-render.awk" "$IN"

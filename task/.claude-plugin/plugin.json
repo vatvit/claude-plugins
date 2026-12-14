@@ -1,11 +1,11 @@
 {
   "name": "task",
   "description": "Markdown task management: task files with a built-in workflow table, epics, tags and ID allocation that is safe across parallel sessions. Pure bash + awk.",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "author": {
     "name": "Vat",
     "url": "https://github.com/vatvit"
   },
   "license": "MIT",
-  "keywords": ["tasks", "workflow", "epics", "planning", "tickets", "project-management", "git-worktree", "tags", "created-date", "git", "id-allocation", "assignee", "team"]
+  "keywords": ["tasks", "workflow", "epics", "planning", "tickets", "project-management", "git-worktree", "tags", "created-date", "git", "id-allocation", "assignee", "team", "register-health", "context"]
 }

@@ -115,4 +115,8 @@ check "active-tasks is a no-op with no helper" "status=unavailable" \
 #     is the assertion: R3 holds if nothing above failed.
 check "end-to-end completed without session-storage" "0" "$fail"
 
+# --- every sort is bytewise: no bare `sort` in shipped scripts (PLUG-191) ---
+SORT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+check "no bare sort in shipped scripts" "" "$(find "$SORT_ROOT/scripts" "$SORT_ROOT/hooks" -name '*.sh' ! -path '*/test/*' -exec grep -n -H -E '(\| |\$\(|^[[:space:]]+)sort( |$|\))' {} + 2>/dev/null | grep -v -E ':[0-9]+:[[:space:]]*#' | sed "s|^$SORT_ROOT/||" | cut -d: -f1,2 | tr '\n' ' ')"
+
 report port

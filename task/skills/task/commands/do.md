@@ -58,6 +58,25 @@ When the current or next step is `implementation` — or `tests`, if substantial
 enter planning mode (`EnterPlanMode`) first, without asking; present the plan, get approval
 via `ExitPlanMode`, then write the code.
 
+**The `context` step starts with the register, before any reading** (PLUG-190). A task built against
+something the user said in another task gets reverted, and nobody reads thirty task files to find it:
+
+```
+<PLUGIN_ROOT>/scripts/context-gather.sh <tasksDir> <prefix> <id> [--words "w1 w2"] [--docs DIR]
+```
+
+It prints, with `file:line`, the user's own words that share the task's words, related tasks (rejected ones
+flagged: a rejection is a decision), dependencies with their status (another tracker's id is "state unknown":
+never guess it), and rule lines from `docs/`. About 1k tokens; read it yourself, then open only the lines that
+matter. The choices, cheapest first:
+- **Cut or noisy** ("… N more", "extract cut"): rerun with the narrower `--words` it suggests, or your own.
+- **A free-text topic** instead of an id works the same (`context-gather.sh … "nightly export"`).
+- **The project marks the user's words differently** (a quote style, "per <name>:"): pass `--marker` (repeatable).
+- **Still too much to read in place**: hand the extract and the lines to open to a subagent (`Explore`) and ask
+  for a cited brief. Worth it only then; the hand-off loses detail, and a whole-register read by an agent
+  measured ~110k tokens.
+Then the step's own definition (docs, code touched) as usual. Record what bears on the task; quote the user verbatim.
+
 Use subagents when the work is big enough to pay for them: exploration during assessment or
 architecture, parallel research on independent questions, `skilled-developer` for a
 well-defined sub-task, `test-architect` for the tests step. Not for a single file read.
@@ -78,7 +97,8 @@ in work order: in-progress, approved, proposed, then priority, then id), and a `
 
 1. `set-status.sh <tasksDir> <prefix> <epic-id> in-progress` and read the epic file. Its Goal, Scope, Out
    of Scope and Success Criteria constrain every sub-task.
-2. Show the dashboard (below).
+2. Show the dashboard (below). When resuming after a context reset, run `/task health <epic>` first
+   (`commands/health.md`): a stale or already-done sub-task at the queue head is worked twice otherwise.
 3. **Planning.** Work the epic's own workflow rows *before* `implementation`, the same way as a task's
    (**Work the step**). Its `subtasks` step is **Kickoff** below when the epic has no sub-tasks yet. Rows
    already `done` are left alone.

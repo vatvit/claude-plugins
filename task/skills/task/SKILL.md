@@ -1,8 +1,8 @@
 ---
 name: task
-description: Use for task management when user references task IDs (TASK-001, DOCS-004), creates/lists/shows tasks, updates task status, works on tasks, works on or finishes a whole epic ("work on the epic", "finish the epic"), tags tasks or filters them by tag ("tag this task", "tagged", "list tasks with tag performance", "filter by tag", "review the backlog for a tag", "tag the backlog"), lists tasks by when they were created ("created column", "sort by created", "oldest tasks first"), summarises the backlog ("backlog digest", "what is each task about"), shares task ids across clones and machines through git ("task ids clash between machines", "duplicate task id", "sync task ids through git", "idSource git", "set up the task-ids branch", "switch task ids back to local"), renumbers a task ("renumber a task", "change a task's id", "two tasks with the same id"), says who a task is for in a team ("assignee", "assign a task to a person", "who is this task for", "my tasks", "unassigned tasks", "turn on assignees"), checks workflows, or invokes /task. Also invoke automatically when creating tech debt tickets, subtasks, or any task management during work. Manages task files for planning and tracking project work (storage location configurable per project).
+description: Use for task management when user references task IDs (TASK-001, DOCS-004), creates/lists/shows tasks, updates task status, works on tasks, works on or finishes a whole epic ("work on the epic", "finish the epic"), gathers what the register already says before work starts ("gather context for the task", "what did the user say about", "related and rejected tasks"), checks whether an epic's register is still true ("epic health", "stale tasks", "is the register up to date", "where are we on the epic", "what waits on me"), tags tasks or filters them by tag ("tag this task", "tagged", "list tasks with tag performance", "filter by tag", "review the backlog for a tag", "tag the backlog"), lists tasks by when they were created ("created column", "sort by created", "oldest tasks first"), summarises the backlog ("backlog digest", "what is each task about"), shares task ids across clones and machines through git ("task ids clash between machines", "duplicate task id", "sync task ids through git", "idSource git", "set up the task-ids branch", "switch task ids back to local"), renumbers a task ("renumber a task", "change a task's id", "two tasks with the same id"), says who a task is for in a team ("assignee", "assign a task to a person", "who is this task for", "my tasks", "unassigned tasks", "turn on assignees"), checks workflows, or invokes /task. Also invoke automatically when creating tech debt tickets, subtasks, or any task management during work. Manages task files for planning and tracking project work (storage location configurable per project).
 version: 1.5.0
-argument-hint: <create|list|show|do|finish|status|assign|workflow> [args]
+argument-hint: <create|list|show|do|finish|status|health|assign|workflow> [args]
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion
@@ -83,6 +83,7 @@ never from a pasted absolute path.
 | `do` | `commands/do.md` |
 | `finish` | `commands/finish.md` |
 | `status` | `commands/status.md` |
+| `health` | `commands/health.md` — also run it unasked after a context reset, before "where are we", before planning an epic |
 | `assign` | `commands/assign.md` |
 | `workflow` | `commands/workflow.md` |
 

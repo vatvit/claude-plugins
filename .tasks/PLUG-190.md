@@ -1,6 +1,6 @@
 ---
 title: "task — a context-collector agent for the context step: the user's own words on the topic, verbatim from every task, the binding rules in docs, related and rejected tasks, dependencies — a cited brief"
-status: approved
+status: completed
 type: feature
 priority: medium
 tags: ["task-plugin"]
@@ -14,17 +14,17 @@ created: 2026-12-14 21:00
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | the field report; the decision's three points |
+| 2 | requirements | skipped | the Decision section |
+| 3 | assessment | done | read-tasks records give titles, tags, deps; bodies are grep work |
+| 4 | poc | skipped | measured instead |
+| 5 | domain-lens | skipped | no new terms |
+| 6 | architecture | done | one script, one awk pass; no agent by default |
+| 7 | tests | done | context.test.sh, 29 cases; budget mutated red |
+| 8 | subtasks | skipped | one change |
+| 9 | implementation | done | task 1.8.0 |
+| 10 | tech-debt | skipped | config keys for markers/docs deferred: flags cover it |
+| 11 | reflection | done | do.md Work the step, scripts.md, task CLAUDE.md |
 
 ## Why
 
@@ -81,3 +81,26 @@ topic when the extract is truncated.
 
 **Acceptance gets a number.** A brief for one task stays under about 15k tokens in total, measured on this
 repo's own backlog. The ~110k figure is the baseline it is measured against.
+
+## Implementation
+
+- `context-gather.sh <tasksDir> <prefix> <id|topic>`: read-only, params as data. Words from the task's title and
+  tags (or the topic, or `--words`), stop words dropped, at most 8. Sections, each with `file:line`: the user's
+  words (a marker line holding the words; `--marker` replaces the defaults), related tasks (shared words or tags, or
+  a mention of the task; rejected flagged as a decision), dependencies (`deps:`/`depends-on:` and ids on a wait line;
+  another tracker's id is "state unknown"), rule lines in `docs/` (`--docs`). Per-section `--max` and a whole
+  `--budget` (12000 bytes), each saying what it cut and suggesting narrower `--words`.
+- Cyrillic (Russian, Ukrainian) is case-folded by byte pairs, since `LC_ALL=C` tolower is ASCII only; word length
+  counts characters.
+- The `context` step: `commands/do.md` (*Work the step*) names the script first, then the alternatives cheapest
+  first (narrow, topic, markers, a subagent only when the extract is still too big). The step definitions belong to
+  each project's or user's workflow, so the plugin's rule lives in `do.md`.
+- **Measured on this repo's backlog (191 tasks):** extract 0.3–3.7 KB, median 2 KB, at most ~1k tokens, 0.2 s each.
+  Baseline: ~110k tokens per agent run. Target: under 15k.
+- Not done: config keys for markers and the docs root. The flags cover it; add keys if a project wants them fixed.
+- Tests: `context.test.sh` (29). Green on the host, under `LC_ALL=C`, and in the task-test container (busybox
+  found two portability bugs: a byte range in a regex bracket and an escaped bracket in a bracket expression).
+
+## Current State
+
+Completed 2026-12-15 (task 1.8.0).

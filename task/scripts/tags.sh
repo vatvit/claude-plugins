@@ -80,7 +80,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 case "$ACTION" in
     list)
-        all_tags | awk -F'\t' '{ c[$2]++ } END { for (t in c) print t "\t" c[t] }' | sort
+        all_tags | awk -F'\t' '{ c[$2]++ } END { for (t in c) print t "\t" c[t] }' | csort
         exit 0 ;;
     candidates)
         TAG=$(norm_tag "${1:?$USAGE}") || exit 1
@@ -161,7 +161,7 @@ done
 
 if [ "$ACTION" = "add" ] && [ "$NEW" -eq 0 ]; then
     all_tags | cut -f2 > "$WORK/known"
-    unknown=$(awk 'NR == FNR { k[$0] = 1; next } $0 != "" && !($0 in k)' "$WORK/known" "$WORK/want" | sort -u)
+    unknown=$(awk 'NR == FNR { k[$0] = 1; next } $0 != "" && !($0 in k)' "$WORK/known" "$WORK/want" | csort -u)
     if [ -n "$unknown" ]; then
         echo "ERROR: not a tag in use yet (add --new only with the user's OK):" >&2
         printf '%s\n' "$unknown" | sed 's/^/  /' >&2

@@ -155,7 +155,7 @@ numbered_files() {
         printf '%s\t%s\n' "$((10#$n))" "$b"
     done
 }
-dups=$(numbered_files | sort -k1,1n -k2,2 | awk -F'\t' '($1 "") == prev { line = line " " $2; c++; next }
+dups=$(numbered_files | csort -k1,1n -k2,2 | awk -F'\t' '($1 "") == prev { line = line " " $2; c++; next }
         { if (c) print line; prev = ($1 ""); line = $2; c = 0 } END { if (c) print line }')
 [ -z "$dups" ] || printf '%s\n' "$dups" | while IFS= read -r l; do
     echo "WARNING: one number, several files: $l. Keep one, move the others with renumber.sh (references/renumber.md)." >&2; done

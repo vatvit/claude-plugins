@@ -136,7 +136,10 @@ constraints, not preferences — a plugin that breaks them breaks on someone's m
 - **Sort bytewise: `LC_ALL=C sort`, through one helper per plugin.** A bare `sort` follows the user's
   `LC_COLLATE` (`a` before `B` under `uk_UA.UTF-8`, after it under `C`), so its order in a stamp, digest or
   generated listing differs per machine. musl collates bytewise, so only a host run with a UTF-8 locale can
-  catch it. Found in docs-manager 2.2.2 (PLUG-185); the other plugins are PLUG-191.
+  catch it; each plugin's suite therefore also greps its shipped scripts for a bare `sort`. Found in docs-manager
+  2.2.2 (PLUG-185), applied to every plugin in PLUG-191. awk's string `<` is the same trap: macOS awk
+  compares by `LC_COLLATE`, so an awk that orders strings runs with `LC_COLLATE=C` and the user's `LC_CTYPE`
+  kept (task's `ccoll`); found in task's list renderer, whose `sort=created` and tag groups were wrong on the host.
 - **Never bake an absolute path into a value that gets committed.** A digest, cache key or stamp
   containing a checkout path computes differently on every machine, so it always mismatches and the
   check it guards becomes noise people learn to ignore.

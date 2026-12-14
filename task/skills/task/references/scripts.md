@@ -18,7 +18,8 @@ is what each is *for*, and the guarantees that are not obvious from the usage li
 | `session-active.sh <tasksDir> <prefix> <action> [id]` | the session's `active-tasks` list. The id may be a number, a full id or an epic-name; the list stores full ids only, and an entry that is not one is dropped alone on read, never the whole list. No storage helper configured → `status=unavailable`, exit 0. |
 | `resolve-epic.sh <tasksDir> <prefix> <epic-ref>` | epic-name **or** id → epic metadata, same format as `resolve-task.sh`. Exit 1 = not found or not an epic. |
 | `update-epic-index.sh <tasksDir> <prefix>` | rebuilds `_epic-index.json`. Idempotent, diff-guarded. |
-| `epic-dashboard.sh <tasksDir> <prefix> <epic-ref>` | epic + every sub-task (by `epic:` field) in work order + the `queue` still to work + a recommendation, as JSON. |
+| `epic-dashboard.sh <tasksDir> <prefix> <epic-ref> [--mode status\|health]` | epic + every sub-task (by `epic:` field) in work order + the `queue` still to work + a recommendation, as JSON. `--mode health` adds the `health` leads (`stale`, `waits_user`, `waits_external`, `maybe_done`, `maybe_duplicate`) for `/task health` (`commands/health.md`); options in the script header. |
+| `context-gather.sh <tasksDir> <prefix> <id\|topic> [--words "…"] [--docs DIR]… [--marker ERE]… [--max N] [--budget BYTES]` | read-only extract for the `context` step: the user's quoted words, related and rejected tasks, dependencies with status, rule lines in the docs, each with `file:line`; keeps its own byte budget and says when it cut (`commands/do.md`, *Work the step*). |
 | `id-source.sh <project-dir> git\|local\|sync\|status` | switches the project to the git id source (creates or adopts the counter branch, edits the config, never commits) / back to local (claims pending ids first, writes `nextId` back, deletes the clone cache, leaves the branch) / claims the ids allocated offline (pending) / shows source, counter, cache. `id-git.sh` is its sourced library, shared with `allocate-id.sh` and `resolve-config.sh` (`id-sources.md`). |
 | `assign.sh <project-dir> <id> [who\|me\|_] [--claim] \| --me <id> \| --mode off\|unassigned\|self` | a task's `assignee` (refused while the mode is off; `--claim` only takes an unassigned task and prints `claim=claimed\|mine\|other`) / the user's own id, kept outside version control and HOME / the project's `assignees` mode. `resolve-config.sh` prints `assignees=` and `me=`, which `list-tasks.sh` takes as `--assignees=` and `--me=` (`commands/assign.md`). |
 | `renumber.sh <project-dir> <OLD-ID> [--update <ID>...]` | moves a task to a new id from `allocate-id.sh` (content, `created:`, artifacts, own mentions, `renumbered-from:`); rewrites only the `--update` tasks and prints every other mention as `ref=<ID>:<line>` (`renumber.md`). |
@@ -62,6 +63,8 @@ nothing changed, so an unchanged file keeps its mtime.
 
 ```
 bash scripts/test/epic-dashboard.test.sh   # epic membership, work order, epic-name resolution
+bash scripts/test/health.test.sh           # --mode health: the five leads, options, outside git
+bash scripts/test/context.test.sh          # context-gather.sh: sections, narrowing, budget, UTF-8, read-only
 bash scripts/test/list-tasks.test.sh       # every documented /task list shape
 bash scripts/test/status-session.test.sh   # status writes, cascade, active-tasks
 bash scripts/test/tags.test.sh             # tags decoding, tags= filter, group=tags, tags.sh

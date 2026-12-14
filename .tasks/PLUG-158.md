@@ -1,6 +1,6 @@
 ---
 title: "crew copy apply drops a mode-only change (chmod +x) as \"already there\""
-status: completed-progress
+status: completed
 type: bugfix
 priority: medium
 tags: [crew-plugin]

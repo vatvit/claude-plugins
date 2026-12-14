@@ -64,6 +64,18 @@ contains "row shows the date only" "2026-01-15" "$out"
 lacks    "row hides the time" "09:30" "$out"
 check "ids in file order by default" "TST-001 TST-002 TST-003 TST-004 TST-005" \
   "$(printf '%s\n' "$out" | sed 1d | awk '{printf "%s%s", (NR>1?" ":""), $1}')"
+# The renderer sorts with awk's string `<`, which BSD awk compares by LC_COLLATE: the order must not
+# follow the user's locale (PLUG-191). Skipped where no locale collates differently from C (musl).
+UTF=""
+for l in en_US.UTF-8 uk_UA.UTF-8 C.UTF-8 en_US.utf8; do
+    [ "$(printf 'a\nB\n' | LC_ALL=$l sort 2>/dev/null | head -1)" = "a" ] && { UTF="$l"; break; }
+done
+if [ -n "$UTF" ]; then
+    check "sort=created: the same order under C and $UTF" \
+      "$(LC_ALL=C bash "$SC/list-tasks.sh" "$L" TST sort=created)" "$(LC_ALL=$UTF bash "$SC/list-tasks.sh" "$L" TST sort=created)"
+else
+    echo "  skip sort=created under a UTF-8 locale: none here collates differently from C"
+fi
 out=$(bash "$SC/list-tasks.sh" "$L" TST sort=created)
 check "sort=created: oldest first, undated last by id" "TST-003 TST-001 TST-004 TST-002 TST-005" \
   "$(printf '%s\n' "$out" | sed 1d | awk '{printf "%s%s", (NR>1?" ":""), $1}')"

@@ -1,6 +1,6 @@
 ---
 title: "task — a register health pass for an epic: stale in-progress, done but not closed, waiting on the user or on another team, duplicates; and a dated 'where we stand' summary"
-status: approved
+status: completed
 type: feature
 priority: medium
 tags: ["task-plugin"]
@@ -14,17 +14,17 @@ created: 2026-12-14 21:00
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | epic-dashboard.sh, read-tasks records, the field report |
+| 2 | requirements | skipped | the Decision section |
+| 3 | assessment | done | the dashboard already holds the members; git gives the ages |
+| 4 | poc | skipped | small |
+| 5 | domain-lens | skipped | no new terms |
+| 6 | architecture | done | --mode health in epic-dashboard.sh, one awk pass for the leads |
+| 7 | tests | done | health.test.sh, 25 cases; each rule mutated red |
+| 8 | subtasks | skipped | one change |
+| 9 | implementation | done | task 1.8.0 |
+| 10 | tech-debt | skipped | none |
+| 11 | reflection | done | commands/health.md, scripts.md, task CLAUDE.md |
 
 ## Why
 
@@ -77,3 +77,25 @@ the audit. That is the wrong home: it is generic to any project using the task p
 - **The plugin's users (Claude sessions) must know the tool exists and when to pick it.** The SKILL.md and the
   command doc say what `health` gives beside `status`, and when to run it: after a context reset, when asked
   "where are we", and before planning the next work.
+
+## Implementation
+
+- `epic-dashboard.sh … [--mode status|health]`, status the default and byte-identical (H1). Health adds a `health`
+  object for open members: `stale` (in-progress, unchanged in git for `--stale-days`, default 7), `waits_user` (the
+  newest line with a marker phrase; `--user-marker` replaces the defaults), `waits_external` (another tracker's id
+  beside a wait word; `--external` ERE, our own prefix never foreign), `maybe_done` (a commit naming the id newer
+  than the file's last change), `maybe_duplicate` (near-identical titles). Outside git, ages come from mtime and
+  `maybe_done` is empty. `TASK_NOW` stands in for the clock. Every param is data; a bad one is exit 2.
+- `_TASK_TEXT_AWK` in `lib.sh`: `esc` (the dashboard had two copies) and `cut` (UTF-8 safe, byte comparisons
+  because musl rejects a byte range in a regex bracket), shared with `context-gather.sh` (PLUG-190).
+- `/task health <epic>` (`commands/health.md`): when to run it unasked (after a context reset, before "where are we",
+  before planning), how to judge each lead (never act on the lead alone; statuses only as granted), and the dated
+  "Where we stand" section, at most one per day. The router, `do.md`'s epic flow, `scripts.md`, the READMEs and the
+  skill's trigger phrases name it.
+- Tests: `health.test.sh` (25), fixture repo with dated commits. The stale rule, the id boundary and the UTF-8 cut
+  were each broken once to see their checks go red. Green on the host and in the task-test container.
+- This repo has no epic with open members today, so the fixture is the only run.
+
+## Current State
+
+Completed 2026-12-15 (task 1.8.0).

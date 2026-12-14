@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Shared helpers for the task plugin's scripts. Source it, don't execute it.
 
+# csort [sort args...] -> sort, always bytewise. Every sort goes through it: a bare `sort` follows the user's
+# LC_COLLATE (and breaks ties by it even with -n), so the order differed between machines and accounts (PLUG-191).
+csort() { LC_ALL=C sort "$@"; }
+# ccoll <cmd> [args...] -> <cmd> with bytewise collation and the user's character type kept. For awk that
+# orders strings with `<` (list-render.awk's ssort): BSD awk compares them by LC_COLLATE, so the list order
+# followed the locale (PLUG-191), while LC_ALL=C would also turn UTF-8 titles into bytes and break the columns.
+ccoll() { LC_ALL='' LC_COLLATE=C LC_CTYPE="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}" "$@"; }
+
 # task_global_roots -> global (cross-project) storage roots, one per line,
 # most specific first. Claude Code sets CLAUDE_CONFIG_DIR when it runs under a
 # non-default account (e.g. ~/.claude-work); ~/.claude stays as the fallback so
@@ -191,6 +199,36 @@ task_kv() {
 #   json_quote(s)        -> s as a JSON string
 # Escapes go through a character loop, never gsub: busybox reads a backslash in a gsub
 # replacement differently (root CLAUDE.md, awk portability traps).
+# _TASK_TEXT_AWK -> awk functions for text a script prints: prepend to a program, as _TASK_JSON_AWK is.
+#   esc(s)      s as the inside of a JSON string: \ " and tab escaped. A character loop, not gsub: busybox
+#               reads a backslash in a gsub replacement differently from gawk and BSD awk.
+#   cut(s, n)   at most n bytes, never ending inside a UTF-8 character, with … when cut. Run the awk under
+#               LC_ALL=C so length, substr and the byte comparisons work on bytes on every awk. Bytes are
+#               compared as strings, never in a regex bracket: musl (busybox) rejects `[\200-\277]` outright.
+_TASK_TEXT_AWK='
+function esc(s,  o, c, i) {
+    o = ""
+    for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\" || c == "\"") o = o "\\"
+        if (c == "\t") c = "\\t"
+        o = o c
+    }
+    return o
+}
+function cut(s, n,  m, i, need, c) {
+    if (length(s) <= n) return s
+    s = substr(s, 1, n); m = length(s); i = m
+    while (i > 0 && substr(s, i, 1) >= "\200" && substr(s, i, 1) <= "\277") i--
+    if (i > 0) {
+        c = substr(s, i, 1)
+        need = (c >= "\360") ? 4 : (c >= "\340") ? 3 : (c >= "\300") ? 2 : 1
+        if (m - i + 1 < need) s = substr(s, 1, i - 1)
+    }
+    return s "\342\200\246"
+}
+'
+
 _TASK_JSON_AWK='
 function json_scope(s, proj,   off, i, rest, j) {
     if (proj == "") { JS = 1; JL = length(s); return 1 }

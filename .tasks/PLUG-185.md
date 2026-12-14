@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: diagram fingerprint sorts by locale — the same tree is fresh under C and stale under uk_UA"
-status: completed-progress
+status: completed
 type: bugfix
 priority: high
 tags: ["docs-manager-plugin"]

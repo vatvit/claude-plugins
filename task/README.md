@@ -22,6 +22,7 @@ Runtime-free: pure bash + awk, no dependencies, no network.
 /task finish [id]           Run every remaining workflow step to completion
                             (an epic, by id or name: every open sub-task, then the epic)
 /task status <id> [status]  Show or change status (cascades to the parent epic)
+/task health <epic>         Is the register still true: stale, done, duplicate, waiting on you or another team
 /task assign <id> [who]     Say who a task is for (opt-in, for teams)
 /task workflow              Show the project's workflow steps
 ```
@@ -97,6 +98,8 @@ the global `project-tasks/_workflow/` (same lookup). `/task workflow init` seeds
 
 ```
 bash scripts/test/epic-dashboard.test.sh   # epic membership, work order, epic-name resolution
+bash scripts/test/health.test.sh           # /task health leads (epic-dashboard.sh --mode health)
+bash scripts/test/context.test.sh          # context-gather.sh: the context step's extract
 bash scripts/test/list-tasks.test.sh       # every documented /task list shape
 bash scripts/test/status-session.test.sh   # status writes, epic cascade, active tasks
 bash scripts/test/tags.test.sh             # tags decoding, tags= filter, group=tags, tags.sh

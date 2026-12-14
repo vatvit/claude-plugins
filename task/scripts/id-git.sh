@@ -106,8 +106,8 @@ idgit_cache_save() {
     tmp="$f.tmp.$$"
     {
         printf 'nextId=%s\n' "$3"
-        for n in $(printf '%s\n' $4 | sort -n -u); do printf 'pending=%s\n' "$n"; done
-        for n in $(printf '%s\n' $5 | sort -n -u); do printf 'clash=%s\n' "$n"; done
+        for n in $(printf '%s\n' $4 | LC_ALL=C sort -n -u); do printf 'pending=%s\n' "$n"; done
+        for n in $(printf '%s\n' $5 | LC_ALL=C sort -n -u); do printf 'clash=%s\n' "$n"; done
     } > "$tmp" || return 1
     if cmp -s "$tmp" "$f"; then rm -f "$tmp"; else mv "$tmp" "$f"; fi
 }
@@ -299,7 +299,7 @@ idgit_local_only() {
     known=$(mktemp) || return 0
     for ref in $(idgit_git "$repo" for-each-ref --format='%(refname)' "refs/remotes/$remote/"); do
         idgit_git "$repo" ls-tree -r --name-only "$ref" -- "$rel" 2>/dev/null
-    done | sort -u > "$known"
+    done | LC_ALL=C sort -u > "$known"
     for f in "$td/$px-"*.md; do
         [ -f "$f" ] || continue
         n=$(basename "$f" .md); n="${n#"$px"-}"

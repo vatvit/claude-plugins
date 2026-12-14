@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 # Gather epic sub-task data for the Epic Dashboard and the epic work flow.
-# Usage: epic-dashboard.sh <tasksDir> <prefix> <epic-ref>
+# Usage: epic-dashboard.sh <tasksDir> <prefix> <epic-ref> [--mode status|health] [health options]
 #   epic-ref: number (10), full ID (TASK-010) or epic-name (auth)
+#   --mode status   (default) the output below, unchanged
+#   --mode health   the same, plus "health": leads for Claude to judge (PLUG-189), for open members only
+#       --stale-days N        in-progress and unchanged for N days or more is STALE (default 7)
+#       --user-marker TEXT    a phrase that marks a wait on the user, any case (repeatable; replaces the
+#                             defaults: "waits on the user", "needs a decision", "the user's call", ...); the last line wins
+#       --external ERE        another tracker's id (default [A-Z][A-Z0-9]*-[0-9]+; our own prefix excluded)
+#     "health":{"stale_days":N,"stale":[{"id","days"}],"waits_user":[{"id","days","line"}],
+#       "waits_external":[{"id","ref","line"}],"maybe_done":[{"id","commit"}],"maybe_duplicate":[{"ids":[a,b]}]}
+#     days: since the task file last changed (its last commit; now when it is uncommitted; its mtime
+#     outside git). maybe_done: a commit whose message names the id is newer than that. TASK_NOW
+#     (digits) stands in for the clock. Every value is data; an unknown option or mode is exit 2.
 # Output: JSON object with epic info + sub-task statuses + work queue + recommendation
 # {
 #   "id":"TASK-010","title":"...","status":"...","priority":"...",
@@ -29,8 +40,34 @@ set -euo pipefail
 TASKS_DIR="${1:?Usage: epic-dashboard.sh <tasksDir> <prefix> <epic-ref>}"
 PREFIX="${2:?}"
 EPIC_REF="${3:?}"
+shift 3
+
+MODE=status STALE_DAYS=7 EXTERNAL='[A-Z][A-Z0-9]*-[0-9]+' MARKERS=""
+usage_err() { echo "ERROR: $1" >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --mode)
+            case "${2:-}" in status|health) MODE="$2" ;; *) usage_err "--mode status|health" ;; esac; shift 2 ;;
+        --stale-days)
+            case "${2:-}" in ""|*[!0-9]*) usage_err "--stale-days takes a number of days" ;; esac
+            STALE_DAYS="$2"; shift 2 ;;
+        --user-marker)
+            [ -n "${2:-}" ] || usage_err "--user-marker takes a phrase"
+            MARKERS="${MARKERS}${2}
+"; shift 2 ;;
+        --external)
+            [ -n "${2:-}" ] || usage_err "--external takes an extended regular expression"
+            EXTERNAL="$2"; shift 2 ;;
+        *) usage_err "unknown option: $1" ;;
+    esac
+done
+# The pattern is data for awk's `~`, read through ENVIRON (no -v escape processing); a broken one is refused here.
+printf 'x\n' | EXT="$EXTERNAL" awk '{ n = ($0 ~ ENVIRON["EXT"]) }' >/dev/null 2>&1 \
+    || usage_err "--external is not a valid extended regular expression"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
 
 # --- Resolve the epic: id, number or name, one resolver for all three ---
 epic_out=$("$SCRIPT_DIR/resolve-epic.sh" "$TASKS_DIR" "$PREFIX" "$EPIC_REF") || exit 1
@@ -50,7 +87,7 @@ $epic_out
 EOF
 
 # JSON string escaping — one home for every string this script prints.
-json_escape() { printf %s "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+json_escape() { printf '%s\n' "$1" | awk "$_TASK_TEXT_AWK"'{ printf "%s", esc($0) }'; }
 
 # --- Goal: first non-empty line after ## Goal ---
 epic_goal=$(awk '
@@ -67,18 +104,7 @@ in_goal && /[^ \t]/ { print; exit }
 rows=""
 if [ -n "$epic_name" ]; then
     rows=$("$SCRIPT_DIR/read-tasks.sh" "$TASKS_DIR" "$PREFIX" --all --records \
-      | awk -F'\t' -v ename="$epic_name" -v self="$FULL_ID" '
-        # A character loop, not gsub: busybox reads a backslash in a gsub
-        # replacement differently from gawk and BSD awk.
-        function esc(s,  o, c, i) {
-            o = ""
-            for (i = 1; i <= length(s); i++) {
-                c = substr(s, i, 1)
-                if (c == "\\" || c == "\"") o = o "\\"
-                o = o c
-            }
-            return o
-        }
+      | awk -F'\t' -v ename="$epic_name" -v self="$FULL_ID" "$_TASK_TEXT_AWK"'
         function flush(  r, p, n) {
             if (cur == "" || cur == self || ep != ename) return
             if (st == "") st = "proposed"
@@ -94,7 +120,7 @@ if [ -n "$epic_name" ]; then
           else if ($2 == "status") st = $3
           else if ($2 == "priority") pr = $3 }
         END { flush() }
-      ' | sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n || true)
+      ' | csort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n || true)
 fi
 
 subtasks_json="" queue_json="" recommend_id="" recommend_reason="" first_blocked=""
@@ -122,6 +148,98 @@ elif [ -z "$recommend_id" ] && [ -n "$subtasks_json" ]; then
     recommend_reason="all-done"
 fi
 
+# --- Health leads (--mode health, PLUG-189) ---
+# health_json -> the "health" object. Leads only: each is a reason for Claude to look, never a verdict.
+# Reads the open members from $rows, their files, and (in git) their last commit and the commits
+# naming them. One awk pass does every lead, so the rules live in one place.
+health_json() {
+    local w now sid st ti ct rank
+    w="$(mktemp -d)"
+    now="${TASK_NOW:-}"; case "$now" in ""|*[!0-9]*) now="$(date +%s)" ;; esac
+    local ingit=0
+    git -C "$TASKS_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 && ingit=1
+    : > "$w/members"
+    while IFS=$'\t' read -r rank _p _n sid ti st _pr; do
+        [ -n "$sid" ] || continue
+        case "$rank" in 1|2|3|4) ;; *) continue ;; esac
+        ct=""
+        if [ "$ingit" = 1 ]; then
+            if [ -z "$(git -C "$TASKS_DIR" status --porcelain -- "$sid.md" 2>/dev/null)" ]; then
+                ct="$(git -C "$TASKS_DIR" log -1 --format=%ct -- "$sid.md" 2>/dev/null || true)"
+            fi
+        else
+            ct="$(stat -c %Y "$TASKS_DIR/$sid.md" 2>/dev/null || stat -f %m "$TASKS_DIR/$sid.md" 2>/dev/null || true)"
+        fi
+        case "$ct" in ""|*[!0-9]*) ct="$now" ;; esac
+        printf '%s\t%s\t%s\t%s\t%s\n' "$sid" "$st" "$ct" "$TASKS_DIR/$sid.md" "$ti" >> "$w/members"
+    done <<EOF
+$rows
+EOF
+    if [ -n "$MARKERS" ]; then printf '%s' "$MARKERS" > "$w/markers"
+    else printf '%s\n' "waits on the user" "waiting on the user" "waiting for the user" \
+        "needs the user" "question for the user" "user to decide" "needs a decision" \
+        "the user's call" "the user's eye" "the user's approval" > "$w/markers"; fi
+    : > "$w/commits"
+    [ "$ingit" = 1 ] && git -C "$TASKS_DIR" log -F --grep="$PREFIX-" --format='%ct%x09%h%x09%s' > "$w/commits" 2>/dev/null || true
+    EXT="$EXTERNAL" LC_ALL=C awk -F'\t' -v now="$now" -v sd="$STALE_DAYS" -v own="$PREFIX-" \
+        -v mk="$w/markers" -v cm="$w/commits" "$_TASK_TEXT_AWK"'
+      function trim(s) { gsub(/^[ \t>*-]+|[ \t]+$/, "", s); return s }
+      # names <s> <id> -> 1 if <s> holds <id> as a whole id, not a prefix of a longer one
+      function names(s, id,  p, a, b) {
+          while ((p = index(s, id)) > 0) {
+              a = (p > 1) ? substr(s, p - 1, 1) : ""; b = substr(s, p + length(id), 1)
+              if (a !~ /[A-Za-z0-9]/ && b !~ /[0-9]/) return 1
+              s = substr(s, p + length(id))
+          }
+          return 0
+      }
+      function add(k, v) { L[k] = L[k] (L[k] == "" ? "" : ",") v }
+      BEGIN {
+          nm = 0; while ((getline l < mk) > 0) { l = tolower(trim(l)); if (l != "") M[++nm] = l }
+          nc = 0; while ((getline l < cm) > 0) { split(l, a, "\t"); nc++; CT[nc] = a[1]; CH[nc] = a[2]; CS[nc] = substr(l, length(a[1]) + length(a[2]) + 3) }
+          ext = ENVIRON["EXT"]
+          split("a an the as of to for and in on with by is be", sw, " "); for (k in sw) STOP[sw[k]] = 1
+      }
+      {
+          id = $1; st = $2; ct = $3 + 0; f = $4; days = int((now - ct) / 86400); if (days < 0) days = 0
+          if (st == "in-progress" && days >= sd + 0) add("stale", "{\"id\":\"" id "\",\"days\":" days "}")
+          fm = 0; ln = 0; wu = ""; we = ""; wr = ""
+          while ((getline l < f) > 0) {
+              ln++
+              if (ln == 1 && l == "---") { fm = 1; continue }
+              if (fm) { if (l == "---") fm = 0; continue }
+              low = tolower(l)
+              for (k = 1; k <= nm; k++) if (index(low, M[k])) { wu = trim(l); break }   # the newest (last) line wins
+              if (we == "" && low ~ /block|wait|depend|until|pending/) {
+                  s = l
+                  while (match(s, ext)) {
+                      r = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+                      if (RLENGTH == 0) break
+                      if (index(r, own) != 1) { we = trim(l); wr = r; break }
+                  }
+              }
+          }
+          close(f)
+          if (wu != "") add("waits_user", "{\"id\":\"" id "\",\"days\":" days ",\"line\":\"" esc(cut(wu, 200)) "\"}")
+          if (we != "") add("waits_external", "{\"id\":\"" id "\",\"ref\":\"" esc(wr) "\",\"line\":\"" esc(cut(we, 200)) "\"}")
+          for (k = 1; k <= nc; k++) if (CT[k] + 0 > ct && names(CS[k], id)) {
+              add("maybe_done", "{\"id\":\"" id "\",\"commit\":\"" CH[k] "\"}"); break }
+          n++; ID[n] = id; t = tolower($5); gsub(/[^a-z0-9]+/, " ", t)
+          W[n] = ""; nw = split(t, ws, " ")
+          for (k = 1; k <= nw; k++) if (!(ws[k] in STOP) && index(" " W[n] " ", " " ws[k] " ") == 0) W[n] = W[n] " " ws[k]
+      }
+      END {
+          for (i = 1; i < n; i++) for (j = i + 1; j <= n; j++) {
+              ni = split(W[i], A, " "); nj = split(W[j], B, " "); if (ni < 2 || nj < 2) continue
+              both = 0; for (k = 1; k <= ni; k++) if (index(W[j] " ", " " A[k] " ")) both++
+              if (both / (ni + nj - both) >= 0.8) add("maybe_duplicate", "{\"ids\":[\"" ID[i] "\",\"" ID[j] "\"]}")
+          }
+          printf "{\"stale_days\":%d,\"stale\":[%s],\"waits_user\":[%s],\"waits_external\":[%s],\"maybe_done\":[%s],\"maybe_duplicate\":[%s]}", \
+              sd, L["stale"], L["waits_user"], L["waits_external"], L["maybe_done"], L["maybe_duplicate"]
+      }' "$w/members"
+    rm -rf "$w"
+}
+
 # --- Output JSON ---
 printf '{"id":"%s","title":"%s","status":"%s"' "$FULL_ID" "$(json_escape "$epic_title")" "$epic_status"
 [ -n "$epic_priority" ] && printf ',"priority":"%s"' "$epic_priority"
@@ -130,4 +248,5 @@ printf '{"id":"%s","title":"%s","status":"%s"' "$FULL_ID" "$(json_escape "$epic_
 printf ',"subtasks":[%s],"queue":[%s]' "$subtasks_json" "$queue_json"
 [ -n "$recommend_id" ] && printf ',"recommend":"%s"' "$recommend_id"
 [ -n "$recommend_reason" ] && printf ',"recommend_reason":"%s"' "$recommend_reason"
+[ "$MODE" = health ] && printf ',"health":%s' "$(health_json)"
 printf '}\n'

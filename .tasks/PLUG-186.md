@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: links' anchor check slugs non-ASCII symbols unlike GitHub (→, ≥, ❌ headings reported broken)"
-status: completed-progress
+status: completed
 type: bugfix
 priority: medium
 tags: ["docs-manager-plugin"]

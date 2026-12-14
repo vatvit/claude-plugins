@@ -61,10 +61,14 @@ Optional tags label tasks across epics, and the list filters and groups by them;
 review the backlog to apply a tag, from a short digest instead of every file.
 Teams can opt in to assignees: the list then shows your tasks and the unassigned ones first, and
 `/task do` takes an unassigned task for you.
+Before work starts, the `context` step reads a short extract of what the register already says: the
+user's own words on the topic, related and rejected tasks, dependencies. `/task health` checks that an
+epic's statuses still tell the truth.
 
 ```
 /task create <title>   /task list [filters]   /task show <id>
 /task do <id>          /task finish [id]      /task status <id> [status]   /task workflow
+/task health <epic>
 /task assign <id> [who]
 ```
 
