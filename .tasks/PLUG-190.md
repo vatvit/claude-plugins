@@ -1,6 +1,6 @@
 ---
 title: "task — a context-collector agent for the context step: the user's own words on the topic, verbatim from every task, the binding rules in docs, related and rejected tasks, dependencies — a cited brief"
-status: proposed
+status: approved
 type: feature
 priority: medium
 tags: ["task-plugin"]
@@ -57,3 +57,27 @@ the task plugin.
 
 - A consumer measured the cost: one audit-sized run read about 30 task files, used about 110k subagent tokens and took
   about 4 minutes. A brief per task should be far smaller. Measure it.
+
+## Decision (2026-12-14, agreed with the user)
+
+The measured ~110k tokens per run is not acceptable. Most of it went on an agent reading about 30 whole task
+files, and nearly everything it needed can be found with grep. The approach:
+
+1. **A script gathers.** `context-gather.sh <id|topic>` (name to be decided) prints a short extract with
+   `file:line`:
+   - the user's verbatim quotes, by the configured markers, that contain the topic's words;
+   - the titles and statuses of related and rejected tasks;
+   - the status of each dependency;
+   - rule lines from the docs.
+   It is read-only, and its params are data.
+2. **No agent by default.** The main session reads the extract (a few KB) itself: cheaper, and nothing is lost
+   in a hand-off. The agent is optional, for when the extract is too big to read in place.
+3. **The script keeps its own budget.** It truncates and says so ("N more hits, narrow the topic: …"), never
+   drops anything silently.
+
+**The plugin's users (Claude sessions) must know the tools and the alternative paths.** The `context` step
+and SKILL.md name the script first. They say when the optional agent is worth its cost, and how to narrow the
+topic when the extract is truncated.
+
+**Acceptance gets a number.** A brief for one task stays under about 15k tokens in total, measured on this
+repo's own backlog. The ~110k figure is the baseline it is measured against.

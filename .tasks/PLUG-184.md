@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: docs.sh move — move/rename docs and rewrite every reference (links, project-root paths in code, agent memory)"
-status: proposed
+status: approved
 type: feature
 priority: medium
 tags: ["docs-manager-plugin"]
@@ -57,3 +57,18 @@ project had to write its own mover to act on the advice.
 ## Current State
 
 Proposed.
+
+## Assessment note (2026-12-14)
+
+Most of the mechanics already exist in `survey.sh` for `onboard`: `move_file` (`git mv` when tracked),
+`moved_to` / `moved_from` (a batch of moves, folders too), `rewrite_links` (re-relativises a moved doc's own
+links and the links to it, through the one parser `md_link_dests`) and `report_mentions`. So `move` is mostly
+that machinery exposed for moves inside the docs tree. It is a refactor into a shared helper, not a second copy.
+
+What a script should **not** do silently:
+- Rewriting path mentions in code and in non-markdown files: onboard deliberately **reports** them (`REVIEW:`)
+  instead of editing, because substring matching is safe for a report and unsafe for an edit. Keep that default;
+  a rewrite at most opt-in, bounded matches only.
+- Agent memory outside the project: outside the project root, so report it; never write there by default.
+
+Re-check this at the start of the work (`context`/`assessment`), against the code as it is then.

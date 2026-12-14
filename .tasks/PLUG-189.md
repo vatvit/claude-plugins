@@ -1,6 +1,6 @@
 ---
 title: "task — a register health pass for an epic: stale in-progress, done but not closed, waiting on the user or on another team, duplicates; and a dated 'where we stand' summary"
-status: proposed
+status: approved
 type: feature
 priority: medium
 tags: ["task-plugin"]
@@ -67,3 +67,13 @@ the audit. That is the wrong home: it is generic to any project using the task p
 - The consumer's lint caught `| grep -q` under `pipefail` in the first draft. Avoid that pattern.
 - The status rule stands: Claude changes a status only where the user granted it. The health pass reports, and the
   grant decides whether Claude applies.
+
+## Decision (2026-12-14, agreed with the user)
+
+- **No new script: a mode of the dashboard.** `epic-dashboard.sh <tasksDir> <prefix> <epic> [--mode status|health]`.
+  `status` stays the default, so every existing caller is unchanged. `health` reuses the same epic resolver and
+  member read, and adds the leads (STALE, WAITS ON USER, WAITS ON EXTERNAL, MAYBE DONE, MAYBE DUPLICATE) to the
+  JSON. The precedent is `list-tasks.sh` (`list | summary | digest`). DRY: one reader of an epic, never two.
+- **The plugin's users (Claude sessions) must know the tool exists and when to pick it.** The SKILL.md and the
+  command doc say what `health` gives beside `status`, and when to run it: after a context reset, when asked
+  "where are we", and before planning the next work.

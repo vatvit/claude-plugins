@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: docs.sh split — move headings out of an oversized doc into parts, re-pointing every anchor"
-status: proposed
+status: approved
 type: feature
 priority: medium
 tags: ["docs-manager-plugin"]
@@ -43,3 +43,20 @@ Sibling of PLUG-184 (`docs.sh move`), which moves whole files; this moves headin
 - New anchors are computed by slugging each output (de-dup suffixes included) and mapping by line provenance;
   every reference to a moved anchor is re-pointed, relative to the referrer or as a project-root path.
 - `--dry-run`; `--skip <path>` for a peer's uncommitted file; never overwrites an existing part.
+
+## Assessment note (2026-12-14)
+
+What is mechanical, and so a script's job:
+- an outline of the heading tree with sizes;
+- cutting a heading's subtree into `x/<part>.md` and shifting its levels;
+- computing the new anchors through `md_anchors`, the one slug, de-dup suffixes included;
+- re-pointing every `file#anchor` reference through `doc_link_records`, which gives line and fragment;
+- writing the parts list into the hub.
+
+What is judgement, and so Claude's job, given to the script as a plan:
+- which headings move, and what the parts are called;
+- the hub's intro text;
+- each new folder card's description.
+That split is already the task's design (`--outline` to plan, a plan file to execute, `--dry-run`).
+
+It depends on PLUG-184's shared move and link-rewrite helper. Re-check at the start of the work.

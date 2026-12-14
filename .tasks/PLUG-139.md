@@ -1,6 +1,6 @@
 ---
 title: "Skill size warnings: find what the warning measures, fix it only where it pays"
-status: proposed
+status: approved
 type: refactor
 priority: medium
 tags: ["quality", "task-plugin", "crew-plugin", "docs-manager-plugin", "kickoff-plugin"]

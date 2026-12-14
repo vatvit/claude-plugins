@@ -1,6 +1,6 @@
 ---
 title: "Bytewise sort in every plugin: audit the bare `sort`s that feed a committed or compared value"
-status: proposed
+status: approved
 type: refactor
 priority: medium
 tags: ["quality", "task-plugin", "crew-plugin", "delay-plugin", "kickoff-plugin", "remote-docs-plugin"]

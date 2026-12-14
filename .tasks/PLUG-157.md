@@ -1,6 +1,6 @@
 ---
 title: "crew (committer=each-session): a file holding two sessions' lines can't be landed by either without a workaround"
-status: proposed
+status: approved
 type: feature
 priority: medium
 tags: [crew-plugin]
@@ -50,3 +50,10 @@ A shared file with several sessions' lines can be landed by one of them, or by t
 ## Acceptance
 
 - The scenario above lands in one step by the holder or the coordinator, with both sessions' lines in the commit.
+
+## Decision (2026-12-14, agreed with the user)
+
+- **The coordinator may land any touched path**, whoever touched it. This alone unblocks the scenario.
+- **`apply` records a touch** for the session that ran it, because a crew command can do that. A plain `cp`
+  cannot be seen reliably: the hook sees only the Bash command line.
+- **A handoff does not move the touch.** It is not needed once the two rules above hold.
