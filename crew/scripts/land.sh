@@ -232,7 +232,8 @@ land_main() {
             # the coordinator lands a holder's hand-off; anyone else must not land a peer's held file
             [ -z "$h" ] || [ "$h" = "$me" ] || [ "$me" = "$coord" ] || { echo "  refused  $p — held by $h"; bad=1; continue; }
         fi
-        if [ "$mode" = each-session ]; then
+        # the coordinator may land any touched path: a file with two sessions' lines must land in one step (PLUG-157)
+        if [ "$mode" = each-session ] && [ "$me" != "$coord" ]; then
             c="$(claimants "$p")"
             case ",$c," in ",,"|*",$me,"*) ;; *) echo "  refused  $p — touched by $c, not you (committer=each-session)"; bad=1 ;; esac
         fi

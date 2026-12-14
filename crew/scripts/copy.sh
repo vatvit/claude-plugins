@@ -218,6 +218,8 @@ copy_apply() { # <me> <dir> [path...]
             conflict) echo "  refused  $f — changed in the tree and in the copy, and they clash"; bad=1 ;;
             same|keep) same=$((same + 1)) ;;
         esac
+        # the copy's change is already in the tree, uncommitted: still ours to land (PLUG-157)
+        [ "$r" = same ] && [ -n "$(git -C "$ROOT" status --porcelain -- "$f")" ] && echo "$f" >> "$w/there"
     done <<EOF
 $(copy_changes "$dir")
 EOF
@@ -253,8 +255,8 @@ EOF
         undo_writes "$w"
         echo "apply: REFUSED — the tree is back as it was."; return 1
     fi
-    if [ -f "$w/written" ]; then
-        local -a done_paths=(); while IFS= read -r f; do done_paths+=("$f"); done < "$w/written"
+    if [ -f "$w/written" ] || [ -f "$w/there" ]; then
+        local -a done_paths=(); while IFS= read -r f; do done_paths+=("$f"); done < <(cat "$w/written" "$w/there" 2>/dev/null)
         claim_add "$me" "${done_paths[@]}"
     fi
     echo "apply: $taken taken, $merged merged, $same already there — landed in the shared tree; hand off: msg handoff"

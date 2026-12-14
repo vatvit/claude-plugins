@@ -156,6 +156,14 @@ out="$(crew_as s3 "$R" land --msg-file "$TMP/msg" -- d.txt)"; rc=$?
 check "each-session: a peer's path is refused" 1 "$rc"
 out="$(crew_as s2 "$R" land --msg-file "$TMP/msg" -- d.txt)"; rc=$?
 check "each-session: own path lands" 0 "$rc"
+# PLUG-157: a file with two sessions' lines, touched by s2, held by s3 whose line came in without a touch
+edit "$R" s2 two.txt "s2 line"; printf 's3 line\n' >> "$R/two.txt"; crew_as s3 "$R" hold two.txt >/dev/null
+out="$(crew_as s3 "$R" land --msg-file "$TMP/msg" -- two.txt)"; rc=$?
+check "each-session: the holder that never touched it is still refused" 1 "$rc"
+out="$(crew_as s1 "$R" land --msg-file "$TMP/msg" -- two.txt)"; rc=$?
+check "each-session: the coordinator lands any touched path" 0 "$rc$([ "$rc" = 0 ] || printf ': %s' "$out")"
+check "…both sessions' lines in the commit" "s2 line|s3 line" "$(git -C "$R" show HEAD:two.txt | paste -sd'|' -)"
+crew_as s3 "$R" release two.txt --sha "$(git -C "$R" rev-parse --short HEAD)" >/dev/null 2>&1
 rm -f "$R/.crew.json"
 
 echo "-- prepush"

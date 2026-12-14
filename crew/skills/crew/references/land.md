@@ -9,7 +9,8 @@ land --msg-file F -- <path...>      # one task per commit, task id in the messag
 `land` refuses, and commits nothing, if any listed path:
 - is not dirty;
 - is held by another session (the coordinator may land a holder's hand-off);
-- or, under `each-session`, was touched only by another session.
+- or, under `each-session`, was touched only by another session. The coordinator is exempt: it may land any
+  touched path, so a file holding several sessions' lines lands in one step (PLUG-157).
 
 It then:
 - prints every dirty path it leaves behind, with its owner, for the coordinator to check;
@@ -22,7 +23,7 @@ It then:
 |-------------|--------------|
 | `human-approved` (default) | nobody: `land` runs every check, then prints the exact `git add` / `git commit` for the user to run or approve |
 | `coordinator` | only the coordinator; workers hand off (`msg handoff`) |
-| `each-session` | anyone, but only paths that they touched |
+| `each-session` | anyone, but only paths that they touched; the coordinator, any touched path |
 
 The mode is the user's choice for the project: ask them when `status` says it is not decided, and
 set only what they said.

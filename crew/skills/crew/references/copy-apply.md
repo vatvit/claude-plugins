@@ -22,7 +22,8 @@ its `treeSetup` step is printed for you to run there ([trees.md](trees.md)); the
   includes adds and deletes.
 - **merged**: a peer changed the file too, in different lines, so a clean three-way merge
   (`git merge-file`) goes in.
-- **already there**: the tree already has exactly that content.
+- **already there**: the tree already has exactly that content and exec bit. A change of the bit
+  alone is taken.
 - **refused**: both sides changed the same lines, or one side deleted the file while the other
   changed it, or the file is binary, or it is held by another session, or it is an unheld hot
   spot. Nothing lands and the tree is left byte-identical.
@@ -43,7 +44,8 @@ The summary line reads `apply: N taken, M merged, K already there`.
   writes. If it fails, every write is undone. Run the formatter in the copy first, so that the
   check passes.
 - Each file apply overwrites is snapshotted first (when snapshots are installed), and the landed
-  paths are claimed for you in `status`.
+  paths are claimed for you in `status`, and so are uncommitted paths that were already there, since
+  the copy's change is yours to land even when it reached the tree another way (PLUG-157).
 - A copy is a detached git worktree in `.worktrees/` at the repo root: no branch, its own private
   index, the repo's objects shared. The first copy adds `/.worktrees/` to `.gitignore` unless
   something already ignores it; that change is left uncommitted for you to commit or keep. Edits

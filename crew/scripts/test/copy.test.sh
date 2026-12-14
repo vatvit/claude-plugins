@@ -262,6 +262,19 @@ crew_as s2 "$R" copy rebase "$K" >/dev/null
 check "rebase keeps a mode-only change" - "$(xbit "$K/run.sh")"
 out="$(crew_as s2 "$R" apply "$K")"
 check "…and apply then lands it" - "$(xbit "$R/run.sh")"
+
+echo "-- apply claims a path whose change is already in the tree (PLUG-157)"
+git -C "$R" add -A && git -C "$R" commit -q -m pre157
+newk kc1
+printf 'same line\n' > "$K/shared.txt"; printf 'same line\n' > "$R/shared.txt"     # it reached the tree by cp
+: > "$R/.git/crew/claims"
+out="$(crew_as s2 "$R" apply "$K")"
+check "…reported as already there" yes "$(contains "1 already there" "$out")"
+check "…and claimed by the session that applied" yes "$(contains "s2 (you): shared.txt" "$(crew_as s2 "$R" status)")"
+git -C "$R" add shared.txt && git -C "$R" commit -q -m shared; : > "$R/.git/crew/claims"
+crew_as s2 "$R" apply "$K" >/dev/null
+check "…but a path already committed is not claimed" "" "$(cat "$R/.git/crew/claims")"
+git -C "$R" rm -q shared.txt && git -C "$R" commit -q -m unshared
 git -C "$R" add -A && git -C "$R" commit -q -m mode3
 newk km6
 chmod +x "$K/run.sh"
