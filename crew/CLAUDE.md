@@ -57,6 +57,13 @@ crew/
   the tree nor a commit since its base has (`copy_verdicts`, the one test for `remove`, `status` and
   `end`; PLUG-109: comparing with the tree alone kept every landed copy the tree changed again since).
   Tests make worktrees only in their `mktemp -d` fixtures.
+- **The exec bit travels with a copy's change (PLUG-158).** `apply` and `rebase` compare content with
+  `resolve3` and the bit with one 3-way rule (`x_want`: the copy's bit when the copy changed it against its
+  base, else the tree's), and set it with `set_x` after every write, because `cp` onto an existing file keeps
+  the target's mode. A change that touches only the mode is `mode`: counted as taken, never "already there",
+  and `undo_writes` puts the old bit back. `copy_verdicts` and `copy_landed_in` compare the bit too, so
+  `copy remove` refuses a copy whose only change is an unlanded `chmod`. Before this, a night run failed with exit 126 on a script whose
+  `chmod +x` apply had dropped.
 - **Task worktrees are the user's choice (PLUG-066).** `tree` (project layer only) is `shared` until
   the user says `worktrees`; `tree_policy_note` reports it undecided, beside `git_policy_note`.
   Under `shared`, `$STATE/tree-allow` holds the user's per-task exceptions. `crew_wt_add` is the

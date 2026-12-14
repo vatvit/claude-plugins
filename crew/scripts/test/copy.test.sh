@@ -224,4 +224,57 @@ check "…the lock is still there" yes "$([ -e "$LOCK" ] && echo yes || echo no)
 check "…nothing written" "locked a" "$(cat "$R/lk.txt")"
 rm -f "$LOCK" "$R/.crew.json"
 
+echo "-- the exec bit is part of the change (PLUG-158)"
+xbit() { [ -x "$1" ] && echo x || echo -; }
+printf '#!/bin/sh\necho hi\n' > "$R/run.sh"; printf '#!/bin/sh\n' > "$R/tool.sh"; chmod +x "$R/tool.sh"
+git -C "$R" add -A && git -C "$R" commit -q -m scripts
+newk km1
+chmod +x "$K/run.sh"                                      # a mode-only change: content untouched
+out="$(crew_as s2 "$R" apply "$K")"; rc=$?
+check "mode-only: apply succeeds" 0 "$rc"
+check "…carries the exec bit" x "$(xbit "$R/run.sh")"
+check "…reported as a change, not as already there" yes "$(contains "1 taken, 0 merged, 0 already there" "$out")"
+out="$(crew_as s2 "$R" apply "$K")"
+check "…re-apply: now already there" yes "$(contains "0 taken, 0 merged, 1 already there" "$out")"
+git -C "$R" add -A && git -C "$R" commit -q -m mode
+newk km2
+chmod -x "$K/tool.sh"; printf '#!/bin/sh\nset -e\n' > "$K/tool.sh"           # content and mode: -x
+printf '#!/bin/sh\necho new\n' > "$K/fresh.sh"; chmod +x "$K/fresh.sh"         # a new executable
+crew_as s2 "$R" apply "$K" >/dev/null
+check "content + mode change: the bit is dropped as in the copy" - "$(xbit "$R/tool.sh")"
+check "a new executable file lands executable" x "$(xbit "$R/fresh.sh")"
+git -C "$R" add -A && git -C "$R" commit -q -m mode2
+newk km3
+chmod +x "$R/m.txt"; git -C "$R" add -A && git -C "$R" commit -q -m peer-mode   # a peer sets +x on the branch
+printf 'c3\n' > "$K/other.txt"
+out="$(crew_as s2 "$R" apply "$K")"
+check "a mode the copy did not change is left as the tree has it" x "$(xbit "$R/m.txt")"
+git -C "$R" add -A && git -C "$R" commit -q -m other
+newk km4
+printf 'x\n' > "$K/b.sh"; chmod +x "$K/b.sh"
+printf 'peer\n' > "$R/unrelated.txt"; git -C "$R" add -A && git -C "$R" commit -q -m move-head
+crew_as s2 "$R" copy rebase "$K" >/dev/null
+check "rebase keeps a new file's exec bit" x "$(xbit "$K/b.sh")"
+newk km5
+chmod -x "$K/run.sh"
+printf 'peer2\n' > "$R/unrelated.txt"; git -C "$R" add -A && git -C "$R" commit -q -m move-head2
+crew_as s2 "$R" copy rebase "$K" >/dev/null
+check "rebase keeps a mode-only change" - "$(xbit "$K/run.sh")"
+out="$(crew_as s2 "$R" apply "$K")"
+check "…and apply then lands it" - "$(xbit "$R/run.sh")"
+git -C "$R" add -A && git -C "$R" commit -q -m mode3
+newk km6
+chmod +x "$K/run.sh"
+printf '{"landCheck":"sh check.sh"}' > "$R/.crew.json"
+out="$(FAIL=1 crew_as s2 "$R" apply "$K")"; rc=$?
+check "failing landCheck after a mode-only change: refused" 1 "$rc"
+check "…the bit is put back" - "$(xbit "$R/run.sh")"
+rm -f "$R/.crew.json"
+out="$(crew_as s2 "$R" copy remove "$K" 2>&1)"; rc=$?
+check "remove refuses a copy whose only change is an unlanded exec bit" 1 "$rc"
+check "…the copy is still there" yes "$([ -d "$K" ] && echo yes || echo no)"
+crew_as s2 "$R" apply "$K" >/dev/null; git -C "$R" add -A && git -C "$R" commit -q -m mode4
+out="$(crew_as s2 "$R" copy remove "$K" 2>&1)"; rc=$?
+check "…once it landed in a commit, remove accepts it" 0 "$rc$([ "$rc" = 0 ] || printf ': %s' "$out")"
+
 finish

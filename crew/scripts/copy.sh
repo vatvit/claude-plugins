@@ -40,6 +40,13 @@ copy_changes() {
 
 # blob_at <commit> <path> <out> — the path's content at commit into out; returns 1 when absent
 blob_at() { git -C "$ROOT" cat-file -e "$1:$2" 2>/dev/null || return 1; git -C "$ROOT" cat-file blob "$1:$2" > "$3"; }
+# The exec bit is part of a change (PLUG-158): content alone said "already there" for a `chmod +x`, and
+# `cp` onto an existing file keeps the target's mode. One 3-way rule, used by apply and rebase:
+# the result gets the copy's bit when the copy changed it against its base, else the tree's.
+x_at() { case "$(git -C "$ROOT" ls-tree "$1" -- "$2" 2>/dev/null)" in 100755*) echo 1 ;; *) echo 0 ;; esac; }
+x_of() { if [ -n "$1" ] && [ -x "$1" ]; then echo 1; else echo 0; fi; }
+x_want() { if [ "$1" != "$2" ]; then echo "$1"; else echo "$3"; fi; }   # <copy> <base> <tree>
+set_x() { if [ "$2" = 1 ]; then chmod +x "$1"; else chmod -x "$1"; fi; }  # <file> <0|1>
 
 same_file() { # <a|""> <b|""> — "" means absent
     [ -z "$1" ] && [ -z "$2" ] && return 0
@@ -89,19 +96,20 @@ copy_verdicts() {
     while IFS= read -r f; do
         [ -n "$f" ] || continue
         [ -e "$1/$f" ] && c="$1/$f" || c=""
-        if same_file "$c" "$( [ -e "$ROOT/$f" ] && echo "$ROOT/$f")"; then printf '%s\ttree\n' "$f"
+        if same_file "$c" "$( [ -e "$ROOT/$f" ] && echo "$ROOT/$f")" && { [ -z "$c" ] || [ "$(x_of "$c")" = "$(x_of "$ROOT/$f")" ]; }; then printf '%s\ttree\n' "$f"
         else printf '%s\t%s\n' "$f" "$(copy_landed_in "$base" "$f" "$c")"; fi
     done <<EOF
 $(copy_changes "$1")
 EOF
 }
 # copy_landed_in <base> <path> <copy file|""> — short sha of the oldest commit in base..HEAD whose <path>
-# is the copy's version ("" = deleted), or nothing
+# is the copy's version ("" = deleted), exec bit included (PLUG-158), or nothing
 copy_landed_in() {
     local want="" sha
     [ -z "$3" ] || want="$(git -C "$ROOT" hash-object --path="$2" -- "$3")" || return 0
     for sha in $(git -C "$ROOT" rev-list --reverse "$1..HEAD" -- "$2"); do
         [ "$(git -C "$ROOT" rev-parse -q --verify "$sha:$2" 2>/dev/null)" = "$want" ] \
+            && { [ -z "$3" ] || [ "$(x_at "$sha" "$2")" = "$(x_of "$3")" ]; } \
             && { git -C "$ROOT" rev-parse --short "$sha"; return 0; }
     done
     return 0
@@ -148,6 +156,7 @@ copy_rebase() { # <dir> [path...] — the paths are --ours: conflicts already re
         blob_at "$old" "$f" "$d/b" && b="$d/b" || b=""
         blob_at "$new" "$f" "$d/t" && t="$d/t" || t=""
         r="$(resolve3 "$t" "$b" "$c" "$d/out")"; echo "$r" > "$d/r"
+        [ -n "$c" ] && x_want "$(x_of "$c")" "$(x_at "$old" "$f")" "$(x_at "$new" "$f")" > "$d/x"
         if [ "$r" = conflict ]; then
             for p in "$@"; do [ "$p" = "$f" ] && r=ours; done
             if [ "$r" = ours ]; then echo ours > "$d/r"; kept="$kept|$f|"; else echo "copy: rebase conflict in $f" >&2; bad=1; clash="$clash $(printf %q "$f")"; fi
@@ -166,10 +175,11 @@ EOF
             take|same) [ -f "$d/c" ] && { mkdir -p "$(dirname "$dir/$f")"; cp "$d/c" "$dir/$f"; } ;;
             merged)    mkdir -p "$(dirname "$dir/$f")"; cp "$d/out" "$dir/$f" ;;
             delete)    rm -f "$dir/$f" ;;
-            ours)      if [ -f "$d/c" ]; then mkdir -p "$(dirname "$dir/$f")"; cp "$d/c" "$dir/$f"; else rm -f "$dir/$f"; fi
+            ours)      if [ -f "$d/c" ]; then mkdir -p "$(dirname "$dir/$f")"; cp "$d/c" "$dir/$f"; x_of "$d/c" > "$d/x"; else rm -f "$dir/$f"; fi
                        echo "copy: --ours: $f — the copy's version kept" ;;
             keep)      : ;;
         esac
+        [ -f "$dir/$f" ] && [ -f "$d/x" ] && set_x "$dir/$f" "$(cat "$d/x")"
     done
     for p in "$@"; do case "$kept" in *"|$p|"*) ;; *) echo "copy: --ours: $p — no conflict there, rebased as usual" ;; esac; done
     crew_wt_write_meta "$dir" "$new" "$(crew_wt_meta "$dir" made)" "$(crew_wt_meta "$dir" by)"
@@ -197,7 +207,13 @@ copy_apply() { # <me> <dir> [path...]
         [ -e "$dir/$f" ] && c="$dir/$f" || c=""
         blob_at "$base" "$f" "$d/b" && b="$d/b" || b=""
         [ -e "$ROOT/$f" ] && { cp "$ROOT/$f" "$d/t"; t="$d/t"; } || t=""
-        r="$(resolve3 "$t" "$b" "$c" "$d/out")"; echo "$r" > "$d/r"
+        r="$(resolve3 "$t" "$b" "$c" "$d/out")"
+        if [ -n "$c" ]; then
+            x_of "$( [ -e "$ROOT/$f" ] && echo "$ROOT/$f")" > "$d/tx"
+            x_want "$(x_of "$c")" "$(x_at "$base" "$f")" "$(cat "$d/tx")" > "$d/x"
+            case "$r" in same|keep) [ -n "$t" ] && [ "$(cat "$d/x")" != "$(cat "$d/tx")" ] && r=mode ;; esac
+        fi
+        echo "$r" > "$d/r"
         case "$r" in
             conflict) echo "  refused  $f — changed in the tree and in the copy, and they clash"; bad=1 ;;
             same|keep) same=$((same + 1)) ;;
@@ -223,7 +239,9 @@ EOF
             take)   cp "$d/out" "$ROOT/$f"; taken=$((taken + 1)) ;;
             merged) cp "$d/out" "$ROOT/$f"; merged=$((merged + 1)) ;;
             delete) rm -f "$ROOT/$f"; taken=$((taken + 1)) ;;
+            mode)   taken=$((taken + 1)) ;;                    # content already there, only the bit differs
         esac
+        [ "$r" != delete ] && [ -f "$d/x" ] && set_x "$ROOT/$f" "$(cat "$d/x")"
         echo "$f" >> "$w/written"; [ "$r" = delete ] || landed+=("$f")
     done
     chk="$(cfg landCheck)"
@@ -247,7 +265,7 @@ undo_writes() { # <workdir> — put back every file written so far
     for d in "$1"/*; do
         [ -f "$d/path" ] || continue; f="$(cat "$d/path")"
         grep -qxF -- "$f" "$1/written" || continue
-        if [ -f "$d/t" ]; then cp "$d/t" "$ROOT/$f"; else rm -f "$ROOT/$f"; fi
+        if [ -f "$d/t" ]; then cp "$d/t" "$ROOT/$f"; [ -f "$d/tx" ] && set_x "$ROOT/$f" "$(cat "$d/tx")"; else rm -f "$ROOT/$f"; fi
     done
 }
 
