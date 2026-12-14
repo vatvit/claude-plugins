@@ -1,6 +1,6 @@
 ---
 title: "Remove the process-lifecycle plugin: no consumer; keep the lessons in docs, the code under a git tag"
-status: in-progress
+status: completed
 type: refactor
 priority: medium
 tags: ["process-lifecycle-plugin"]
@@ -53,11 +53,11 @@ running process-lifecycle. What another consumer would look like is unknown. Dec
 
 ## Current State
 
-Implemented, not committed (waits for the user).
-- Tag `process-lifecycle-0.15.0` (annotated, local, not pushed) on fea3bd9.
+Completed. Committed in 1f7bf0a and pushed with the tag `process-lifecycle-0.15.0`.
+- Tag `process-lifecycle-0.15.0` (annotated, pushed) on fea3bd9.
 - `docs/process/removed.md` written; vision, hand-over, prototype and diagram removed; indexes regenerated.
 - `process-lifecycle/`, its marketplace entry, CLAUDE.md row/tree line/trigger vocabulary, README row and section removed.
 - PLUG-179 rejected. `sandbox/` deleted (untracked); the `sandbox/` line in `.gitignore` stays, it is generic.
 - Checks: check-descriptions.sh ok (8 plugins); docs.sh: no broken links (two NO CARD on guide PDFs predate this);
   no `process-lifecycle` outside `.tasks/` and the record; the tag shows the plugin and docs.
-Next: commit, then push the branch and the tag, on the user's word.
+Next: nothing.
