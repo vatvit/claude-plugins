@@ -227,7 +227,10 @@ forget because neither is exercised by any test.
 2. `.claude-plugin/marketplace.json` — sync that plugin's `description` and `version`
    (identical text in both files)
 3. `<plugin>/skills/<name>/SKILL.md` — add trigger phrases to `description:`, or the new
-   capability is unreachable no matter how good it is
+   capability is unreachable no matter how good it is. **At most 1200 characters, on one line:** the
+   session's skill listing cuts a longer one (between 1257 and 1266 when measured), and the phrases after
+   the cut never reach the model. So a new phrase replaces a weaker one: drop near-synonyms and command
+   names the body covers, keep the plugin's owned vocabulary below, most distinctive first (PLUG-139)
 4. The plugin's section in the root `README.md`, when the capability is worth a line there. It
    carries no versions, so a bump alone never touches it
 5. The plugin README's `## Upgrading` section, when the release needs anything in a project that
@@ -239,7 +242,8 @@ forget because neither is exercised by any test.
 the plugin is for, in a sentence or two. The `/plugin` screen prints it in full, and when each
 release added its feature to the text, five of seven grew to 800–2600 characters (PLUG-137). A new
 capability goes to the README (step 4) and the trigger phrases (step 3), not here. Before a
-release, run `bash scripts/check-descriptions.sh`: it fails on a description over the limit, on
+release, run `bash scripts/check-descriptions.sh`: it fails on a description over the limit, on a skill
+description over 1200 characters, on
 any plugin whose `plugin.json` and `marketplace.json` disagree on description or version, on a README
 with no `## Upgrading` section, and on a major release with no entry there (step 5).
 

@@ -70,6 +70,17 @@ run "$T/f"
 [ "$code" -eq 2 ] && ok "no marketplace.json is an error" || bad "no marketplace.json: $code $out"
 
 # The repo itself.
+# --- Skill descriptions (PLUG-139): the session's skill listing cuts one past ~1260 characters --------
+skill() { mkdir -p "$1/p1/skills/s"; printf -- '---\nname: s\ndescription: %s\n---\n\n# s\n' "$2" > "$1/p1/skills/s/SKILL.md"; }
+fixture "$T/s" "$S" 1.0.0 "$S" 1.0.0
+SK=""; i=0; while [ $i -lt 1200 ]; do SK="${SK}—"; i=$((i + 1)); done
+skill "$T/s" "$SK"; run "$T/s"
+[ "$code" -eq 0 ] && ok "SK1 a skill description of 1200 characters passes" || bad "SK1: $code $out"
+skill "$T/s" "${SK}x"; run "$T/s"
+[ "$code" -eq 1 ] && echo "$out" | grep -q 'FAIL p1: skill s description is 1201 characters (max 1200' && ok "SK2 1201 characters fails, names plugin and skill" || bad "SK2: $code $out"
+printf -- '---\nname: s\ndescription: >\n  folded\n---\n' > "$T/s/p1/skills/s/SKILL.md"; run "$T/s"
+[ "$code" -eq 1 ] && echo "$out" | grep -q 'FAIL p1: skill s description is not on one line' && ok "SK3 a block-scalar description is refused, not miscounted" || bad "SK3: $code $out"
+
 run "$D/../.."
 [ "$code" -eq 0 ] && ok "this repo passes" || bad "this repo: $out"
 

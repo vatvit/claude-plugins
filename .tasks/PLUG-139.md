@@ -1,6 +1,6 @@
 ---
 title: "Skill size warnings: find what the warning measures, fix it only where it pays"
-status: approved
+status: completed
 type: refactor
 priority: medium
 tags: ["quality", "task-plugin", "crew-plugin", "docs-manager-plugin", "kickoff-plugin"]
@@ -11,17 +11,17 @@ created: 2026-11-13 18:02
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | the listing cut, measured 2026-12-14 |
+| 2 | requirements | skipped | the Unblocked decision |
+| 3 | assessment | done | five skills over: remote-docs 2682, docs-manager 2579, crew 2041, task 1567, kickoff 1268 |
+| 4 | poc | skipped | none needed |
+| 5 | domain-lens | skipped | no new terms |
+| 6 | architecture | done | option 1 (tighten); a split not needed: all fit under 1200 |
+| 7 | tests | done | check-descriptions SK1-SK3; routing spot-check 28/28 |
+| 8 | subtasks | skipped | one change |
+| 9 | implementation | done | task 1.8.1, crew 2.8.2, kickoff 0.12.2, remote-docs 1.4.2, docs-manager 2.2.3 |
+| 10 | tech-debt | skipped | none |
+| 11 | reflection | done | root CLAUDE.md step 3 and the release check |
 
 ## Description
 
@@ -120,3 +120,22 @@ artifact.
 
 Decided with the user: back to `proposed`; aim for each description under ~1200 characters with the most distinctive
 triggers first. Option 2 (split) stays open for docs-manager and remote-docs, which are over twice the limit.
+
+## Implementation
+
+- Option 1 only: every skill description is now under 1200 characters (task 1045, kickoff 1044, docs-manager 1164,
+  crew 1174, remote-docs 1196). Kept: the purpose sentence and every phrase root CLAUDE.md lists as the plugin's own
+  vocabulary, most distinctive first. Dropped: near-synonyms and command names the SKILL body already covers. A
+  split (option 2) was not needed: docs-manager and remote-docs fit after the synonyms went.
+- `scripts/check-descriptions.sh` fails on a skill description over 1200 characters (counted as characters) or not
+  on one line (a `>` block scalar would be miscounted). Tests SK1-SK3; this repo passes.
+- Root CLAUDE.md *Changing an Existing Plugin* step 3: the limit, and that a new phrase replaces a weaker one.
+- Activation spot-check: a fresh agent given only the new descriptions routed 28 utterances, most of them phrases
+  that were dropped (SVG export, scaffold, slot memory, tree merge, unread crew mail, REMOTE CHANGED, pack the cards,
+  renumber, tagged), 28/28 to the right skill, and a plain "new Google Sheet" request to the built-in skill.
+  A proxy, not Claude Code's own matcher: if a phrase stops activating in use, add it back in place of a weaker one.
+- Body size was not the problem (the hypothesis held: the listing cuts descriptions), so no body moved.
+
+## Current State
+
+Completed 2026-12-15.

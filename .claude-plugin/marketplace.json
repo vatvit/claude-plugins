@@ -8,7 +8,7 @@
       "name": "task",
       "source": "./task",
       "description": "Markdown task management: task files with a built-in workflow table, epics, tags and ID allocation that is safe across parallel sessions. Pure bash + awk.",
-      "version": "1.8.0"
+      "version": "1.8.1"
     },
     {
       "name": "session-storage",
@@ -20,13 +20,13 @@
       "name": "docs-manager",
       "source": "./docs-manager",
       "description": "Docs as a product: auto-generated _index.md navigation, link and anchor checks, text-source diagrams with staleness tracking, and a catalogue of external reference docs.",
-      "version": "2.2.2"
+      "version": "2.2.3"
     },
     {
       "name": "remote-docs",
       "source": "./remote-docs",
       "description": "Google Drive and Claude Artifacts in your docs: cards that say what each file holds and where to look, a purpose per folder that says where Claude may read, write or keep decisions, and guarded writes. Works alone or with docs-manager.",
-      "version": "1.4.1"
+      "version": "1.4.2"
     },
     {
       "name": "task-roadmap",
@@ -44,13 +44,13 @@
       "name": "crew",
       "source": "./crew",
       "description": "Run several Claude Code sessions on one working tree and branch without lost edits: coordinator/worker playbook, task ownership, hand-offs, file holds, a slot queue and guard hooks.",
-      "version": "2.8.1"
+      "version": "2.8.2"
     },
     {
       "name": "kickoff",
       "source": "./kickoff",
       "description": "Kick off a new or existing project with a branching questionnaire, then turn the answers into a charter, a quality level with its checks, and the project's CLAUDE.md.",
-      "version": "0.12.1"
+      "version": "0.12.2"
     }
   ]
 }

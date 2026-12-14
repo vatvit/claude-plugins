@@ -1,7 +1,7 @@
 {
   "name": "crew",
   "description": "Run several Claude Code sessions on one working tree and branch without lost edits: coordinator/worker playbook, task ownership, hand-offs, file holds, a slot queue and guard hooks.",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "author": {
     "name": "Vat",
     "url": "https://github.com/vatvit"

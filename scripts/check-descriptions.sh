@@ -3,6 +3,9 @@
 #   - its description is at most MAX characters: a pitch, not a changelog;
 #   - <plugin>/.claude-plugin/plugin.json and .claude-plugin/marketplace.json carry the
 #     identical description and version;
+#   - each of its skills' `description:` is at most SKILL_MAX characters, on one line: the session's skill
+#     listing cuts a longer one (seen between 1257 and 1266), and the triggers after the cut never reach
+#     the model (PLUG-139);
 #   - its README has an `## Upgrading` section, and a major release (X.0.0, X >= 2) has its
 #     `### X.0.0` entry there: what a project must do after updating (PLUG-150).
 # Repo tooling, not a plugin: no plugin sources it.
@@ -10,6 +13,7 @@
 set -uo pipefail
 
 MAX=250
+SKILL_MAX=1200
 ROOT="${1:-$(cd "$(dirname "$0")/.." && pwd -P)}"
 MARKET="$ROOT/.claude-plugin/marketplace.json"
 [ -f "$MARKET" ] || { echo "check-descriptions: no $MARKET" >&2; exit 2; }
@@ -72,6 +76,14 @@ while IFS=$'\t' read -r name src ver desc; do
   pdesc="$(pj_field "$pj" description)"; pver="$(pj_field "$pj" version)"
   [ "$pdesc" = "$desc" ] || fail "$name" "plugin.json description differs from marketplace.json"
   [ "$pver" = "$ver" ] || fail "$name" "version: plugin.json $pver, marketplace.json $ver"
+  for sk in "$ROOT/${src#./}"/skills/*/SKILL.md; do
+    [ -f "$sk" ] || continue
+    sn="$(basename "$(dirname "$sk")")"
+    sd="$(awk '/^---$/ { if (++f == 2) exit; next } f == 1 && /^description:/ { sub(/^description:[ \t]*/, ""); print; exit }' "$sk")"
+    case "$sd" in ""|">"*|"|"*) fail "$name" "skill $sn description is not on one line"; continue ;; esac
+    sl="$(chars "$sd")"
+    [ "$sl" -le "$SKILL_MAX" ] || fail "$name" "skill $sn description is $sl characters (max $SKILL_MAX: the listing cuts the rest)"
+  done
   readme="$ROOT/${src#./}/README.md"
   if [ ! -f "$readme" ]; then fail "$name" "no ${src#./}/README.md"; continue; fi
   upgrading_entry "$readme" "$ver"; u=$?
@@ -84,5 +96,5 @@ $rows
 EOF
 
 [ "$n" -gt 0 ] || { echo "check-descriptions: no plugins read from $MARKET" >&2; exit 2; }
-[ "$rc" -eq 0 ] && echo "descriptions ok: $n plugins, each at most $MAX characters and in sync, Upgrading notes present"
+[ "$rc" -eq 0 ] && echo "descriptions ok: $n plugins, each at most $MAX characters and in sync, skill descriptions at most $SKILL_MAX, Upgrading notes present"
 exit "$rc"
