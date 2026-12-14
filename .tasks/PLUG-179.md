@@ -1,6 +1,6 @@
 ---
 title: "process-lifecycle: a hand-over protocol between teams — a package, its version, sending, a receipt, the sender's register of outgoing"
-status: proposed
+status: rejected
 priority: high
 tags: ["process-lifecycle-plugin"]
 created: 2026-12-08 09:56
@@ -72,3 +72,10 @@ it (an inbox); whether two teams' definitions are checked against each other by 
 ## Depends on
 
 - PLUG-178 (the two-team split it came from).
+
+## Rejected (2026-12-14)
+
+Rejected with the user. A process cannot be imposed on another team, and two teams' processes can differ
+completely, so a hand-over that needs both teams to run process-lifecycle (Proposed 1, 3, 6) has no
+consumer. The plugin itself was removed in PLUG-188. The one-sided core agreed here, and the "contract
+between teams, tool from one team" framing, are kept in `docs/process/removed.md`.

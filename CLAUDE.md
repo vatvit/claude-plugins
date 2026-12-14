@@ -41,7 +41,6 @@ claude-plugins/
 ├── delay/                     ← plugin
 ├── crew/                      ← plugin
 ├── kickoff/                   ← plugin
-├── process-lifecycle/         ← plugin
 ├── .tasks/                    ← this repo's own task files (NOT a plugin)
 ├── docs/                      ← this repo's own docs (NOT a plugin): README picture, user guides + PDF build (docs/guides/building.md)
 ├── scripts/                   ← repo tooling (release checks), NOT a plugin; no plugin sources it
@@ -68,7 +67,6 @@ marketplace, and treat `tasks` / `.tasks` as reserved directory names.
 | delay | `delay/` | Queue approved per-project jobs (autotests) for the user's run window; user-started runner wakes the Mac, runs them in docker, unloads itself |
 | crew | `crew/` | Several Claude sessions on one working tree and branch: coordinator/worker playbook, identity, status by owner, hand-offs, guard hooks |
 | kickoff | `kickoff/` | New-project questionnaire: branching questions with options and defaults, answers recorded in the project, charter generated from them |
-| process-lifecycle | `process-lifecycle/` | Any process as a definition Claude can drive: a graph of question/action/approval nodes, call/map sub-processes, each step on the L0 human … L4 script ladder; lint, show, and runs that resume from a log |
 
 ## Shell Conventions
 
@@ -250,12 +248,7 @@ tonight / run at night / wake* and says *job*, never *task*, crew owns *crew / c
 hand off / hold / hot spot / slot / stuck slot / land / copy / snapshot / inbox / mailbox / watchdog / progress report / adopt / import holds / end the crew / disband / working solo / crew active / crew task* and says *slot*, never *job* or *queue* alone,
 kickoff owns *kickoff / kick off / new project / start a project / bootstrap / questionnaire / charter /
 quality level / quality gate / existing project / close the gaps / e2e viewer / test viewer / replay a test / watch a test run /
-what to do next after kickoff / which tasks after kickoff*,
-process-lifecycle owns *describe a process / write down the process / process definition / sub-process /
-lint the process / show the process / approval coverage / automation ladder / which steps could be a script /
-run the process / process run / next step of the process / resume the process run /
-what waits for me in the processes / who is the process waiting for / redo a step of the process / stale process steps / keep the previous answer of the process step / another round of the process / choose where rework starts / ladder report / process telemetry / process library / company processes / team processes / full process id / send the process step to someone / request text for the process step / question text for the client in the process / exchange folder for process answers / process contacts*
-and says *step* or *node*, never *workflow* (task's) or *questionnaire* (kickoff's)
+what to do next after kickoff / which tasks after kickoff*
 (docs-manager says *extract the external document*, remote-docs *extract decisions*; delay says *run the tests later*; kickoff says *which tests to have* and *seeing* a run, delay *timing* it; crew says *assign tasks to sessions*, task says *assignee* / *assign a task to a person* /
 *my tasks*, PLUG-138).
 No plugin puts a bare *init* in its trigger phrases: that is the built-in `/init`. An explicit

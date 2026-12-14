@@ -51,12 +51,6 @@
       "source": "./kickoff",
       "description": "Kick off a new or existing project with a branching questionnaire, then turn the answers into a charter, a quality level with its checks, and the project's CLAUDE.md.",
       "version": "0.12.0"
-    },
-    {
-      "name": "process-lifecycle",
-      "source": "./process-lifecycle",
-      "description": "Write any process down as steps Claude can drive: a graph of questions, actions and approvals, nested into sub-processes, each step marked human, AI or script, so the algorithmic parts can become scripts.",
-      "version": "0.15.0"
     }
   ]
 }

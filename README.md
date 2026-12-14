@@ -40,7 +40,6 @@ any of them with two commands.
 | [docs-manager](docs-manager/) | Docs as a product: index pages, link checks, diagrams, catalogued reference files |
 | [remote-docs](remote-docs/) | Google Drive and Claude Artifacts in your docs: cards, folder purposes, guarded writes |
 | [kickoff](kickoff/) | One questionnaire to start every project, turned into a charter and a scaffold |
-| [process-lifecycle](process-lifecycle/) | Any process written down as steps Claude can drive, nested, each step human, AI or script |
 | [crew](crew/) | Several Claude sessions on one working tree and branch without lost edits |
 | [delay](delay/) | Queue slow test suites to run overnight in docker while the Mac sleeps |
 | [session-storage](session-storage/) | Key-value storage scoped to one Claude session, cleaned up automatically |
@@ -161,20 +160,6 @@ registry of dev ports. When the E2E tests run in a browser, it asks whether you 
 (each test's last result, a replay of a kept trace, run-and-watch one test) and gives the project the
 spec to build it.
 [More →](kickoff/README.md)
-
-### process-lifecycle
-
-**For:** writing a process down so Claude can drive it, and finding the steps that could become scripts.
-
-Ask Claude to *describe a process*. It is written as a definition file: a graph of steps, each saying
-what it needs, so the order is derived and inserting a step renumbers nothing. A step is a question, an
-action or an approval, or runs another process (`call`, or `map` once per item of a list). Every
-question and action is marked on the automation ladder, from `L0` human to `L4` script, and every AI
-step needs a human approval after it. `lint` checks a definition (a missing approval, a judgement hidden
-in a condition, a loop, a typo) and `show` prints its order with the sub-processes expanded. A run copies
-the definitions it uses and logs each answer, approval and result in the project, so any later session
-resumes it where it stopped.
-[More →](process-lifecycle/README.md)
 
 ### crew
 

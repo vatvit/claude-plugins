@@ -1,6 +1,6 @@
 ---
 title: Process lifecycle
-description: The process-lifecycle idea: its vision and agreed decisions, and the paper prototype it was tried on.
+description: The removed process-lifecycle plugin: why it went, the lessons and the cross-team ideas that outlive it.
 ---
 
 # process
@@ -11,7 +11,5 @@ description: The process-lifecycle idea: its vision and agreed decisions, and th
 - _(none)_
 
 ### Documents
-- [`hand-over.md`](hand-over.md) — Draft protocol for handing a versioned package from one team to another — sending, receipt, registers — over any transport; agreed points and proposals (PLUG-179).
-- [`prototype-plugin-release.md`](prototype-plugin-release.md) — The release of a plugin in this repo written by hand in a candidate process-lifecycle definition format, to test the model before any code. Format, derived order, and what the attempt revealed.
-- [`vision.md`](vision.md) — Draft vision of a future `process` plugin: any process described as steps that Claude drives, with nesting and a ladder from human to script. Agreed points and open questions.
+- [`removed.md`](removed.md) — Why the process-lifecycle plugin was removed (no consumer; a process cannot be imposed on another team), the lessons and ideas worth keeping, and how to get the code back (PLUG-188).
 <!-- AUTO-INDEX:END -->
