@@ -155,6 +155,36 @@ check "A4c link text and emphasis reduce to text" "no" "$(has "$out" "#see-the")
 check "A4d underscore and hyphen kept" "no" "$(has "$out" "#snake")"
 check "A4e only the wrong slug reported" "1" "$(echo "$out" | grep -c 'BROKEN ANCHOR')"
 
+# --- A4s: non-ASCII symbols drop like github-slugger: arrows, math, emoji, CJK punctuation (PLUG-186) ---
+# github-slugger keeps letters, marks, digits, `_`, `-` and spaces and drops every other character;
+# a leading symbol leaves its space behind as a leading `-` (no trim). Letters beyond ASCII stay.
+R=$(fresh a4s)
+doc "$R/a.md" <<'X'
+## Rain → the Wet State
+## The core rule — Signal ≥ Threshold
+### ❌ Reference only — the barred set
+## Привет — мир
+## 日本語、テスト（注）
+## Price: 5 € × 2 ½
+
+[1](#rain--the-wet-state)
+[2](#the-core-rule--signal--threshold)
+[3](#-reference-only--the-barred-set)
+[4](#привет--мир)
+[5](#日本語テスト注)
+[6](#price-5---2-)
+[7](#rain-→-the-wet-state)
+X
+out=$(links_out "$R")
+check "A4s-a arrow dropped" "no" "$(has "$out" "#rain--the")"
+check "A4s-b math symbol dropped" "no" "$(has "$out" "#the-core-rule")"
+check "A4s-c emoji dropped, leading hyphen kept" "no" "$(has "$out" "#-reference-only")"
+check "A4s-d Cyrillic letters kept" "no" "$(has "$out" "#привет")"
+check "A4s-e CJK letters kept, CJK and fullwidth punctuation dropped" "no" "$(has "$out" "#日本語")"
+check "A4s-f currency, ×, vulgar fraction dropped" "no" "$(has "$out" "#price")"
+check "A4s-g a slug that keeps the symbol is broken" "yes" "$(has "$out" "#rain-→-the-wet-state")"
+check "A4s-h only that one reported" "1" "$(echo "$out" | grep -c 'BROKEN ANCHOR')"
+
 # --- A5: explicit anchors count; headings inside code fences do not ---
 R=$(fresh a5)
 doc "$R/t.md" <<'X'

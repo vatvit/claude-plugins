@@ -133,6 +133,10 @@ constraints, not preferences — a plugin that breaks them breaks on someone's m
 - **File mtime: `stat -c %Y` first, then `stat -f %m`.** BSD `stat -c` fails cleanly, but busybox `stat -f`
   is filesystem status: it prints a screenful to stdout *and* fails, so a BSD-first `||` chain captures
   junk. Found in crew 1.2 (PLUG-045), where every docker watch check failed; `with_lock` had it latent.
+- **Sort bytewise: `LC_ALL=C sort`, through one helper per plugin.** A bare `sort` follows the user's
+  `LC_COLLATE` (`a` before `B` under `uk_UA.UTF-8`, after it under `C`), so its order in a stamp, digest or
+  generated listing differs per machine. musl collates bytewise, so only a host run with a UTF-8 locale can
+  catch it. Found in docs-manager 2.2.2 (PLUG-185); the other plugins are PLUG-191.
 - **Never bake an absolute path into a value that gets committed.** A digest, cache key or stamp
   containing a checkout path computes differently on every machine, so it always mismatches and the
   check it guards becomes noise people learn to ignore.

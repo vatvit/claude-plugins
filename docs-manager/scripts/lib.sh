@@ -12,9 +12,14 @@
 # Walking the docs tree
 # ---------------------------------------------------------------------------
 
+# csort [sort args...] -> sort, always bytewise. EVERY sort in this plugin goes through it: a bare `sort`
+# follows the user's LC_COLLATE, and its order reaches committed values (a diagram stamp, an _index.md
+# listing), so a tree written under C read as STALE / DRIFT under a UTF-8 locale (PLUG-185).
+csort() { LC_ALL=C sort "$@"; }
+
 # docs_dirs <root> [-r] -> <root> and every folder below it, sorted (-r: deepest-first, as `index` needs)
 docs_dirs() {
-  { printf '%s\n' "$1"; docs_find "$1" "" -type d; } | sort ${2:+"$2"}
+  { printf '%s\n' "$1"; docs_find "$1" "" -type d; } | csort ${2:+"$2"}
 }
 
 # docs_find <root> <maxdepth|""> <find tests...> -> matching paths below <root>, unsorted
@@ -360,7 +365,7 @@ doc_link_records() {
 $(md_link_dests "$file" n)
 EOF
   done <<EOF
-$(docs_find "$1" "" -type f -name '*.md' | sort)
+$(docs_find "$1" "" -type f -name '*.md' | csort)
 EOF
   return 0
 }
@@ -399,14 +404,16 @@ function lc(s,   out, n, i, c, d, b) {
 
 # md_anchors <file> -> every anchor a link into <file> can name, one per line:
 #   `s:<slug>`  a heading's GitHub-style slug: lower-cased, punctuation dropped except `-` and
-#               `_`, each space a `-`, non-ASCII letters kept; a repeat of a slug gets `-1`, `-2`…
+#               `_`, each space a `-` (never trimmed), non-ASCII letters kept; a repeat of a slug
+#               gets `-1`, `-2`…
 #   `i:<id>`    an explicit anchor — `id="…"` or `name="…"` on any HTML tag, e.g. `<a id="x">`
 # ATX headings (`## x`) only; lines inside a code fence count for nothing. A heading's inline
 # markup reduces to its text: a link to its text, `<tags>` and punctuation (backticks, `*`) dropped.
-# Non-ASCII punctuation GitHub also drops is listed in the split() below; any other is kept,
-# which can only make this check accept a link GitHub would reject, never the reverse.
-# Bytes >= 0x80 never appear in the ASCII DROP set, so the char loop is the same on gawk
-# (chars) and busybox/BSD awk (bytes).
+# A non-ASCII character is decoded to its code point and dropped when it falls in a symbol or
+# punctuation range of the table in BEGIN (arrows, math, emoji, CJK and fullwidth punctuation…), as
+# github-slugger drops everything but letters, marks, digits and `_` (PLUG-186). A code point the
+# table misses is kept, which can only make this check accept a link GitHub would reject, never the
+# reverse. Runs under LC_ALL=C, so the loop walks bytes on every awk.
 md_anchors() {
   LC_ALL=C awk "$AWK_FOLD$AWK_FENCE"'
   function attr(tag, name,   re, m, v) {
@@ -416,25 +423,41 @@ md_anchors() {
     if (match(tag, re)) { m = substr(tag, RSTART, RLENGTH); v = substr(m, index(m, "\047") + 1); sub(/\047$/, "", v); return v }
     return ""
   }
-  function slug(h,   i, n, c, out, k, p, m) {
+  function slug(h,   i, n, c, out, k, p, m, b, cp) {
     while (match(h, /\[[^]]*\]\([^)]*\)/)) {
       m = substr(h, RSTART, RLENGTH)
       h = substr(h, 1, RSTART - 1) substr(m, 2, index(m, "](") - 2) substr(h, RSTART + RLENGTH)
     }
     gsub(/<[^>]*>/, "", h)
     h = lc(h)
-    for (k = 1; k <= nu; k++) while ((p = index(h, UP[k])) > 0) h = substr(h, 1, p - 1) substr(h, p + length(UP[k]))
     out = ""; n = length(h)
     for (i = 1; i <= n; i++) {
-      c = substr(h, i, 1)
-      if (c == " " || c == "\t") out = out "-"
-      else if (index(DROP, c) == 0) out = out c
+      c = substr(h, i, 1); b = ord(c)
+      if (b < 128) {
+        if (c == " " || c == "\t") out = out "-"
+        else if (index(DROP, c) == 0) out = out c
+        continue
+      }
+      # one UTF-8 character: its length from the lead byte, then its code point
+      k = (b >= 240) ? 4 : (b >= 224) ? 3 : (b >= 192) ? 2 : 1
+      m = substr(h, i, k); i += k - 1
+      if (k == 1) { out = out m; continue }       # a stray continuation byte: keep, never guess
+      cp = (k == 2) ? b - 192 : (k == 3) ? b - 224 : b - 240
+      for (p = 2; p <= k; p++) cp = cp * 64 + ord(substr(m, p, 1)) - 128
+      if (!symbol(cp)) out = out m
     }
     return out
   }
+  # symbol(cp) -> 1 when github-slugger drops the code point: not a letter, mark, digit or `_`
+  function symbol(cp,   k) {
+    for (k = 1; k <= ns; k++) if (cp >= SLO[k] && cp <= SHI[k]) return 1
+    return 0
+  }
   BEGIN {
     DROP = "!\"#$%&\047()*+,./:;<=>?@[\\]^`{|}~"
-    nu = split("— – “ ” ‘ ’ … « » · × ¿ ¡ • ©", UP, " ")
+    # Non-ASCII symbol and punctuation ranges (code points, decimal), the ones github-slugger drops (PLUG-186)
+    ns = split("128-169 171-180 182-185 187-191 215-215 247-247 894-894 903-903 1370-1375 1417-1418 1470-1470 1472-1472 1475-1475 1478-1478 1523-1524 1542-1551 1563-1567 1642-1645 1748-1748 2404-2405 2416-2416 3647-3647 3663-3663 3674-3675 4347-4347 8192-8254 8257-8275 8277-8304 8306-8318 8320-8335 8349-8399 8448-8449 8451-8454 8456-8457 8468-8468 8470-8472 8478-8483 8485-8485 8487-8487 8489-8489 8494-8494 8506-8507 8512-8516 8522-8525 8527-8543 8585-11263 11776-12287 12288-12292 12296-12320 12336-12336 12342-12343 12349-12351 12443-12444 12448-12448 12539-12539 12736-12783 12800-13311 19904-19967 42128-42191 42752-42774 42784-42785 42889-42890 57344-63743 64830-64831 65040-65049 65072-65074 65077-65100 65104-65135 65279-65279 65281-65295 65306-65312 65339-65342 65344-65344 65371-65381 65504-65535 126976-129791 129792-130031 917504-917631", SR, " ")
+    for (k = 1; k <= ns; k++) { split(SR[k], ab, "-"); SLO[k] = ab[1] + 0; SHI[k] = ab[2] + 0 }
   }
   in_fence($0) { next }
   {

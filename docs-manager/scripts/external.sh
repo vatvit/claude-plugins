@@ -71,7 +71,7 @@ list_remote_cards() {
   while IFS= read -r f; do
     [ -n "$f" ] && is_remote_card "$f" && printf '%s\n' "$f"
   done <<EOF
-$(docs_find "$1" "${2:-}" -type f -name '*.md' | sort)
+$(docs_find "$1" "${2:-}" -type f -name '*.md' | csort)
 EOF
   return 0
 }
@@ -89,7 +89,7 @@ list_externals() {
     [ -f "${f%.*}.diagram.md" ] && continue
     printf '%s\n' "$f"
   done <<EOF
-$(docs_find "$1" "${2:-}" -type f ! -name '*.md' | sort)
+$(docs_find "$1" "${2:-}" -type f ! -name '*.md' | csort)
 EOF
   return 0
 }
@@ -100,7 +100,7 @@ list_cards() {
   while IFS= read -r f; do
     [ -n "$f" ] && is_card "$f" && printf '%s\n' "$f"
   done <<EOF
-$(docs_find "$1" "${2:-}" -type f -name '*.md' | sort)
+$(docs_find "$1" "${2:-}" -type f -name '*.md' | csort)
 EOF
   return 0
 }

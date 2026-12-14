@@ -158,7 +158,7 @@ advice_lines() {
   local records excused
   records="$(advice_records "$1")"
   excused="$(printf '%s\n' "$records" | awk -F'\t' '$1 == "excused" && ($2 + $3) > 0 { print "excused: " $2 " folders, " $3 " docs" }')"
-  printf '%s\n' "$records" | awk -F'\t' '$1 != "excused"' | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2 -k3 -u | cut -f3-
+  printf '%s\n' "$records" | awk -F'\t' '$1 != "excused"' | csort -t "$(printf '\t')" -k1,1 -k2,2 -k3 -u | cut -f3-
   [ -z "$excused" ] || printf '%s\n' "$excused"
   return 0
 }

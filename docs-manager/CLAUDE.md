@@ -62,6 +62,10 @@ Sourced, never executed. Holds what more than one script in *this* plugin needs:
   walk; a no-op outside git, when git is missing, or when the root itself is ignored; tracked files
   stay). Do not add a bare `find` over the docs tree. The one exception is `diagram.sh`'s walk of a
   ref's *target* folder, which is usually code and feeds stored digests (PLUG-079).
+- `csort [args]` — `LC_ALL=C sort`. **Every sort in this plugin goes through it**, never a bare `sort`: its order
+  reaches committed values (a diagram stamp, an `_index.md` listing), and a bare `sort` follows the user's
+  `LC_COLLATE`, so a tree written under `C` read STALE / DRIFT under `uk_UA.UTF-8` (PLUG-185, case 19L; musl
+  collates bytewise, so the case skips in the container and the host run is the one that can go red).
 - `docs_dirs <root> [-r]` — the root and every folder under it, sorted (`-r`: deepest-first). `index`,
   `advice` and `find` walk folders through it.
 - `normalize_path`, `block_rewrite`, `has_marker`, `write_if_changed`.
@@ -88,8 +92,9 @@ Sourced, never executed. Holds what more than one script in *this* plugin needs:
   heading, GitHub rules, repeats `-1`/`-2`; `i:<id>` per `id=`/`name=` on any tag; code fences ignored).
   `links` compares them in `anchor_check` (`BROKEN ANCHOR: file:line -> link#frag`). Both awk programs
   run under `LC_ALL=C` with `AWK_FOLD`'s `lc()`, because `tolower` lower-cases `Ü` on BSD awk and gawk
-  but not on busybox. Limits: no setext headings; non-ASCII punctuation is dropped only for the list
-  in `md_anchors`; case of letters beyond Latin-1/Greek/Cyrillic is not folded.
+  but not on busybox. A non-ASCII character is decoded to its code point and dropped when it is in
+  the table of symbol/punctuation ranges in `md_anchors`, as github-slugger does (PLUG-186, A4s). Limits: no
+  setext headings; a symbol outside the table is kept; case of letters beyond Latin-1/Greek/Cyrillic is not folded.
 - `md_dest <path>` — **every link this plugin writes goes through it.** Wraps in `<…>` only when the
   name has a space or parenthesis, so ordinary names stay byte-identical (no DRIFT on upgrade) and
   odd ones render as links on GitHub/GitLab.

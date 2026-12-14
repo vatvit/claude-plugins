@@ -354,6 +354,29 @@ bash "$DOCS" diagram bless x "$B/docs" >/dev/null 2>&1
 check "19 stamp is checkout-location independent" "same" \
   "$([ "$(grep '^stamp:' "$A/docs/x.diagram.md")" = "$(grep '^stamp:' "$B/docs/x.diagram.md")" ] && echo same || echo differ)"
 
+# --- 19L: the stamp and the index must not depend on the locale (PLUG-185) ---
+# A bare `sort` follows LC_COLLATE: under a UTF-8 locale `a.ts` sorts before `B.ts`, under C after.
+# Committed values (a stamp, an _index.md listing) must sort bytewise, or a tree blessed under C
+# reads STALE / DRIFT under the user's locale. Needs a locale whose order differs from C: present on
+# macOS and glibc; musl (Alpine) collates bytewise anyway, so there the case is reported as skipped.
+UTF=""
+for l in en_US.UTF-8 C.UTF-8 en_US.utf8 C.utf8; do
+    [ "$(printf 'a\nB\n' | LC_ALL=$l sort 2>/dev/null | head -1)" = "a" ] && { UTF="$l"; break; }
+done
+if [ -n "$UTF" ]; then
+    R=$(fresh r19l); mkdir -p "$R/code"
+    printf '1\n' > "$R/code/a.ts"; printf '2\n' > "$R/code/B.ts"
+    srcwatch "$R/x.diagram.md" "./code/"
+    LC_ALL=C bash "$DOCS" diagram bless x "$R" >/dev/null 2>&1
+    check "19La blessed under C is fresh under $UTF" "0" "$(LC_ALL=$UTF stale_count "$R")"
+    doc "$R/a.md" </dev/null; doc "$R/B.md" </dev/null
+    LC_ALL=C bash "$DOCS" index --write "$R" >/dev/null 2>&1
+    LC_ALL=$UTF bash "$DOCS" index --check "$R" >/dev/null 2>&1
+    check_rc "19Lb index written under C checks clean under $UTF" "0" "$?"
+else
+    echo "  skip 19L no locale here sorts differently from C"
+fi
+
 # --- 15: no watch: -> never stale -------------------------------------------
 R=$(fresh r15)
 src "$R/x.diagram.md" <<'EOF'
@@ -603,6 +626,13 @@ hits=$(grep -rl '^#!/bin/bash' "$PLUGIN_ROOT" 2>/dev/null \
         | grep -v -x "$SELF" \
         | sed "s|^$PLUGIN_ROOT/||" | sort | tr '\n' ' ')
 check "28 no hardcoded #!/bin/bash shebang" "" "${hits% }"
+
+# --- 28s: every sort goes through csort (PLUG-185) ----------------------------
+# A bare `sort` follows the user's locale; 19L can only go red on a host with such a locale, so
+# this scan is what keeps a new bare sort out in the container too.
+hits=$(grep -n -E '(\| |\$\(|^[[:space:]]+)sort( |$|\))' "$PLUGIN_ROOT"/scripts/*.sh "$PLUGIN_ROOT"/hooks/*.sh 2>/dev/null \
+        | grep -v -E ':[[:space:]]*#' | grep -v 'csort() {' | sed "s|^$PLUGIN_ROOT/||" | cut -d: -f1,2 | tr '\n' ' ')
+check "28s no bare sort in shipped scripts" "" "${hits% }"
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

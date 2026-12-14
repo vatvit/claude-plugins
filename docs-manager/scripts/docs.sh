@@ -41,7 +41,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=find.sh
 . "$SCRIPT_DIR/find.sh"
 
-list_subdirs() { docs_find "$1" 1 -type d | sort; }
+list_subdirs() { docs_find "$1" 1 -type d | csort; }
 # Diagram sources and cards are not documents: a source is the input to a generated block,
 # and a card is listed under the external file it describes.
 list_docs() {
@@ -49,7 +49,7 @@ list_docs() {
   while IFS= read -r f; do
     [ -n "$f" ] && ! is_card "$f" && ! is_remote_card "$f" && ! is_remote_copy "$f" && printf '%s\n' "$f"
   done <<EOF
-$(docs_find "$1" 1 -type f -name '*.md' ! -name '_index.md' ! -name '*.diagram.md' | sort)
+$(docs_find "$1" 1 -type f -name '*.md' ! -name '_index.md' ! -name '*.diagram.md' | csort)
 EOF
   return 0
 }
@@ -199,7 +199,7 @@ EOF2
 $(fm_map "$srcfile" refs)
 EOF2
   done <<EOF
-$(docs_find "$root" "" -type f -name '*.diagram.md' | sort)
+$(docs_find "$root" "" -type f -name '*.diagram.md' | csort)
 EOF
 
   # Third pass: `relates-to:` in external cards, relative to the card. `external related`
@@ -231,7 +231,7 @@ anchor_check() {
   recs="$(mktemp)"; targets="$(mktemp)"; anchors="$(mktemp)"
   # Fragments of links into an existing .md file; `#top` is the browser's own top-of-page anchor.
   doc_link_records "$1" | awk -F'\t' '$4 != "" && $4 != "top" && $3 ~ /\.md$/' > "$recs"
-  cut -f3 "$recs" | sort -u > "$targets"
+  cut -f3 "$recs" | csort -u > "$targets"
   while IFS= read -r target; do
     [ -f "$target" ] || continue
     printf '%s\tK\n' "$target"        # the file exists, even if it has no anchor at all

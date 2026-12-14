@@ -401,6 +401,16 @@ What a project needs after you update to a release. A release not listed here ne
 updating and running `/reload-plugins` in every open session. Entries start with the releases of
 2026-11-16; for earlier ones, see the git history.
 
+### 2.2.2
+
+- **Sorting is now bytewise everywhere** (PLUG-185). If you blessed diagrams or wrote `_index.md` under a
+  non-`C` locale (e.g. `uk_UA.UTF-8`), a diagram watching a folder with mixed-case or punctuated names may
+  read `STALE` in `diagram check`, and an index may report `DRIFT`. Run `docs.sh diagram bless <name>` for
+  those diagrams and `docs.sh index --write` once; after that the results are the same under every locale.
+- **Anchor slugs drop non-ASCII symbols like GitHub** (PLUG-186): arrows, math signs, emoji, CJK and
+  fullwidth punctuation. `links` stops reporting the false `BROKEN ANCHOR`s for such headings, and now
+  reports a link that kept the symbol (`#rain-→-wet`), which GitHub never resolved. Fix those links.
+
 ### 2.1.0
 
 - **`check` may print two new lines**, `advice: N findings (run: docs.sh advice)` and `excused: …`. They

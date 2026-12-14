@@ -45,7 +45,7 @@ project_files() {
       c = split($0, p, "/")
       for (i = 1; i <= c; i++) if (substr(p[i], 1, 1) == "." || (i < c && (p[i] in skip))) next
       print
-    }' | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | LC_ALL=C sort
+    }' | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | csort
   return 0
 }
 
@@ -63,7 +63,7 @@ survey_rows() {
       [ -n "$f" ] || continue
       [ "$(head -n 1 "$f")" = "---" ] || normalize_path "$f" >> "$nofm"
     done <<EOF
-$(docs_find docs "" -type f -name '*.md' | sort)
+$(docs_find docs "" -type f -name '*.md' | csort)
 EOF
   fi
   onboarded && ob=1
@@ -243,7 +243,7 @@ rewrite_links() {
     [ "$new" = "$dec" ] && continue
     printf '%s\t%s\n' "$raw" "$(md_dest "$new$suffix")" >> "$map"
   done <<EOF
-$(md_link_dests "$file" | sort -u)
+$(md_link_dests "$file" | csort -u)
 EOF
   if [ -s "$map" ]; then
     tmp="$(mktemp)"
@@ -322,12 +322,12 @@ write_sources() {
   {
     printf '%s\n## Elsewhere in this repository\n\n' "$SOURCES_START"
     printf 'Documentation kept beside the code it describes, linked rather than moved.\n\n'
-    sort -u "$all" | awk -F'\t' '$1 == "link"' | while IFS=$'\t' read -r sec path kind; do
+    csort -u "$all" | awk -F'\t' '$1 == "link"' | while IFS=$'\t' read -r sec path kind; do
       printf -- '- [`%s`](%s) — %s\n' "$path" "$(md_dest "$(relpath docs "$path")")" "$kind"
     done
     if awk -F'\t' '$1 == "ignore" { f = 1 } END { exit !f }' "$all"; then
       printf '\n### Not documentation\n\n'
-      sort -u "$all" | awk -F'\t' '$1 == "ignore"' | while IFS=$'\t' read -r sec path kind; do
+      csort -u "$all" | awk -F'\t' '$1 == "ignore"' | while IFS=$'\t' read -r sec path kind; do
         printf -- '- [`%s`](%s) — %s\n' "$path" "$(md_dest "$(relpath docs "$path")")" "$kind"
       done
     fi

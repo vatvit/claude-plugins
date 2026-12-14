@@ -20,7 +20,7 @@
       "name": "docs-manager",
       "source": "./docs-manager",
       "description": "Docs as a product: auto-generated _index.md navigation, link and anchor checks, text-source diagrams with staleness tracking, and a catalogue of external reference docs.",
-      "version": "2.2.1"
+      "version": "2.2.2"
     },
     {
       "name": "remote-docs",
