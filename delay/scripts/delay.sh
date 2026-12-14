@@ -214,7 +214,7 @@ list)
     for f in "$store"/queue/*.job; do
         [ -f "$f" ] || continue
         printf '%s\t%s\n' "$(kv created "$f")" "$f"
-    done | sort -n | while IFS=$'\t' read -r _ f; do
+    done | csort -n | while IFS=$'\t' read -r _ f; do
         printf '  %s  %s\n' "$(kv id "$f")" "$(job_desc "$f")"
     done
     [ -n "$(ls "$store"/queue/*.job 2>/dev/null)" ] || echo "  (none)"

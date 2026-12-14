@@ -6,6 +6,10 @@
 # nothing here is shared with another plugin. The questionnaire model itself lives in
 # lib.awk; this file only locates things and writes files.
 
+# csort [sort args...] -> sort, always bytewise. Every sort goes through it: a bare `sort` follows the user's
+# LC_COLLATE (and breaks ties by it even with -n), so the order differed between machines and accounts (PLUG-191).
+csort() { LC_ALL=C sort "$@"; }
+
 KICKOFF_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KICKOFF_LIB_AWK="$KICKOFF_SCRIPTS/lib.awk"
 KICKOFF_QUESTIONNAIRE="${KICKOFF_QUESTIONNAIRE:-$KICKOFF_SCRIPTS/../skills/kickoff/references/questionnaire.md}"

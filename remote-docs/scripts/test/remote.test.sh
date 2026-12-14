@@ -618,6 +618,21 @@ printf '# Team cards\n\nKept by remote-docs.\n\n' | cat - "$R/doc.md" > "$R/doc3
 bash "$RD" unpack "$R/doc3.md" "$R/u3" >/dev/null 2>&1
 check "CD1g text before the first marker (a title) is ignored" "0:yes" "$?:$(same "$A/a.gdrive.md" "$R/u3/a.gdrive.md")"
 
+# --- CD1L: the card order does not depend on the locale (PLUG-191) ------------------------------
+UTF=""
+for l in en_US.UTF-8 C.UTF-8 en_US.utf8 C.utf8; do
+    [ "$(printf 'a\nB\n' | LC_ALL=$l sort 2>/dev/null | head -1)" = "a" ] && { UTF="$l"; break; }
+done
+if [ -n "$UTF" ]; then
+    RL=$(fresh cdl); AL="$RL/external/team"
+    src "$AL" "provider: gdrive" "purpose: agreements" "remote-id: FOLD"
+    rcard "$AL/a.gdrive.md" "A" - A1 "$W1"; rcard "$AL/B.gdrive.md" "B" - B1 "$W1"
+    check "CD1L status lists cards in one order under C and $UTF" \
+        "$(LC_ALL=C bash "$RD" status "$RL" 2>&1)" "$(LC_ALL=$UTF bash "$RD" status "$RL" 2>&1)"
+else
+    echo "  skip CD1L no locale here sorts differently from C"
+fi
+
 # --- CD2: the scripts work on an unpacked set as on a local one -----------------------------------
 rm -f "$A/a.gdrive.local.md"   # local copies never travel (CD1c), so compare without one
 o1=$(bash "$RD" check "$A" 2>&1 | sed "s#$A#X#g"); o2=$(bash "$RD" check "$U" 2>&1 | sed "s#$U#X#g")
@@ -707,6 +722,10 @@ check "CT1c any other .md is not a card" "nono" "$(has "$st" plain.md)$(has "$st
 li=$(bash "$RD" list "$R")
 check "CT1d fields read: description, read-when, remote-modified; publish from .source.md" "yes" \
   "$(has "$li" "$(printf '%s/d.gdrive.md\tcommit\t2026-11-10T13:37:23.036Z\tDrive doc\tmapping vendor codes\t%s/d.gdrive.local.md' "$A" "$A")")"
+
+# --- every sort is bytewise: no bare `sort` in shipped scripts (PLUG-191) ---
+SORT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+check "no bare sort in shipped scripts" "" "$(find "$SORT_ROOT/scripts" "$SORT_ROOT/hooks" -name '*.sh' ! -path '*/test/*' -exec grep -n -H -E '(\| |\$\(|^[[:space:]]+)sort( |$|\))' {} + 2>/dev/null | grep -v -E ':[0-9]+:[[:space:]]*#' | sed "s|^$SORT_ROOT/||" | cut -d: -f1,2 | tr '\n' ' ')"
 
 echo
 echo "passed: $pass   failed: $fail   skipped: $skipped"

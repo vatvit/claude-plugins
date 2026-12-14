@@ -651,6 +651,10 @@ check "14b no associative arrays" "" "$(scan 'declare -A')"
 check "14c env shebangs only" "" "$(grep -L '^#!/usr/bin/env bash' "$S"/*.sh)"
 check "14d never cancelall outside comments" "" "$(scan cancelall | grep -vE "^[^:]*:[0-9]+:[[:space:]]*#")"
 
+# --- every sort is bytewise: no bare `sort` in shipped scripts (PLUG-191) ---
+SORT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+check "no bare sort in shipped scripts" "" "$(find "$SORT_ROOT/scripts" "$SORT_ROOT/hooks" -name '*.sh' ! -path '*/test/*' -exec grep -n -H -E '(\| |\$\(|^[[:space:]]+)sort( |$|\))' {} + 2>/dev/null | grep -v -E ':[0-9]+:[[:space:]]*#' | sed "s|^$SORT_ROOT/||" | cut -d: -f1,2 | tr '\n' ' ')"
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

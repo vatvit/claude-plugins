@@ -7,6 +7,10 @@
 # user-writable registry. Running from the plugin source tree, the overrides are honoured;
 # they are the test seams.
 
+# csort [sort args...] -> sort, always bytewise. Every sort goes through it: a bare `sort` follows the user's
+# LC_COLLATE (and breaks ties by it even with -n), so the order differed between machines and accounts (PLUG-191).
+csort() { LC_ALL=C sort "$@"; }
+
 DELAY_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DELAY_OWNER="claude-delay"
 DELAY_KEEP_RESULTS=20
@@ -345,10 +349,10 @@ print_jobs() {
         echo "No jobs yet: nothing approved, nothing waiting."; rm -f "$tmp"; return 0
     fi
     echo "Approve or re-approve:  sudo \"$DELAY_SYSTEM/bin/approve.sh\" <ID>      Revoke:  ... --revoke <ID>"
-    cut -f3 "$tmp" | sort -u | while IFS= read -r p; do
+    cut -f3 "$tmp" | csort -u | while IFS= read -r p; do
         echo
         echo "$p"
-        awk -F'\t' -v p="$p" '$3 == p' "$tmp" | sort -t "$(printf '\t')" -k2,2 -k4,4 |
+        awk -F'\t' -v p="$p" '$3 == p' "$tmp" | csort -t "$(printf '\t')" -k2,2 -k4,4 |
         while IFS=$'\t' read -r id kind _ _ f; do
             if [ "$kind" = approved ]; then
                 st="approved"
@@ -371,6 +375,6 @@ setting() { kv "$1" "$DELAY_SYSTEM/settings"; }   # <key> -> value, empty when u
 set_setting() { # <key> <value> — keeps the other keys; diff-guarded
     local f="$DELAY_SYSTEM/settings"
     mkdir -p "$DELAY_SYSTEM" 2>/dev/null && [ -w "$DELAY_SYSTEM" ] || die "$DELAY_SYSTEM is not writable — run with sudo"
-    { awk -v k="$1" 'index($0, k "=") != 1' "$f" 2>/dev/null || true; echo "$1=$2"; } | sort | write_if_changed "$f"
+    { awk -v k="$1" 'index($0, k "=") != 1' "$f" 2>/dev/null || true; echo "$1=$2"; } | csort | write_if_changed "$f"
     chmod 644 "$f"
 }

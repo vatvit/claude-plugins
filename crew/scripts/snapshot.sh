@@ -46,7 +46,7 @@ snap_field() { snap_row "$1" | cut -f"$2"; }
 
 snapshot_log() {
     local p; p="$(rel_path "$1")"
-    [ -f "$SNAP/log" ] && awk -F'\t' -v p="$p" '($4 "") == p' "$SNAP/log" | sort -t "$(printf '\t')" -k1,1nr \
+    [ -f "$SNAP/log" ] && awk -F'\t' -v p="$p" '($4 "") == p' "$SNAP/log" | csort -t "$(printf '\t')" -k1,1nr \
         | while IFS=$'\t' read -r id t n _ h b; do printf '  #%s  %s  by %s  %s bytes\n' "$id" "$(fmt_epoch "$t" '%m-%d %H:%M:%S')" "$n" "$b"; done
     return 0
 }
@@ -55,7 +55,7 @@ _snap_prune() {
     local keep log="$SNAP/log" h
     [ -f "$log" ] || return 0
     keep="$(cfg snapshotKeep)"
-    sort -t "$(printf '\t')" -k1,1nr "$log" | awk -F'\t' -v k="$keep" '++n[$4] <= k' | sort -t "$(printf '\t')" -k1,1n | replace_file "$log"
+    csort -t "$(printf '\t')" -k1,1nr "$log" | awk -F'\t' -v k="$keep" '++n[$4] <= k' | csort -t "$(printf '\t')" -k1,1n | replace_file "$log"
     for h in "$SNAP"/blobs/*; do
         [ -f "$h" ] || continue
         awk -F'\t' -v h="$(basename "$h")" '($5 "") == h { f = 1; exit } END { exit !f }' "$log" || rm -f "$h"

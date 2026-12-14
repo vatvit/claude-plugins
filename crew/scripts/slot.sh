@@ -61,7 +61,7 @@ slots_last_event() { [ -s "$SLOTS.log" ] && tail -n 1 "$SLOTS.log" | cut -f1; re
 _slots_reap() {
     local n dead=""
     [ -s "$SLOTS" ] || return 0
-    for n in $(cut -f2 "$SLOTS" | sort -u); do reg_live "$n" || dead="$dead $n"; done
+    for n in $(cut -f2 "$SLOTS" | csort -u); do reg_live "$n" || dead="$dead $n"; done
     [ -z "$dead" ] || CREW_SLOT_DROP_EVENT=reaped _slots_drop $dead >/dev/null
 }
 
@@ -71,8 +71,8 @@ _slots_reap() {
 # allowed beside the running ones, starve it for over an hour.
 slots_sorted() {
     [ -s "$SLOTS" ] || return 0
-    awk -F'\t' '$7 == "running"' "$SLOTS" | sort -t "$(printf '\t')" -k8,8n
-    awk -F'\t' '$7 == "waiting"' "$SLOTS" | sort -t "$(printf '\t')" -k5,5n -k4,4n -k6,6n -k1,1n | _slots_no_pass
+    awk -F'\t' '$7 == "running"' "$SLOTS" | csort -t "$(printf '\t')" -k8,8n
+    awk -F'\t' '$7 == "waiting"' "$SLOTS" | csort -t "$(printf '\t')" -k5,5n -k4,4n -k6,6n -k1,1n | _slots_no_pass
 }
 
 # _slots_no_pass — stdin: waiting slots in shortest-first order; stdout: the queue. Slot j blocks a later

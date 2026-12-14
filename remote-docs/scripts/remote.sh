@@ -103,7 +103,7 @@ list_remote_copies() {
   while IFS= read -r f; do
     [ -n "$f" ] && is_remote_copy "$f" && printf '%s\n' "$f"
   done <<EOF
-$(RD_KEEP_IGNORED=1 docs_find "$1" "" -type f -name '*.local.md' | sort)
+$(RD_KEEP_IGNORED=1 docs_find "$1" "" -type f -name '*.local.md' | csort)
 EOF
   return 0
 }
@@ -120,7 +120,7 @@ list_remote_cards() {
   while IFS= read -r f; do
     [ -n "$f" ] && is_remote_card "$f" && printf '%s\n' "$f"
   done <<EOF
-$(docs_find "$1" "${2:-}" -type f -name '*.md' | sort)
+$(docs_find "$1" "${2:-}" -type f -name '*.md' | csort)
 EOF
   return 0
 }
@@ -712,7 +712,7 @@ EOF
   while IFS= read -r c; do
     [ -n "$c" ] && echo "${c#"$1"/}"
   done <<EOF
-$(RD_KEEP_IGNORED=1 list_remote_cards "$1" | LC_ALL=C sort)
+$(RD_KEEP_IGNORED=1 list_remote_cards "$1" | csort)
 EOF
   return 0
 }

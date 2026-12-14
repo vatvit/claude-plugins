@@ -7,6 +7,10 @@
 # State lives in <git-common-dir>/crew/: shared by every session on the working tree, never
 # committed, and needs no .gitignore entry. Its existence is what makes crew "active" in a repo.
 
+# csort [sort args...] -> sort, always bytewise. Every sort goes through it: a bare `sort` follows the user's
+# LC_COLLATE (and breaks ties by it even with -n), so the order differed between machines and accounts (PLUG-191).
+csort() { LC_ALL=C sort "$@"; }
+
 CREW_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 CREW_PLUGIN_DIR="$(dirname "$CREW_LIB_DIR")"
 CREW_BIN="$CREW_LIB_DIR/crew.sh"

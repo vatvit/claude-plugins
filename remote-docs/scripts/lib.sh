@@ -8,6 +8,10 @@
 #
 # Pure bash 3.2 + POSIX awk. No associative arrays, no GNU-only flags, no `sed -i`.
 
+# csort [sort args...] -> sort, always bytewise. Every sort goes through it: a bare `sort` follows the user's
+# LC_COLLATE (and breaks ties by it even with -n), so the order differed between machines and accounts (PLUG-191).
+csort() { LC_ALL=C sort "$@"; }
+
 # ---------------------------------------------------------------------------
 # Walking the docs tree
 # ---------------------------------------------------------------------------

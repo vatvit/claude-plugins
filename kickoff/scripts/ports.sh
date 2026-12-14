@@ -179,7 +179,7 @@ next_free() {
 # write_registry <tsv-file> — the registry, rewritten from name TAB port lines, sorted by port.
 write_registry() {
     local tmp; tmp="$(mktemp)"
-    sort -t "$(printf '\t')" -k2,2n -k1,1 "$1" | awk -F'\t' '
+    csort -t "$(printf '\t')" -k2,2n -k1,1 "$1" | awk -F'\t' '
         BEGIN { print "{" } { line[NR] = "  \"" $1 "\": " $2 }
         END { for (i = 1; i <= NR; i++) print line[i] (i < NR ? "," : ""); print "}" }' > "$tmp"
     write_if_changed "$PORTS_FILE" "$tmp" 1 >/dev/null

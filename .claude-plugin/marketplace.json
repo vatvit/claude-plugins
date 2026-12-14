@@ -26,7 +26,7 @@
       "name": "remote-docs",
       "source": "./remote-docs",
       "description": "Google Drive and Claude Artifacts in your docs: cards that say what each file holds and where to look, a purpose per folder that says where Claude may read, write or keep decisions, and guarded writes. Works alone or with docs-manager.",
-      "version": "1.4.0"
+      "version": "1.4.1"
     },
     {
       "name": "task-roadmap",
@@ -38,19 +38,19 @@
       "name": "delay",
       "source": "./delay",
       "description": "Queue slow jobs like autotest suites for your Mac's run window: it wakes, runs them in the project's docker container, and keeps the results for the next session.",
-      "version": "2.1.2"
+      "version": "2.1.3"
     },
     {
       "name": "crew",
       "source": "./crew",
       "description": "Run several Claude Code sessions on one working tree and branch without lost edits: coordinator/worker playbook, task ownership, hand-offs, file holds, a slot queue and guard hooks.",
-      "version": "2.8.0"
+      "version": "2.8.1"
     },
     {
       "name": "kickoff",
       "source": "./kickoff",
       "description": "Kick off a new or existing project with a branching questionnaire, then turn the answers into a charter, a quality level with its checks, and the project's CLAUDE.md.",
-      "version": "0.12.0"
+      "version": "0.12.1"
     }
   ]
 }

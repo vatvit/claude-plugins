@@ -152,7 +152,7 @@ process() { # process <store> <queue_file>
 }
 
 prune() { # keep the newest DELAY_KEEP_RESULTS results per project
-    ls "$1/results" 2>/dev/null | sort | awk -v k="$DELAY_KEEP_RESULTS" '{ a[NR] = $0 }
+    ls "$1/results" 2>/dev/null | csort | awk -v k="$DELAY_KEEP_RESULTS" '{ a[NR] = $0 }
         END { for (i = 1; i <= NR - k; i++) print a[i] }' | while read -r old; do
         valid_name "$old" && rm -rf "$1/results/$old"
     done
@@ -165,7 +165,7 @@ if in_window "$(now)"; then
             [ -f "$q" ] || continue
             c="$(kv created "$q")"; is_digits "$c" || c=0
             printf '%s\t%s\n' "$c" "$q"
-        done | sort -n | while IFS=$'\t' read -r _ q; do
+        done | csort -n | while IFS=$'\t' read -r _ q; do
             in_window "$(now)" || break     # the window closed during earlier runs
             process "$store" "$q"
         done

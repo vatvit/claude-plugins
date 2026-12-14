@@ -96,10 +96,10 @@ time_main() {
     names="$(printf '%s\n' "$files" | cut -f1 | awk '!seen[$0]++' | paste -sd' ' -)"
     echo "crew time since $(fmt_epoch "$since" '%Y-%m-%d %H:%M') (local), gaps over ${idle} min not counted"
     printf '%s\n' "$files" | awk -F'\t' -v stage=events -f "$TIME_AWK" \
-        | sort -t "$(printf '\t')" -k1,1 -k2,2n \
+        | csort -t "$(printf '\t')" -k1,1 -k2,2n \
         | awk -F'\t' -v stage=report -v since="$since" -v idle="$((idle * 60))" -v slotlog="$(slots_dir)/slots.log" \
               -v names="$names" -f "$TIME_AWK"
-    printf '%s\n' "$files" | cut -f1 | sort | uniq -c | awk '$1 > 1 { n++ } END { if (n) print "(a member with several session ids is counted across all of them)" }'
+    printf '%s\n' "$files" | cut -f1 | csort | uniq -c | awk '$1 > 1 { n++ } END { if (n) print "(a member with several session ids is counted across all of them)" }'
     return 0
 }
 

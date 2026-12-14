@@ -13,7 +13,7 @@ cmd="${1:-}"; [ $# -gt 0 ] && shift
 # write_tsv <tsv> — the file rewritten from ID TAB value lines, sorted by id, diff-guarded.
 write_tsv() {
     local t; t="$(mktemp)"
-    sort "$1" | awk -f "$KICKOFF_SCRIPTS/json.awk" -f "$KICKOFF_SCRIPTS/defaults-write.awk" > "$t"
+    csort "$1" | awk -f "$KICKOFF_SCRIPTS/json.awk" -f "$KICKOFF_SCRIPTS/defaults-write.awk" > "$t"
     mkdir -p "$(dirname "$f")" 2>/dev/null || needs_home
     write_if_changed "$f" "$t" 1 >/dev/null
 }

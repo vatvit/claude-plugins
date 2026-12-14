@@ -132,4 +132,8 @@ check "unknown command fails" 1 "$rc"
 check "payload_str unescapes" 'echo "a b" \x' "$(printf '%s' '{"command":"echo \"a b\" \\x"}' | payload_str command)"
 check "payload_str: missing key empty" "" "$(printf '%s' '{"x":"y"}' | payload_str command)"
 
+# --- every sort is bytewise: no bare `sort` in shipped scripts (PLUG-191) ---
+SORT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+check "no bare sort in shipped scripts" "" "$(find "$SORT_ROOT/scripts" "$SORT_ROOT/hooks" -name '*.sh' ! -path '*/test/*' -exec grep -n -H -E '(\| |\$\(|^[[:space:]]+)sort( |$|\))' {} + 2>/dev/null | grep -v -E ':[0-9]+:[[:space:]]*#' | sed "s|^$SORT_ROOT/||" | cut -d: -f1,2 | tr '\n' ' ')"
+
 finish
