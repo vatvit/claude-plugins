@@ -26,7 +26,7 @@ task/
     ├── resolve-epic.sh       epic-name or id → epic metadata
     ├── update-epic-index.sh  rebuilds _epic-index.json
     ├── epic-dashboard.sh     epic + sub-tasks in work order + queue + recommendation; --mode health adds the register-health leads; --backlog gives them for every open task
-    ├── context-gather.sh     the context step's extract: the user's quoted words, related/rejected tasks, deps, doc rules
+    ├── context-gather.sh     the context step's extract: the user's quoted words, their words in linked tasks, related/rejected tasks, deps, doc rules
     ├── id-source.sh          switch a project to the git id source and back / sync pending ids / show it
     ├── id-git.sh             sourced: the git id source (probe, fetch, reserve by push, clone cache)
     ├── renumber.sh           move a task to a fresh id; rewrites only the tasks named, reports the rest
@@ -75,6 +75,11 @@ at all, whether to skip a step, append-or-switch when two tasks compete for a se
 - **Epic membership is the `epic:` field alone.** The epic never lists its sub-tasks; an
   older epic's `## Sub-tasks` section is prose, and an id listed there without the field is not
   a member. A second source of membership is what PLUG-077 removed. Regression-tested.
+- **context-gather's recall is measured, not reasoned about.** A change to what it quotes or how it ranks is run
+  on a real register's golden cases (task → the quote it must show) before release, with this repo's working copy
+  loaded through `claude --plugin-dir`. Reasoned-about "precision" lost half the found quotes once (PLUG-195, 2b):
+  ranking a linked task's lines by shared words, or capping a mentioning task at one line, drops exactly the
+  binding quote, since what binds it is meaning, not words. Noise filters that cannot drop a quote are fine.
 - **session-storage is optional and detected, never required.** The skill finds it by a
   context string and skips silently when absent. Every command must work with it missing;
   that is the path most installs are in.
@@ -99,7 +104,7 @@ at all, whether to skip a step, append-or-switch when two tasks compete for a se
 ```
 bash scripts/test/epic-dashboard.test.sh   # 21 cases — membership, work order, epic-name resolution
 bash scripts/test/health.test.sh           # 38 cases — --mode health and --backlog [--tag]: stale, waits on user / external, maybe done / duplicate, options, outside git
-bash scripts/test/context.test.sh          # 43 cases — context-gather.sh: sections, narrowing, budget, UTF-8 and Cyrillic case, common words count as one, read-only
+bash scripts/test/context.test.sh          # 69 cases — context-gather.sh: sections, linked tasks, quote shapes and noise filters, narrowing, budget, UTF-8 and Cyrillic case, common words count as one, read-only
 bash scripts/test/list-tasks.test.sh       # 41 cases — every documented list shape
 bash scripts/test/status-session.test.sh   # 35 cases — status writes, cascade, active-tasks, canonical ids
 bash scripts/test/tags.test.sh             # 48 cases — tags decoding, filter, group=tags, tags.sh

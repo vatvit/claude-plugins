@@ -7,7 +7,8 @@
 #   --words "w1 w2"   search for these words instead (the way to narrow a cut extract)
 #   --docs DIR        a docs folder to read rules from (repeatable; default: <project>/docs when it exists)
 #   --marker ERE      what marks the user's own words, matched against the lowercased line (repeatable;
-#                     replaces the defaults: «…», "the user said / asked / decided / wrote", "agreed with the user")
+#                     replaces the defaults: «…», "the user said / asked / decided / wrote", "agreed with the user",
+#                     "the user:", "the user, verbatim:", "(the user, <date>)")
 #   --common PCT      a word in the titles or tags of more than PCT% of the tasks (a plugin or product name)
 #                     says little about this task: all such words together count as one word, and are named
 #                     (default 15; 100 counts every word; only in a register of 10 tasks or more, never for
@@ -70,7 +71,7 @@ printf '%s' "$DOCS" | while IFS= read -r d; do
 done | csort > "$W/docs"
 if [ -n "$MARKERS" ]; then printf '%s' "$MARKERS" > "$W/markers"
 else printf '%s\n' '«' 'the user[^.]{0,40}(said|says|asked|wrote|decided|answered)' 'agreed with the user' \
-    'the user, 20[0-9][0-9]-' 'user\x27s (words|call|decision)' > "$W/markers"; fi
+    'the user, 20[0-9][0-9]-' 'user\x27s (words|call|decision)' 'the user(, verbatim)?:' > "$W/markers"; fi
 printf '%s\n' "$WORDS" > "$W/words"
 
 LC_ALL=C awk -F'\t' -v self="$SELF" -v ref="$REF" -v pfx="$PREFIX" -v proj="$PROJ/" -v max="$MAX" -v common="$COMMON" \
@@ -140,6 +141,35 @@ function narrow(  k, s, top) {
     s = ""; for (k = 1; k <= NW; k++) if (k != top || NW == 1) s = s (s == "" ? "" : " ") TW[k]
     return s
 }
+# marked <lowered line> -> 1 when it holds a marker of the words of the user
+function marked(low,  k) { for (k = 1; k <= nm; k++) if (low ~ MK[k]) return 1; return 0 }
+# cont <line> -> 1 when it continues the line above: not blank, not a heading, list item, table row or new quote
+function cont(l) { return l ~ /[^ \t]/ && l !~ /^[ \t]*(#|[-*+] |[0-9]+\. |\|)/ && !marked(fold(l)) }
+# said <lowered unit> -> letters said beside the marker: the unit without its marker, dates and "verbatim"
+function said(low,  k, t) {
+    t = low
+    for (k = 1; k <= nm; k++) if (match(t, MK[k])) { t = substr(t, 1, RSTART - 1) " " substr(t, RSTART + RLENGTH); break }
+    gsub(/the user|verbatim|per |[0-9]+/, " ", t); gsub(/[^a-z\200-\377]+/, "", t)
+    return length(t)
+}
+# linked -> the words of the user in the tasks linked to self, which need no shared word: related, deps (field or a
+# dependency line), the epic, tasks that mention self, then same-epic siblings; the newest three per task. Measured
+# (PLUG-195): ranking by shared words or capping a mentioning task lost more binding lines than it removed noise,
+# since what binds a quote to a task is its meaning, not its words.
+function linked(  t, m, a, k, id, i, n, per) {
+    t = bare(RL[self]); m = split(t, a, " "); for (k = 1; k <= m; k++) if (a[k] != "" && !(a[k] in LK)) { LK[a[k]] = "related"; LW[a[k]] = 4 }
+    t = bare(DP[self]); m = split(t, a, " "); for (k = 1; k <= m; k++) if (a[k] != "" && !(a[k] in LK)) { LK[a[k]] = "deps"; LW[a[k]] = 4 }
+    for (id in DSEEN) if (!(id in LK) && (id in TI)) { LK[id] = "deps"; LW[id] = 4 }
+    if (EP[self] != "") for (id in EN) if (EN[id] == EP[self] && !(id in LK)) { LK[id] = "epic"; LW[id] = 4 }
+    for (id in MENT) if (!(id in LK)) { LK[id] = "mentions " self; LW[id] = 3 }
+    if (EP[self] != "") for (id in EP) if (id != self && EP[id] == EP[self] && !(id in LK)) { LK[id] = "same epic"; LW[id] = 1 }
+    n = 0
+    for (i = na; i >= 1; i--) {                   # newest first within a task: the later line
+        id = AI[i]; if (id == "" || !(id in LK) || ++per[id] > 3) continue
+        n++; R[n] = AF[i] ":" AL[i] ": " cut(AU[i], 280) "   (" LK[id] ")"; K[n] = LW[id] * 1000000000 + num(id) * 10000 + AL[i]
+    }
+    section("the user'"'"'s words in linked tasks (no shared word needed)", n)
+}
 BEGIN {
     split("this that with from into when what which have does then than only also each must should will " \
           "about after before over under make makes made more most some such their them they your task tasks " \
@@ -157,7 +187,8 @@ BEGIN {
     getline given < wf
 }
 { if ($2 == "title") TI[$1] = $3; else if ($2 == "status") ST[$1] = $3; else if ($2 == "tags") TG[$1] = $3
-  else if ($2 == "epic") EP[$1] = $3; else if ($2 == "deps" || $2 == "depends-on") DP[$1] = DP[$1] " " $3 }
+  else if ($2 == "epic") EP[$1] = $3; else if ($2 == "deps" || $2 == "depends-on") DP[$1] = DP[$1] " " $3
+  else if ($2 == "epic-name") EN[$1] = $3; else if ($2 == "related") RL[$1] = RL[$1] " " $3 }
 END {
     if (given != "") words(given)
     else if (self != "") { words(TI[self]); words(bare(TG[self])) }
@@ -173,19 +204,23 @@ END {
     need = (NW - NCM + (NCM > 0) >= 4) ? 2 : 1  # a long word list: one shared word is noise (the common ones count as one)
     if (self != "") { t = bare(TG[self]); m = split(t, a, " "); for (k = 1; k <= m; k++) if (a[k] != "") MYTAG[a[k]] = 1 }
 
-    # one pass over the task files: quotes, mentions of self, dependency lines in self
-    nq = 0; nd = 0
+    # one pass over the task files: quotes, mentions of self, dependency lines in self. A quote is its marker
+    # line plus the lines that continue it (cont), so words on the next line of a wrapped quote count. The task
+    # itself gives no quotes: its reader has it open, and its own lines pushed the binding quotes out (PLUG-195).
+    nq = 0; na = 0
     for (i = 1; i <= ntf; i++) {
-        f = TF[i]; id = f; sub(/.*\//, "", id); sub(/\.md$/, "", id); ln = 0; fm = 0
+        f = TF[i]; id = f; sub(/.*\//, "", id); sub(/\.md$/, "", id); ln = 0; fm = 0; nb = 0
         while ((getline l < f) > 0) {
             ln++
             if (ln == 1 && l == "---") { fm = 1; continue }
             if (fm) { if (l == "---") fm = 0; continue }
-            low = fold(l); h = hits(low)
+            nb++; BL[nb] = l; BN[nb] = ln
+        }
+        close(f)
+        for (b = 1; b <= nb; b++) {
+            l = BL[b]; ln = BN[b]; low = fold(l)
             for (k = 1; k <= NW; k++) if (index(low, TW[k])) DF[TW[k]]++
             if (self != "" && id != self && index(l, self)) MENT[id] = 1
-            if (h >= need) for (k = 1; k <= nm; k++) if (low ~ MK[k]) {
-                nq++; Q[nq] = rel(f) ":" ln ": " cut(l, 200); QK[nq] = h * 100000000 + num(id) * 10000 - ln; break }
             if (id == self && low ~ /depend|block|wait|needs|after|until/) {
                 t = l
                 while (match(t, /[A-Z][A-Z0-9]*-[0-9]+/)) {
@@ -193,11 +228,27 @@ END {
                     if (r != self && !(r in DSEEN)) { DSEEN[r] = 1; DL[r] = rel(f) ":" ln }
                 }
             }
+            if (id == self || (i, b) in USED || !marked(low) || l ~ /^[ \t]*#/ || l ~ /^[ \t]*[-*+] +[A-Z][A-Z0-9]*-[0-9]+/) continue
+            u = l; c = b + 1
+            t = l; sub(/[ \t*_]+$/, "", t)                 # "The user, <date> (verbatim):" and the quote after a blank line
+            if (t ~ /:$/ && c < nb && BL[c] !~ /[^ \t]/) c++
+            if (t ~ /:$/ && c <= nb && BL[c] ~ /[^ \t]/ && BL[c] !~ /^[ \t]*#/) {   # what follows the colon is the quote
+                USED[i, c] = 1; t = BL[c]; sub(/^[ \t]+/, "", t); u = u " " t; c++ }
+            for (ce = c; ce <= nb && ce <= c + 2 && cont(BL[ce]); ce++) { t = BL[ce]; sub(/^[ \t]+/, "", t); u = u " " t }
+            if (said(fold(u)) < 8) continue                 # a marker with nothing said after it
+            na++; AI[na] = id; AU[na] = u; AL[na] = ln; AF[na] = rel(f); AH[na] = hits(fold(u))
+            t = fold(u); gsub(/[^a-z\200-\377]+/, "", t); AN[na] = t
+            if (!((t, id) in NSEEN)) { NSEEN[t, id] = 1; NCOUNT[t]++ }
         }
-        close(f)
     }
-    for (i = 1; i <= nq; i++) { R[i] = Q[i]; K[i] = QK[i] }
+    # a line found in three tasks or more is a template ("The verdict below, in the words of the user"), not a quote
+    nq = 0
+    for (i = 1; i <= na; i++) {
+        if (NCOUNT[AN[i]] >= 3) { AI[i] = ""; continue }
+        if (AH[i] >= need) { nq++; R[nq] = AF[i] ":" AL[i] ": " cut(AU[i], 200); K[nq] = AH[i] * 100000000 + num(AI[i]) * 10000 - AL[i]; AI[i] = "" }
+    }
     section("the user'"'"'s words (most words first, then newest)", nq)
+    if (self != "") linked()
 
     n = 0
     for (id in TI) {

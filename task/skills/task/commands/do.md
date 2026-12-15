@@ -65,10 +65,18 @@ something the user said in another task gets reverted, and nobody reads thirty t
 <PLUGIN_ROOT>/scripts/context-gather.sh <tasksDir> <prefix> <id> [--words "w1 w2"] [--docs DIR]
 ```
 
-It prints, with `file:line`, the user's own words that share the task's words, related tasks (rejected ones
-flagged: a rejection is a decision), dependencies with their status (another tracker's id is "state unknown":
-never guess it), and rule lines from `docs/`. About 1k tokens; read it yourself, then open only the lines that
-matter. The choices, cheapest first:
+It prints, with `file:line`, the user's own words that share the task's words; **the user's words in linked
+tasks**, which need no shared word (related, deps, the epic, tasks mentioning this one, then same-epic siblings,
+the newest three each, the link named on the row); related tasks (rejected ones flagged: a rejection is a
+decision); dependencies with their status (another tracker's id is "state unknown": never guess it); and rule
+lines from `docs/`. The task's own file is not quoted: you have it open. About 1–3k tokens; read it yourself,
+then open only the lines that matter.
+
+**What it cannot see** (measured, PLUG-195: about 9 of 15 binding quotes found on a real register): a quote in an
+unlinked task that shares no word with this one (another language, or bound by meaning alone), an older quote of
+a linked task past its newest three, a sibling past the section's cap ("… N more"). When the user writes in
+another language than the tasks, rerun with `--words` in that language. When the decision is risky, open the
+linked tasks the extract names and read their quotes. The choices, cheapest first:
 - **Cut or noisy** ("… N more", "extract cut"): rerun with the narrower `--words` it suggests, or your own.
 - **`common, together one word:`** names words in the titles of most tasks (a plugin or product name). They
   count as one word, so two of them alone do not make a match; if one *is* the topic here, pass `--words`.
