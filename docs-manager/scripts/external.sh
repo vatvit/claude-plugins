@@ -78,15 +78,17 @@ EOF
 
 # list_externals <dir> [maxdepth]
 #
-# External files under <dir>, sorted, one per line. Dot-files are skipped, and so is a
-# diagram's rendered artifact — `x.pdf` beside `x.diagram.md` is output of this plugin,
-# not reference material.
+# External files under <dir>, sorted, one per line. Dot-files are skipped, and so is output:
+# a diagram's rendered artifact (`x.pdf` beside `x.diagram.md`), and a PDF built from the markdown
+# doc beside it (`x.pdf` beside `x.md`, PLUG-152), which a card would only duplicate — unless it has
+# a card: someone catalogued it, so it is reference material (a signed copy, say), and it stays listed.
 list_externals() {
   local f
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     is_external_name "$f" || continue
     [ -f "${f%.*}.diagram.md" ] && continue
+    case "$f" in *.pdf|*.PDF) [ -f "${f%.*}.md" ] && [ ! -f "$f.md" ] && continue ;; esac
     printf '%s\n' "$f"
   done <<EOF
 $(docs_find "$1" "${2:-}" -type f ! -name '*.md' | csort)

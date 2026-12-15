@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # survey.sh — onboard a legacy project: find the docs it already has, plan, build docs/.
-# Sourced by docs.sh, never executed. Relies on lib.sh and external.sh being sourced first.
+# Sourced by docs.sh, never executed. Relies on lib.sh, external.sh and move.sh (the mover, the link
+# rewriter and the mention scanner) being sourced first.
 #
 #   docs.sh survey [project]            read-only; prints the plan, one row per source
 #   docs.sh onboard <plan> [project]    applies an approved plan (survey output, edited)
@@ -22,32 +23,6 @@
 SOURCES_START="<!-- SOURCES:START — written by docs.sh onboard; sources kept in place, linked from here -->"
 SOURCES_END="<!-- SOURCES:END -->"
 ONBOARD_ACTIONS="move link ignore adopt write cite"
-
-# project_files -> every file of the project in the cwd, project-relative, sorted bytewise
-# (LC_ALL=C), so a plan lists in the same order on every machine.
-#
-# `git ls-files` when the project is a work tree, so .gitignore is respected exactly; `find`
-# otherwise. Either way any dot-component is dropped (except CI under .github/workflows/ and
-# .gitlab-ci.yml), and so are dependency, build and fixture folders, which hold no docs of the
-# project's own.
-project_files() {
-  {
-    if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-      git -c core.quotepath=off ls-files --cached --others --exclude-standard
-    else
-      find . -type f | sed 's|^\./||'
-    fi
-  } | awk '
-    BEGIN { n = split("node_modules vendor bower_components dist build target out coverage __pycache__ venv site-packages fixtures testdata __snapshots__", x, " ")
-            for (i = 1; i <= n; i++) skip[x[i]] = 1 }
-    $0 == ".gitlab-ci.yml" || index($0, ".github/workflows/") == 1 { print; next }
-    {
-      c = split($0, p, "/")
-      for (i = 1; i <= c; i++) if (substr(p[i], 1, 1) == "." || (i < c && (p[i] in skip))) next
-      print
-    }' | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | csort
-  return 0
-}
 
 # onboarded -> 0 when docs/_index.md carries the sources block, i.e. onboard has run
 onboarded() { [ -f docs/_index.md ] && has_marker docs/_index.md "$SOURCES_START"; }
@@ -185,113 +160,6 @@ plan_check() {
   return $rc
 }
 
-# move_file <old> <new> — git mv when the file is tracked, so its history follows it
-move_file() {
-  mkdir -p "$(dirname "$2")"
-  if command -v git >/dev/null 2>&1 && git ls-files --error-unmatch -- "$1" >/dev/null 2>&1; then
-    git mv -- "$1" "$2" >/dev/null || return 1
-  else
-    mv "$1" "$2" || return 1
-  fi
-  echo "MOVED: $1 -> $2"
-  # a folder the move emptied goes too, as it does under git mv
-  local d; d="$(dirname "$1")"
-  while [ "$d" != "." ] && rmdir "$d" 2>/dev/null; do d="$(dirname "$d")"; done
-  return 0
-}
-
-# moved_to <movesfile> <path> -> where <path> is now (itself when it did not move). A folder
-# is where most of the files moved out of it went, keeping their path below it; a tie leaves it
-# where it was, and the link that names it is reported as broken.
-moved_to() {
-  awk -F'\t' -v p="$2" '
-    $1 == p { n = $2 }
-    p != "" && index($1, p "/") == 1 {
-      r = substr($1, length(p) + 2); k = length($2) - length(r)
-      if (k > 1 && substr($2, k) == "/" r) cnt[substr($2, 1, k - 1)]++
-    }
-    END {
-      if (n == "") for (d in cnt) if (cnt[d] > best) { best = cnt[d]; n = d; tie = 0 } else if (cnt[d] == best) tie = 1
-      if (tie) n = ""
-      print (n == "" ? p : n)
-    }' "$1"
-}
-moved_from() {
-  awk -F'\t' -v p="$2" '$2 == p { n = $1 } END { print (n == "" ? p : n) }' "$1"
-}
-
-# rewrite_links <file> <old-path-of-file> <movesfile>
-#
-# Every relative link in <file> whose target moved, or that sits in a file that moved, is
-# re-pointed at where the target is now. The destinations come from md_link_dests, the one
-# link parser; only the destinations it returns are replaced, and only inside `](…)`.
-rewrite_links() {
-  local file="$1" old="$2" moves="$3" raw path suffix dec target now new map tmp
-  map="$(mktemp)"
-  while IFS= read -r raw; do
-    case "$raw" in http://*|https://*|mailto:*|\#*|/*|"") continue ;; esac
-    path="${raw%%[#?]*}"; suffix="${raw#"$path"}"
-    [ -n "$path" ] || continue
-    dec="$path"; case "$dec" in *%*) dec="$(url_decode "$dec")" ;; esac
-    target="$(normalize_path "$(dirname "$old")/$dec")"
-    now="$(moved_to "$moves" "$target")"
-    [ "$now" != "$target" ] || [ "$file" != "$old" ] || continue
-    # a dead link stays as written, so the report names what the author wrote
-    [ "$now" != "$target" ] || [ -e "$target" ] || continue
-    new="$(relpath "$(dirname "$file")" "$now")"
-    case "$dec" in */) new="$new/" ;; esac
-    [ "$new" = "$dec" ] && continue
-    printf '%s\t%s\n' "$raw" "$(md_dest "$new$suffix")" >> "$map"
-  done <<EOF
-$(md_link_dests "$file" | csort -u)
-EOF
-  if [ -s "$map" ]; then
-    tmp="$(mktemp)"
-    awk -v mapf="$map" '
-      BEGIN { while ((getline l < mapf) > 0) { t = index(l, "\t"); from[++n] = substr(l, 1, t - 1); to[n] = substr(l, t + 1) } }
-      # replace `](raw` (bare, ending at ")" or blank) and `](<raw>`, scanning left to right
-      {
-        s = $0; out = ""
-        while ((i = index(s, "](")) > 0) {
-          out = out substr(s, 1, i + 1); s = substr(s, i + 2)
-          ws = s; sub(/[^ \t].*$/, "", ws); out = out ws; s = substr(s, length(ws) + 1)
-          for (k = 1; k <= n; k++) {
-            if (substr(s, 1, length(from[k]) + 2) == "<" from[k] ">") { out = out to[k]; s = substr(s, length(from[k]) + 3); break }
-            nx = substr(s, length(from[k]) + 1, 1)
-            if (substr(s, 1, length(from[k])) == from[k] && (nx == ")" || nx == " " || nx == "\t")) {
-              out = out to[k]; s = substr(s, length(from[k]) + 1); break
-            }
-          }
-        }
-        print out s
-      }' "$file" > "$tmp"
-    write_if_changed "$tmp" "$file" "RELINKED" || true
-  fi
-  rm -f "$map"
-}
-
-# report_mentions <movesfile> — a `REVIEW:` line for each text file other than markdown that
-# names a moved file by its old project path (a code comment, an .rst, HTML). Those are not links
-# this plugin can parse, so they are reported, never rewritten.
-report_mentions() {
-  local list; list="$(mktemp)"
-  project_files | awk -v exts="$EXTERNAL_EXTS" '
-    BEGIN { n = split(exts " md markdown png jpg jpeg gif webp ico bmp zip gz tgz tar jar woff woff2 ttf otf eot mp3 mp4 mov", x, " ")
-            for (i = 1; i <= n; i++) skip[x[i]] = 1 }
-    { e = $0; sub(/^.*\//, "", e); if (!index(e, ".")) { print; next } sub(/^.*\./, "", e); if (!(tolower(e) in skip)) print }' > "$list"
-  awk -v movesf="$1" -v listf="$list" 'BEGIN {
-    while ((getline l < movesf) > 0) { t = index(l, "\t"); from[++n] = substr(l, 1, t - 1); to[n] = substr(l, t + 1) }
-    while ((getline f < listf) > 0) {
-      while ((getline line < f) > 0)
-        for (k = 1; k <= n; k++) if (!((f, k) in seen) && index(line, from[k])) {
-          seen[f, k] = 1; printf "REVIEW: %s names %s, now %s\n", f, from[k], to[k]
-        }
-      close(f)
-    }
-  }'
-  rm -f "$list"
-}
-
 # add_frontmatter <file> — title from the first `# ` heading (else the file name), and the
 # description left as TODO, the same placeholder `index` gives a new _index.md
 add_frontmatter() {
@@ -370,7 +238,11 @@ cmd_onboard() {
       done <<EOF
 $(project_files)
 EOF
-      report_mentions "$moves"
+      # non-markdown text naming a moved file: reported, never rewritten (markdown links were)
+      awk -F'\t' '{ print $1 "\t" $2 "\t0" }' "$moves" > "$moves.m"
+      project_files | text_files > "$moves.l"
+      report_mentions "$moves.m" "$moves.l"
+      rm -f "$moves.m" "$moves.l"
     fi
 
     while IFS=$'\t' read -r a k s d _; do

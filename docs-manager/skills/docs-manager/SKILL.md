@@ -1,6 +1,6 @@
 ---
 name: docs-manager
-description: Use when creating or maintaining a markdown documentation set treated as a product: per-folder _index.md navigation, link and anchor checks, its conventions (single source of truth, cross-links), diagrams kept as text beside their docs. Activate on "update the docs index", "check doc links", "broken anchor", "is this doc too big", "too many files in the docs folder", "search the docs", "find in the docs", or after adding, moving or removing docs. Diagrams: "add a diagram", "explain this with a picture", "is the diagram still accurate", "bless the diagram", "render the diagram", and before drawing or changing an ERD ("draw an ERD", "diagram the data model"). External reference material under docs/: "catalogue the external docs", "ingest these documents", "NO CARD", "extract the external document", and before answering from a vendor spec, contract or spreadsheet kept there. The agent instruction file, and before adding to it: "CLAUDE.md is too long", "clean up AGENTS.md", "where does this rule belong". A legacy project: "onboard a legacy project", "survey the existing docs", "gather the scattered docs into docs/", "/docs-manager:docs-manager init".
+description: Use when creating or maintaining a markdown documentation set treated as a product: per-folder _index.md navigation, link and anchor checks, its conventions (single source of truth, cross-links), diagrams kept as text beside their docs. Activate on "update the docs index", "check doc links", "broken anchor", "is this doc too big", "too many files in the docs folder", "search the docs", "find in the docs", "move or rename a doc", or after adding, moving or removing docs. Diagrams: "add a diagram", "explain this with a picture", "is the diagram still accurate", "bless the diagram", "render the diagram", and before drawing or changing an ERD ("draw an ERD", "diagram the data model"). External reference material under docs/: "catalogue the external docs", "ingest these documents", "NO CARD", "extract the external document", and before answering from a vendor spec, contract or spreadsheet kept there. The agent instruction file, and before adding to it: "CLAUDE.md is too long", "clean up AGENTS.md", "where does this rule belong". A legacy project: "onboard a legacy project", "survey the existing docs", "gather the scattered docs into docs/", "/docs-manager:docs-manager init".
 version: 1.11.0
 ---
 
@@ -94,6 +94,9 @@ bash <PLUGIN_ROOT>/scripts/docs.sh advice [root]
 
 # Find: each hit as its doc, description and the section to read, with line range; exit 1 when nothing
 bash <PLUGIN_ROOT>/scripts/docs.sh find <term>… [--in <folder>]
+
+# Move or rename docs or folders, from the project root; every link re-pointed (see Moving docs)
+bash <PLUGIN_ROOT>/scripts/docs.sh move <old> <new> [<old> <new>]… [--skip <dir>]… [--also <dir>]… [--rewrite-mentions]
 ```
 
 Notes:
@@ -126,10 +129,31 @@ folder and every folder under it until one sets it again; `0` turns a metric off
 
 **What to do with a finding:**
 - About to edit a doc or folder that advice flags → propose the split or regrouping to the user, with the
-  sections or groups the finding names. **Never split or move docs unasked.**
+  sections or groups the finding names. **Never split or move docs unasked.** Once agreed, regroup with
+  `docs.sh move` (**Moving docs** below), never by hand.
 - Writing a new doc → keep it under the thresholds from the start.
 - Write so grep finds the right place: file names and `##` headings that say what is there, the glossary's
   terms verbatim, one subject per `##` so a hit lands in a section that can be read alone.
+
+## Moving docs
+
+`docs.sh move` moves or renames docs, and whole folders, in one batch, run from the project root. Never move
+a doc with `mv` or `git mv` alone: every relative link to it, and its own links, break.
+
+```bash
+bash <PLUGIN_ROOT>/scripts/docs.sh move docs/setup.md docs/ops/setup.md docs/api docs/ref/api --skip tasks
+```
+
+- **Rewritten:** every relative link in every `.md` of the project (inline and `[label]: dest`), anchors kept;
+  the moved docs' own links; an external file's card moves with it. `git mv` for tracked files. The indexes
+  are regenerated, and a new folder's `_index.md` gets `description: TODO`: fill it in, then `index --write`.
+- **Reported, not rewritten:** a project path in other text, as `REVIEW: <file>:<line> names <old>, now <new>`
+  (code comments, `CLAUDE.md` prose, configs). Fix each one, or run again with `--rewrite-mentions`, which
+  rewrites only whole paths (`mydocs/a.md` and `docs/a.md.bak` are left alone).
+- `--skip <dir>`: a folder whose files keep the paths that were true when written (task history, a changelog).
+- `--also <dir>`: a folder outside the project to scan, such as the agent's memory; only ever reported.
+- A batch is checked before anything moves: a missing source, an existing destination or a path outside the
+  project refuses the whole run. Afterwards, `links` output (still-broken links) closes the run.
 
 ## Finding things in the docs
 

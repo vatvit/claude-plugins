@@ -19,6 +19,7 @@ docs-manager/
 │   ├── external.sh              ← external files (pdf, docx, …) and their cards
 │   ├── extract.sh               ← docx/xlsx/pptx/odt/ods/odp → outline / plain text (unzip + awk)
 │   ├── survey.sh                ← legacy project: survey its doc sources, onboard a plan
+│   ├── move.sh                  ← move: the mover, link rewriter and mention scanner (onboard uses them too)
 │   ├── advice.sh                ← advice: oversized docs, crowded folders, weak descriptions
 │   ├── find.sh                  ← find: hits as doc + section to read; terms meet in one section
 │   └── test/
@@ -87,6 +88,13 @@ Sourced, never executed. Holds what more than one script in *this* plugin needs:
   `md_link_dests` (skips fenced code; CommonMark: `<…>`, balanced parens, `"title"` dropped) and `%XX` is decoded by
   `url_decode` in the shell — awk's `%c` is multibyte-unsafe under gawk. It was a
   `\]\([^)]+\)` regex, which failed every name containing `(` or an escaped space.
+- `AWK_REFDEF` — awk `refdef_dest(line)`: the destination of a link reference definition (`[label]: dest`),
+  with `RD_AT`/`RD_LEN` for the span a rewriter replaces. `md_link_dests` emits these too, so `links` checks
+  them and `move` re-points them (PLUG-184). Prose like `[TODO]: fix this` is not one: what follows the
+  destination must be a title or nothing, and a footnote `[^1]:` never is.
+- `project_files` — **the one project walk** (`survey`, `onboard`, `move`): `git ls-files` (so `.gitignore`
+  holds) or `find`, dot-components and dependency/build/fixture folders dropped, `csort`ed so a plan lists
+  identically on every machine. It is not `docs_find`, which walks the docs tree.
 - `doc_link_records <root>` — the one link stream, with line and `#fragment`; `doc_links` is its
   path-only view. `md_anchors <file>` lists the anchors a link into a file may name (`s:<slug>` per ATX
   heading, GitHub rules, repeats `-1`/`-2`; `i:<id>` per `id=`/`name=` on any tag; code fences ignored).
@@ -109,7 +117,7 @@ associative arrays.
 ## scripts/docs.sh
 
 Subcommands: `index [--write|--check]`, `links`, `diagram …`, `external …`, `check`, `advice`, `find`,
-`survey [project]`, `onboard <plan> [project]`. Default root `docs`.
+`survey [project]`, `onboard <plan> [project]`, `move …`. Default root `docs`.
 
 Key behaviors (don't regress these):
 - **Deepest-first** directory processing so a parent `_index.md` reads freshly-written child
@@ -252,7 +260,8 @@ Key behaviors (don't regress these):
 - **The `### External documents` section is emitted only when a folder has externals**, so every
   existing `_index.md` regenerates byte-identical on upgrade. Case E2 pins it.
 - **A diagram's render artifact is not external.** `x.pdf` beside `x.diagram.md` is skipped (E3) —
-  without that every project rendering to PDF would fail `check`.
+  without that every project rendering to PDF would fail `check`. Nor is a PDF built from a doc: `x.pdf`
+  beside `x.md` (E3g–E3i, PLUG-152), unless it has a card, which says someone catalogued it (E3j). PDF only: a `.docx` beside a same-named `.md` is still reference material.
 - **`status` writes `-` for an empty field.** Tab is whitespace to `read`, so consecutive tabs
   collapse and shift every field after them — an orphan's card path landed in the wrong variable
   until this was fixed.
@@ -321,20 +330,35 @@ Key behaviors (don't regress these):
   only grows; a stale row is a `BROKEN LINK`, reported by `links`.
 - **`write`/`cite` rows only before the first onboard** (no sources block yet), or a user who dropped
   one would see it again forever.
-- **`project_files` is the one project walk**: `git ls-files` (so `.gitignore` holds) or `find`, then
-  the same exclusions, sorted with `LC_ALL=C` so a plan lists identically on every machine. It is not
-  `docs_find`, which walks the docs tree.
-- **Link rewriting reads destinations from `md_link_dests`**, the one parser, and replaces only those,
-  only inside `](…)`. A link that was already dead is left as written, so the report names it (O12).
-- `git mv` for a tracked file, so history follows (G2); a plain `mv` removes the folders it emptied,
-  as `git mv` does.
-- **`moved_to` resolves folders too.** A link to a moved folder goes to the folder most of its files
-  went to (a doc folder splits: prose to `docs/`, office files to `docs/external/`). A tie leaves the
-  link alone (N4).
+- **Moving, link rewriting and mention reports are `move.sh`'s** (below); onboard calls them.
 - **What onboard cannot rewrite, it reports.** `REVIEW:` names an `.rst`/`.adoc` moved into `docs/`,
   which has no frontmatter and no listing (N3). It also names a non-markdown text file whose text
-  mentions a moved file's old path (N5). Plain substring matching is fine because the output is a
-  report and never an edit. A `.txt` doc moves as `.md` instead (N1).
+  mentions a moved file's old path, by the same bounded scanner as `move` (N5). A `.txt` doc moves as
+  `.md` instead (N1).
+
+## scripts/move.sh
+
+`move <old> <new>… [--plan <tsv>] [--skip <dir>]… [--also <dir>]… [--rewrite-mentions]` (PLUG-184), and the
+machinery `onboard` shares. Sourced by `docs.sh`; runs in the project root.
+
+- **One mover, one rewriter, one scanner.** `move_file` (`git mv` when tracked, so history follows, G1/G2;
+  a plain `mv` removes the folders it emptied, as `git mv` does), `rewrite_links`, `report_mentions` /
+  `rewrite_mentions`. Do not grow a second copy in `survey.sh` or anywhere else.
+- **Link rewriting reads destinations from `md_link_dests`**, the one parser, and replaces only those:
+  inside `](…)`, or a reference definition's destination span. Fenced code is left alone. A link that was
+  already dead is left as written, so the report names it (O12, M5).
+- **`moved_to` resolves folders too.** A link to a moved folder goes to the folder most of its files
+  went to (a doc folder splits: prose to `docs/`, office files to `docs/external/`). A tie leaves the
+  link alone (N4). A folder argument is expanded into its files, so that holds for `move` too (F2).
+- **A mention is bounded** (`AWK_MENTION`): no path character just before, and none just after except a
+  sentence's `.`, so `mydocs/a.md`, `docs/a.mdx` and `docs/a.md.bak` are not `docs/a.md` (M9, W3). All pairs
+  match against the original line at once, longest first, so `a -> b, b -> c` in one batch cannot chain.
+  **Reported by default, rewritten only with `--rewrite-mentions`**: a report can afford a false hit, an
+  edit cannot. `--also` folders (outside the project) are only ever reported (A2).
+- **The batch is checked before anything moves** (`move_plan`): every problem is printed, then nothing
+  happens (R1–R4, R9). An external file takes its card along unless the batch moves the card (E1).
+- **A lock** (`mkdir`, in the git common dir, else `.docs-manager-move.lock` in the project) keeps two runs
+  from rewriting one file; a held lock refuses the run (R8), and the trap always releases it (R10).
 
 ## skills/docs-manager/references/
 
@@ -379,7 +403,9 @@ docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/diagram.test.sh   # 
 bash scripts/test/external.test.sh                                            # host (also index/check: dot-folders)
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/external.test.sh  # container
 bash scripts/test/onboard.test.sh                                             # host (git cases too)
+bash scripts/test/move.test.sh                                                # host (git case too; gawk and mawk too)
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/onboard.test.sh   # container
+docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/move.test.sh      # container
 bash scripts/test/docs.test.sh                                                # host (git-ignore + #anchor checks)
 bash scripts/test/advice.test.sh                                              # host (advice; also run it with gawk and mawk as awk)
 bash scripts/test/find.test.sh                                                # host (find; gawk and mawk too, and in the container)
@@ -392,7 +418,7 @@ docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'for t in scripts/test/*.test.sh
 **No HOME.** The plugin reads nothing from HOME; the project folder is enough (root `CLAUDE.md`, *Without HOME*;
 PLUG-123). The last line above keeps that true. Run it after any change that touches paths.
 
-`bash:5` has no git, so `docs.test.sh` and `onboard.test.sh` report its git cases (history kept, `.gitignore`
+`bash:5` has no git, so `docs.test.sh`, `onboard.test.sh` and `move.test.sh` report its git cases (history kept, `.gitignore`
 respected) as **skipped** there; the host run covers them.
 
 **Run both, always.** The host target (macOS bash 3.2 + BSD userland) catches `declare -A`,

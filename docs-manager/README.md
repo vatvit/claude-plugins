@@ -127,6 +127,18 @@ external files' cards are. Exit 0 when something is found, 1 when nothing is (wi
 pick other words from), 2 on bad usage. How Claude uses it is in
 [the skill](skills/docs-manager/SKILL.md#finding-things-in-the-docs).
 
+## Move
+
+`docs.sh move <old> <new> [<old> <new>]…`, run from the project root, moves or renames docs and whole folders
+in one batch (`git mv` for tracked files) and re-points every relative link in every `.md` of the project:
+inline links and reference definitions, `#anchors` kept, and the moved docs' own links. An external file's
+card moves with it, and the indexes are regenerated. A project path named anywhere else (a code comment,
+`CLAUDE.md` prose) is reported as `REVIEW: <file>:<line> names <old>, now <new>`; `--rewrite-mentions`
+rewrites those too, whole paths only. `--skip <dir>` leaves a history folder as written; `--also <dir>` scans
+a folder outside the project, such as the agent's memory, and only reports. The whole batch is checked
+before anything moves, and a lock keeps two runs apart.
+How Claude uses it is in [the skill](skills/docs-manager/SKILL.md#moving-docs).
+
 ## Diagrams
 
 A diagram lives in its own **source** file, `<name>.diagram.md` — frontmatter plus exactly one fenced
@@ -323,7 +335,8 @@ docs/external/
   so `external outline` and `external text` use `unzip` (macOS and busybox ship it) and awk. Other formats, or no `unzip`,
   give a `none` record and the card is written from a PDF export or a description.
 - **Recognised extensions:** `pdf doc docx xls xlsx ppt pptx odt ods odp rtf epub`. A `.pdf` rendered
-  from a diagram source beside it is output, not reference material, and is ignored.
+  from a diagram source beside it is output, not reference material, and is ignored; so is `x.pdf` built from
+  the markdown doc `x.md` beside it, unless it has a card.
 - Files you place in the project are committed as they are; the plugin only ever writes cards.
 
 ### Remote cards
@@ -400,6 +413,18 @@ When installed, invoke the tool as `bash <PLUGIN_ROOT>/scripts/docs.sh …` (the
 What a project needs after you update to a release. A release not listed here needs nothing beyond
 updating and running `/reload-plugins` in every open session. Entries start with the releases of
 2026-11-16; for earlier ones, see the git history.
+
+### 2.3.0
+
+- **`links` and `check` now read reference-style links** (`[label]: path`), as well as inline ones (PLUG-184).
+  A dead one was never reported before, so `check` may now fail with `BROKEN LINK` on an existing doc: fix
+  the definition, or remove it if nothing uses it.
+- `onboard`'s `REVIEW:` lines for a path named in code now carry the line (`<file>:<line>`) and match whole
+  paths only. Nothing to do.
+- **A PDF built from the markdown doc beside it** (`guide.pdf` next to `guide.md`) is now output, not an
+  external document (PLUG-152): `check` stops asking for its card, and the index stops listing it, so
+  `index --check` reports `DRIFT` once. Run `docs.sh index --write`. A PDF that already has a card stays
+  listed as before.
 
 ### 2.2.2
 

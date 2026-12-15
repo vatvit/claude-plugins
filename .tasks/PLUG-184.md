@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: docs.sh move — move/rename docs and rewrite every reference (links, project-root paths in code, agent memory)"
-status: approved
+status: completed
 type: feature
 priority: medium
 tags: ["docs-manager-plugin"]
@@ -42,17 +42,17 @@ project had to write its own mover to act on the advice.
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | survey.sh had the mover, rewriter and mention report; md_link_dests read inline links only |
+| 2 | requirements | done | per Why/What; mentions and memory report-only by default (assessment note) |
+| 3 | assessment | done | refactor into move.sh, no second copy; reference definitions need the one parser |
+| 4 | poc | skipped | the machinery existed and was tested |
+| 5 | domain-lens | skipped | no domain terms |
+| 6 | architecture | done | move.sh holds the machinery; project_files and AWK_REFDEF in lib.sh; onboard calls move.sh |
+| 7 | tests | done | move.test.sh 41 checks, seen red; 9 mutations red |
+| 8 | subtasks | skipped | one release |
+| 9 | implementation | done | docs-manager 2.3.0 |
+| 10 | tech-debt | done | test helpers still copied per suite: PLUG-182 |
+| 11 | reflection | done | SKILL.md Moving docs, README, plugin CLAUDE.md, Upgrading 2.3.0 |
 
 ## Current State
 
@@ -72,3 +72,30 @@ What a script should **not** do silently:
 - Agent memory outside the project: outside the project root, so report it; never write there by default.
 
 Re-check this at the start of the work (`context`/`assessment`), against the code as it is then.
+
+## Implementation (2026-12-15, docs-manager 2.3.0)
+
+- `docs.sh move <old> <new>… [--plan <tsv>] [--skip <dir>]… [--also <dir>]… [--rewrite-mentions]`, from the project
+  root. Folders are expanded into their files; an external file takes its card along; the whole batch is checked
+  before anything moves (`move_plan`); a `mkdir` lock in the git common dir (else `.docs-manager-move.lock`).
+- **No second copy.** `move_file`, `moved_to`, `moved_from`, `rewrite_links` moved from `survey.sh` to a new
+  `move.sh`; `project_files` to `lib.sh`. Onboard calls them.
+- **Reference definitions** (`[label]: dest`) are read by `md_link_dests` through `AWK_REFDEF`, so `links` now
+  checks them too (an Upgrading note: a dead one fails `check` now) and `rewrite_links` re-points them. The
+  rewriter also stopped editing inside fenced code, which the parser already skipped.
+- **Mentions** (a project path in code, `CLAUDE.md` prose): one bounded scanner, `AWK_MENTION`, for move and
+  onboard; `REVIEW: <file>:<line> names <old>, now <new>`. Reported by default, rewritten with
+  `--rewrite-mentions`. `--also` (agent memory) is report-only always. Onboard's REVIEW lines gained the line
+  number and stopped matching inside longer names.
+- Tests: `move.test.sh`, 41 checks (M, W, B, F, E, L, A, R, K, G), seen red (31 failing) before the code. Nine
+  mutations each turned a case red (bounds before/after, refdef parse/rewrite, card follow, skip, lock,
+  overwrite guard, rewrite flag). All docs-manager suites green: host, container, no HOME, git, gawk, mawk;
+  move and onboard also standalone (plugin copied alone).
+- Tried on a copy of this repo: `docs/guides/building.md` → `docs/guides/howto/building.md` in 4.5 s; the index
+  link rewritten, a new folder index (`description: TODO`), the root CLAUDE.md mention reported; `check` clean.
+- Not done: `./docs/x.md` in text is not matched as a mention (the `/` before it is a path character); a
+  diagram source's `refs:`/`watch:` paths are not rewritten when the diagram moves (`check` reports them).
+
+## Current State
+
+Completed in docs-manager 2.3.0. Next: PLUG-187 (`docs.sh split`) builds on `move.sh`.

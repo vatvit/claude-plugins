@@ -199,7 +199,7 @@ check "N2 the .txt gets frontmatter" "title: Notes" "$(sed -n 2p "$R/docs/notes.
 check "N3 a non-markdown doc is reported" "yes" "$(has "$out" 'REVIEW: docs/guide.rst is not markdown')"
 check "N4 links to a moved folder rewritten" "Docs live in [doc](docs/) and [the folder](docs)." "$(cat "$R/README.md")"
 check "N5 a non-markdown file naming a moved doc is reported" "yes" \
-  "$(has "$out" 'REVIEW: src/app.py names doc/setup.md, now docs/setup.md')"
+  "$(has "$out" 'REVIEW: src/app.py:1 names doc/setup.md, now docs/setup.md')"
 
 echo "== git =="
 

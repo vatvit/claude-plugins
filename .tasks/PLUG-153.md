@@ -1,6 +1,6 @@
 ---
 title: "Ukrainian Claude Desktop guides: add the Cowork screenshots"
-status: proposed
+status: completed
 type: docs
 priority: medium
 tags: ["docs-manager-plugin", "remote-docs-plugin", "task-plugin"]
@@ -50,3 +50,10 @@ steps in Part 1 are worded generically ("open the plugins section…") because t
 ## Current State
 
 All slots replaced; PDFs rebuilt. Not committed. Open: the screenshots show the user's own project folder name and test task titles.
+
+## Completed (2026-12-15)
+
+Found by a backlog review: commit caa87c4 (2026-11-17) did the work; the status had stayed `proposed`. Set to
+`completed`. The open point above was checked image by image: 5 of the 13 screenshots (`01-cowork`, `01-first-chat`,
+`02-task-created`, `02-task-list`, `02-task-show`) show the name of the user's own Claude project and its task
+prefix, and the PDFs embed them. Already pushed; what to do about it is the user's call.

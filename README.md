@@ -106,6 +106,8 @@ A hook regenerates it whenever a task file changes. [More →](task-roadmap/READ
   `_index.md`.
 - **Find:** `docs.sh find` searches the docs for several words that meet in one section and names the doc
   and the lines to read.
+- **Move:** `docs.sh move` moves or renames docs and folders and re-points every link to them; paths named in
+  code or `CLAUDE.md` are listed to fix, or rewritten on request.
 - **Legacy projects:** surveys the docs a project already has and, once you approve the plan,
   builds `docs/` from them, keeping git history and links.
 

@@ -280,7 +280,29 @@ function cut_chars(s, n,   i, k, b) {
   return s
 }'
 
-# md_link_dests <file> -> the destination of every inline link `[text](dest)`, one per line
+# AWK_REFDEF — an awk function `refdef_dest(line)`: the destination of a link reference definition
+# (`[label]: dest "title"`, up to three spaces of indent; a footnote `[^1]:` is none), else "". It sets
+# RD_AT (where the destination starts, `<` included) and RD_LEN (its length, `<…>` included), so a rewriter
+# replaces exactly that span. Text after the destination must be a title (`"`, `'` or `(` after a blank) or
+# nothing, so prose such as `[TODO]: fix this` is not a definition, as in CommonMark (PLUG-184).
+AWK_REFDEF='
+function refdef_dest(s,   i, j, r, d, t) {
+  RD_AT = 0; RD_LEN = 0
+  i = 1; while (i <= 4 && substr(s, i, 1) == " ") i++
+  if (i > 4 || substr(s, i, 1) != "[" || substr(s, i + 1, 1) == "^") return ""
+  j = index(substr(s, i), "]"); if (j < 3 || substr(s, i + j, 1) != ":") return ""
+  i = i + j + 1; while ((t = substr(s, i, 1)) == " " || t == "\t") i++
+  r = substr(s, i); if (r == "") return ""
+  if (substr(r, 1, 1) == "<") { j = index(r, ">"); if (!j) return ""; d = substr(r, 2, j - 2); RD_LEN = j }
+  else { d = r; sub(/[ \t].*$/, "", d); RD_LEN = length(d) }
+  r = substr(r, RD_LEN + 1); t = r; sub(/^[ \t]+/, "", t)
+  if (t != "" && (t == r || index("\"(" sprintf("%c", 39), substr(t, 1, 1)) == 0)) return ""
+  RD_AT = i
+  return d
+}'
+
+# md_link_dests <file> -> the destination of every inline link `[text](dest)` and of every link
+# reference definition `[label]: dest` (AWK_REFDEF), one per line
 #
 # CommonMark destinations: `<…>` may hold spaces and parentheses; a bare one ends at
 # whitespace or at the `)` that balances the opening one — so `a (1).docx` needs the `<…>`
@@ -288,9 +310,10 @@ function cut_chars(s, n,   i, k, b) {
 # both wrong. Lines inside a fenced code block (``` or ~~~) hold examples and yield nothing.
 # With a second argument, each line is `<line number><TAB><dest>`.
 md_link_dests() {
-  awk -v withline="${2:-}" "$AWK_FENCE"'
+  awk -v withline="${2:-}" "$AWK_FENCE$AWK_REFDEF"'
   in_fence($0) { next }
   {
+    if ((d = refdef_dest($0)) != "") { print (withline ? NR "\t" : "") d; next }
     s = $0
     while ((i = index(s, "](")) > 0) {
       s = substr(s, i + 2); sub(/^[ \t]+/, "", s)
@@ -593,5 +616,35 @@ write_if_changed() {
   fi
   mv "$tmp" "$target"
   echo "$label: $target"
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# The project
+# ---------------------------------------------------------------------------
+
+# project_files -> every file of the project in the cwd, project-relative, sorted bytewise
+# (LC_ALL=C), so a plan lists in the same order on every machine.
+#
+# `git ls-files` when the project is a work tree, so .gitignore is respected exactly; `find`
+# otherwise. Either way any dot-component is dropped (except CI under .github/workflows/ and
+# .gitlab-ci.yml), and so are dependency, build and fixture folders, which hold no docs of the
+# project's own.
+project_files() {
+  {
+    if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      git -c core.quotepath=off ls-files --cached --others --exclude-standard
+    else
+      find . -type f | sed 's|^\./||'
+    fi
+  } | awk '
+    BEGIN { n = split("node_modules vendor bower_components dist build target out coverage __pycache__ venv site-packages fixtures testdata __snapshots__", x, " ")
+            for (i = 1; i <= n; i++) skip[x[i]] = 1 }
+    $0 == ".gitlab-ci.yml" || index($0, ".github/workflows/") == 1 { print; next }
+    {
+      c = split($0, p, "/")
+      for (i = 1; i <= c; i++) if (substr(p[i], 1, 1) == "." || (i < c && (p[i] in skip))) next
+      print
+    }' | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | csort
   return 0
 }

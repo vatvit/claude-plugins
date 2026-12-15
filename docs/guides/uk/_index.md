@@ -13,8 +13,4 @@ description: User guides in Ukrainian for Claude Desktop (Cowork), Markdown sour
 ### Documents
 - [`01-docs-manager-remote-docs.md`](01-docs-manager-remote-docs.md) — Посібник українською для нетехнічних користувачів Claude Desktop (Cowork) — навіщо, як встановити і як користуватися docs-manager та remote-docs.
 - [`02-task.md`](02-task.md) — Посібник українською для нетехнічних користувачів Claude Desktop (Cowork) — навіщо і як вести задачі з плагіном task, самостійно або з командою.
-
-### External documents
-- [`01-docs-manager-remote-docs.pdf`](01-docs-manager-remote-docs.pdf) — _(no card yet)_
-- [`02-task.pdf`](02-task.pdf) — _(no card yet)_
 <!-- AUTO-INDEX:END -->

@@ -63,6 +63,22 @@ bash "$DOCS" index --write "$R" >/dev/null 2>&1
 check "E3a artifact not indexed as external" "no" "$(has "$(cat "$R/_index.md")" 'flow.pdf')"
 check "E3b artifact not reported" "" "$(bash "$DOCS" external status "$R" 2>&1)"
 
+# --- E3g: a PDF built from the markdown doc beside it is output too (PLUG-152) -
+R=$(fresh e3g)
+doc "$R/guide.md" </dev/null
+bin "$R/guide.pdf"
+bin "$R/vendor.pdf"
+bash "$DOCS" index --write "$R" >/dev/null 2>&1
+out="$(bash "$DOCS" external check "$R" 2>&1)"
+check "E3g a PDF beside its doc is not indexed as external" "no" "$(has "$(cat "$R/_index.md")" 'guide.pdf')"
+check "E3h and needs no card" "no" "$(has "$out" 'guide.pdf')"
+check "E3i a PDF with no doc of its name still needs one" "yes" "$(has "$out" 'NO CARD: '"$R"'/vendor.pdf')"
+doc "$R/notes.md" </dev/null
+bin "$R/notes.pdf"
+doc "$R/notes.pdf.md" "Signed copy of the notes" </dev/null
+bash "$DOCS" index --write "$R" >/dev/null 2>&1
+check "E3j a PDF someone catalogued stays reference material" "yes" "$(has "$(cat "$R/_index.md")" '[`notes.pdf`](notes.pdf.md) — Signed copy of the notes')"
+
 # --- E4: links to a card and to the file resolve; a missing file is caught ----
 R=$(fresh e4)
 bin "$R/external/vendor/spec.pdf"
