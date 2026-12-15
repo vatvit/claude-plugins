@@ -139,6 +139,15 @@ a folder outside the project, such as the agent's memory, and only reports. The 
 before anything moves, and a lock keeps two runs apart.
 How Claude uses it is in [the skill](skills/docs-manager/SKILL.md#moving-docs).
 
+## Split
+
+`docs.sh split` moves headings out of an oversized doc into parts under `<doc>/`, one doc per moved heading,
+with its subtree shifted up. The doc stays at its path as the hub, listing the parts where they were, so a link
+to it stays valid; every link to a moved anchor, in every doc of the project, is re-pointed, including anchors
+whose de-dup suffix changed. `--outline` prints the heading tree with sizes to plan from; the plan (which
+headings, part names, descriptions) is Claude's, agreed with you; `--dry-run` shows the result first. How
+Claude uses it is in [the skill](skills/docs-manager/SKILL.md#splitting-a-doc).
+
 ## Diagrams
 
 A diagram lives in its own **source** file, `<name>.diagram.md` — frontmatter plus exactly one fenced

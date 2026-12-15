@@ -425,7 +425,23 @@ function lc(s,   out, n, i, c, d, b) {
   return out
 }'
 
-# md_anchors <file> -> every anchor a link into <file> can name, one per line:
+# AWK_ATX — awk `atx(line)`: the level (1–6) of an ATX heading line, else 0, with its text (closing
+# hashes and blanks dropped) in ATX_TEXT. Up to three spaces of indent; `#x` is no heading. The one heading
+# rule: md_anchors slugs what it accepts, split cuts at it (PLUG-187). Fences are the caller's (AWK_FENCE).
+AWK_ATX='
+function atx(line,   h, ind, hs) {
+  if (line !~ /^ *#+([ \t]|$)/) return 0
+  ind = line; sub(/[^ ].*$/, "", ind); if (length(ind) > 3) return 0
+  h = line; sub(/^ +/, "", h)
+  hs = h; sub(/[^#].*$/, "", hs); if (length(hs) > 6) return 0
+  sub(/^#+[ \t]*/, "", h)
+  sub(/[ \t]+#+[ \t]*$/, "", h); sub(/^#+[ \t]*$/, "", h); sub(/[ \t]+$/, "", h)
+  ATX_TEXT = h
+  return length(hs)
+}'
+
+# md_anchors <file> [n] -> every anchor a link into <file> can name, one per line (with a second
+# argument, `<line number><TAB>` first):
 #   `s:<slug>`  a heading's GitHub-style slug: lower-cased, punctuation dropped except `-` and
 #               `_`, each space a `-` (never trimmed), non-ASCII letters kept; a repeat of a slug
 #               gets `-1`, `-2`…
@@ -438,7 +454,7 @@ function lc(s,   out, n, i, c, d, b) {
 # table misses is kept, which can only make this check accept a link GitHub would reject, never the
 # reverse. Runs under LC_ALL=C, so the loop walks bytes on every awk.
 md_anchors() {
-  LC_ALL=C awk "$AWK_FOLD$AWK_FENCE"'
+  LC_ALL=C awk -v withline="${2:-}" "$AWK_FOLD$AWK_FENCE$AWK_ATX"'
   function attr(tag, name,   re, m, v) {
     re = "[ \t]" name "=\"[^\"]*\""
     if (match(tag, re)) { m = substr(tag, RSTART, RLENGTH); v = substr(m, index(m, "\"") + 1); sub(/"$/, "", v); return v }
@@ -487,24 +503,19 @@ md_anchors() {
     s = $0
     while (match(s, /<[A-Za-z][^>]*>/)) {
       tag = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
-      if ((v = attr(tag, "id")) != "") print "i:" v
-      if ((v = attr(tag, "name")) != "") print "i:" v
+      if ((v = attr(tag, "id")) != "") print (withline ? NR "\t" : "") "i:" v
+      if ((v = attr(tag, "name")) != "") print (withline ? NR "\t" : "") "i:" v
     }
   }
-  /^ *#+([ \t]|$)/ {
-    h = $0; indent = h; sub(/[^ ].*$/, "", indent); if (length(indent) > 3) next
-    sub(/^ +/, "", h)
-    hashes = h; sub(/[^#].*$/, "", hashes); if (length(hashes) > 6) next
-    sub(/^#+[ \t]*/, "", h)
-    sub(/[ \t]+#+[ \t]*$/, "", h); sub(/^#+[ \t]*$/, "", h); sub(/[ \t]+$/, "", h)
-    base = slug(h); sl = base
+  atx($0) {
+    base = slug(ATX_TEXT); sl = base
     if (base in seen) {
       n = seen[base]
       do { sl = base "-" n; n++ } while (sl in used)
       seen[base] = n
     } else seen[base] = 1
     used[sl] = 1
-    if (sl != "") print "s:" sl
+    if (sl != "") print (withline ? NR "\t" : "") "s:" sl
   }' "$1"
 }
 

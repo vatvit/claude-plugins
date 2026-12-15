@@ -71,36 +71,43 @@ rewrite_links() {
   done <<EOF
 $(md_link_dests "$file" | csort -u)
 EOF
-  if [ -s "$map" ]; then
-    tmp="$(mktemp)"
-    awk -v mapf="$map" "$AWK_FENCE$AWK_REFDEF"'
-      BEGIN { while ((getline l < mapf) > 0) { t = index(l, "\t"); from[++n] = substr(l, 1, t - 1); to[n] = substr(l, t + 1) } }
-      in_fence($0) { print; next }
-      # a reference definition: replace its destination span, `<…>` included
-      (d = refdef_dest($0)) != "" {
-        s = $0
-        for (k = 1; k <= n; k++) if (d == from[k]) { s = substr(s, 1, RD_AT - 1) to[k] substr(s, RD_AT + RD_LEN); break }
-        print s; next
-      }
-      # replace `](raw` (bare, ending at ")" or blank) and `](<raw>`, scanning left to right
-      {
-        s = $0; out = ""
-        while ((i = index(s, "](")) > 0) {
-          out = out substr(s, 1, i + 1); s = substr(s, i + 2)
-          ws = s; sub(/[^ \t].*$/, "", ws); out = out ws; s = substr(s, length(ws) + 1)
-          for (k = 1; k <= n; k++) {
-            if (substr(s, 1, length(from[k]) + 2) == "<" from[k] ">") { out = out to[k]; s = substr(s, length(from[k]) + 3); break }
-            nx = substr(s, length(from[k]) + 1, 1)
-            if (substr(s, 1, length(from[k])) == from[k] && (nx == ")" || nx == " " || nx == "\t")) {
-              out = out to[k]; s = substr(s, length(from[k]) + 1); break
-            }
+  [ -s "$map" ] && apply_link_map "$file" "$map" RELINKED
+  rm -f "$map"
+}
+
+# apply_link_map <file> <mapfile> <label> — replace link destinations in <file>: each map line is
+# `old<TAB>new`, both as written in a link. Only a whole destination inside `](…)` (bare or `<…>`) or a
+# reference definition's destination is replaced; fenced code is left alone. Diff-guarded, `<label>: <file>`
+# when it wrote. rewrite_links and split build the maps; this is the one writer of links.
+apply_link_map() {
+  local tmp
+  tmp="$(mktemp)"
+  awk -v mapf="$2" "$AWK_FENCE$AWK_REFDEF"'
+    BEGIN { while ((getline l < mapf) > 0) { t = index(l, "\t"); from[++n] = substr(l, 1, t - 1); to[n] = substr(l, t + 1) } }
+    in_fence($0) { print; next }
+    # a reference definition: replace its destination span, `<…>` included
+    (d = refdef_dest($0)) != "" {
+      s = $0
+      for (k = 1; k <= n; k++) if (d == from[k]) { s = substr(s, 1, RD_AT - 1) to[k] substr(s, RD_AT + RD_LEN); break }
+      print s; next
+    }
+    # replace `](raw` (bare, ending at ")" or blank) and `](<raw>`, scanning left to right
+    {
+      s = $0; out = ""
+      while ((i = index(s, "](")) > 0) {
+        out = out substr(s, 1, i + 1); s = substr(s, i + 2)
+        ws = s; sub(/[^ \t].*$/, "", ws); out = out ws; s = substr(s, length(ws) + 1)
+        for (k = 1; k <= n; k++) {
+          if (substr(s, 1, length(from[k]) + 2) == "<" from[k] ">") { out = out to[k]; s = substr(s, length(from[k]) + 3); break }
+          nx = substr(s, length(from[k]) + 1, 1)
+          if (substr(s, 1, length(from[k])) == from[k] && (nx == ")" || nx == " " || nx == "\t")) {
+            out = out to[k]; s = substr(s, length(from[k]) + 1); break
           }
         }
-        print out s
-      }' "$file" > "$tmp"
-    write_if_changed "$tmp" "$file" "RELINKED" || true
-  fi
-  rm -f "$map"
+      }
+      print out s
+    }' "$1" > "$tmp"
+  write_if_changed "$tmp" "$1" "$3" || true
 }
 
 # text_files [md] — filter a list of paths (stdin) to text files: binary and office extensions are
@@ -224,6 +231,15 @@ EOF
   return $rc
 }
 
+# project_lock -> take the project's move lock (`mkdir`, in the git common dir, else in the project) and print
+# its path; non-zero, with the reason on stderr, when another move or split holds it. The caller removes it.
+project_lock() {
+  local lock=".docs-manager-move.lock" g
+  if command -v git >/dev/null 2>&1 && g="$(git rev-parse --git-common-dir 2>/dev/null)"; then lock="$g/docs-manager-move.lock"; fi
+  mkdir "$lock" 2>/dev/null || { echo "MOVE: another move is running in this project ($lock); if none is, remove that folder" >&2; return 1; }
+  printf '%s\n' "$lock"
+}
+
 # in_skip <path> <skipfile> -> 0 when <path> is one of the skipped folders or under one
 in_skip() {
   awk -v p="$1" '{ if (p == $0 || index(p, $0 "/") == 1) f = 1 } END { exit !f }' "$2"
@@ -256,9 +272,7 @@ cmd_move() {
   done
   [ -s "$pairs" ] || { rm -f "$pairs" "$skips" "$alsos"; move_usage; return 2; }
   (
-    lock=".docs-manager-move.lock"
-    if command -v git >/dev/null 2>&1 && g="$(git rev-parse --git-common-dir 2>/dev/null)"; then lock="$g/docs-manager-move.lock"; fi
-    mkdir "$lock" 2>/dev/null || { echo "MOVE: another move is running in this project ($lock); if none is, remove that folder" >&2; exit 1; }
+    lock="$(project_lock)" || exit 1
     moves="$(mktemp)"; ments="$(mktemp)"; list="$(mktemp)"
     trap 'rmdir "$lock" 2>/dev/null; rm -f "$moves" "$ments" "$list" "$pairs" "$skips" "$alsos"' EXIT
     move_plan "$pairs" "$moves" "$ments" || { echo "Nothing was moved." >&2; exit 1; }

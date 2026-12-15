@@ -1,6 +1,6 @@
 ---
 name: docs-manager
-description: Use when creating or maintaining a markdown documentation set treated as a product: per-folder _index.md navigation, link and anchor checks, its conventions (single source of truth, cross-links), diagrams kept as text beside their docs. Activate on "update the docs index", "check doc links", "broken anchor", "is this doc too big", "too many files in the docs folder", "search the docs", "find in the docs", "move or rename a doc", or after adding, moving or removing docs. Diagrams: "add a diagram", "explain this with a picture", "is the diagram still accurate", "bless the diagram", "render the diagram", and before drawing or changing an ERD ("draw an ERD", "diagram the data model"). External reference material under docs/: "catalogue the external docs", "ingest these documents", "NO CARD", "extract the external document", and before answering from a vendor spec, contract or spreadsheet kept there. The agent instruction file, and before adding to it: "CLAUDE.md is too long", "clean up AGENTS.md", "where does this rule belong". A legacy project: "onboard a legacy project", "survey the existing docs", "gather the scattered docs into docs/", "/docs-manager:docs-manager init".
+description: Use when creating or maintaining a markdown documentation set treated as a product: per-folder _index.md navigation, link and anchor checks, its conventions (single source of truth, cross-links), diagrams kept as text beside their docs. Activate on "update the docs index", "check doc links", "broken anchor", "is this doc too big", "too many files in the docs folder", "search the docs", "find in the docs", "move, rename or split a doc", or after adding, moving or removing docs. Diagrams: "add a diagram", "explain this with a picture", "is the diagram still accurate", "bless the diagram", "render the diagram", and before drawing or changing an ERD ("draw an ERD", "diagram the data model"). External reference material under docs/: "catalogue the external docs", "ingest these documents", "NO CARD", "extract the external document", and before answering from a vendor spec, contract or spreadsheet kept there. The agent instruction file, and before adding to it: "CLAUDE.md is too long", "clean up AGENTS.md", "where does this rule belong". A legacy project: "onboard a legacy project", "survey the existing docs", "gather the scattered docs into docs/", "/docs-manager:docs-manager init".
 version: 1.11.0
 ---
 
@@ -97,6 +97,10 @@ bash <PLUGIN_ROOT>/scripts/docs.sh find <term>… [--in <folder>]
 
 # Move or rename docs or folders, from the project root; every link re-pointed (see Moving docs)
 bash <PLUGIN_ROOT>/scripts/docs.sh move <old> <new> [<old> <new>]… [--skip <dir>]… [--also <dir>]… [--rewrite-mentions]
+
+# Split a doc: its heading tree with sizes, then the cut by a plan (see Splitting a doc)
+bash <PLUGIN_ROOT>/scripts/docs.sh split --outline <doc>
+bash <PLUGIN_ROOT>/scripts/docs.sh split <doc> --plan <tsv> [--folder-description <text>] [--dry-run] [--skip <path>]…
 ```
 
 Notes:
@@ -130,7 +134,7 @@ folder and every folder under it until one sets it again; `0` turns a metric off
 **What to do with a finding:**
 - About to edit a doc or folder that advice flags → propose the split or regrouping to the user, with the
   sections or groups the finding names. **Never split or move docs unasked.** Once agreed, regroup with
-  `docs.sh move` (**Moving docs** below), never by hand.
+  `docs.sh move` and split with `docs.sh split` (**Moving docs**, **Splitting a doc** below), never by hand.
 - Writing a new doc → keep it under the thresholds from the start.
 - Write so grep finds the right place: file names and `##` headings that say what is there, the glossary's
   terms verbatim, one subject per `##` so a hit lands in a section that can be read alone.
@@ -154,6 +158,24 @@ bash <PLUGIN_ROOT>/scripts/docs.sh move docs/setup.md docs/ops/setup.md docs/api
 - `--also <dir>`: a folder outside the project to scan, such as the agent's memory; only ever reported.
 - A batch is checked before anything moves: a missing source, an existing destination or a path outside the
   project refuses the whole run. Afterwards, `links` output (still-broken links) closes the run.
+
+## Splitting a doc
+
+`docs.sh split` moves headings out of a doc into parts; the doc stays as the hub. The script does the cutting
+and every re-pointed link; what moves, the part names and descriptions are yours to plan, and the user's to agree.
+
+1. `docs.sh split --outline <doc>`: one row per heading, `line  level  subtree chars  own chars  path`. The
+   largest subtrees are the candidates; advice names them too.
+2. Write the plan, one row per part, tab-separated: `<path as printed><TAB><part name><TAB><description>`. The
+   part becomes `<doc-dir>/<doc-name>/<part>.md`, its heading the `#`, its subtree shifted up with it. A heading
+   inside another moved one may be its own part: it leaves a "See …" line linking to it in its parent. One heading per part.
+3. `--dry-run` prints each part and every anchor whose file or name changes, and writes nothing. Show it.
+4. Run it. A new parts folder needs `--folder-description` (its card; never `TODO`). The hub keeps its
+   frontmatter, intro and unmoved headings, with a list of the parts where the first one was; links to the doc
+   itself stay valid. Every link to a moved anchor is re-pointed in every `.md` of the project, de-dup suffixes
+   included (`#example-1` may become `#example`); the parts' own relative links are re-relativised; a path with a
+   moved anchor in other text is a `REVIEW:` line, as with `move` (`--rewrite-mentions`, `--skip`, `--also` too).
+5. Afterwards: read the hub's intro, which may now promise what moved, and fix it in prose.
 
 ## Finding things in the docs
 

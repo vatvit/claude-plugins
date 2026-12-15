@@ -1,6 +1,6 @@
 ---
 title: "docs-manager: docs.sh split — move headings out of an oversized doc into parts, re-pointing every anchor"
-status: approved
+status: completed
 type: feature
 priority: medium
 tags: ["docs-manager-plugin"]
@@ -14,17 +14,17 @@ created: 2026-12-11 08:04
 
 | # | Step | Status | Notes |
 |---|------|--------|-------|
-| 1 | context | — | |
-| 2 | requirements | — | |
-| 3 | assessment | — | |
-| 4 | poc | — | |
-| 5 | domain-lens | — | |
-| 6 | architecture | — | |
-| 7 | tests | — | |
-| 8 | subtasks | — | |
-| 9 | implementation | — | |
-| 10 | tech-debt | — | |
-| 11 | reflection | — | |
+| 1 | context | done | move.sh (PLUG-184) gave the link writer and lock; md_anchors the slug, without lines |
+| 2 | requirements | done | per What; one heading per part; descriptions and folder card from the plan, never TODO |
+| 3 | assessment | done | mechanics vs judgement as in the assessment note; md_anchors needs line numbers |
+| 4 | poc | skipped | fixture-driven, then a real Cyrillic guide |
+| 5 | domain-lens | skipped | no domain terms |
+| 6 | architecture | done | split.sh; AWK_ATX shared with md_anchors; apply_link_map and project_lock shared with move |
+| 7 | tests | done | split.test.sh 36 checks, seen red; 10 mutations red |
+| 8 | subtasks | skipped | one release |
+| 9 | implementation | done | docs-manager 2.4.0 |
+| 10 | tech-debt | done | none new; test helpers copied per suite stay PLUG-182 |
+| 11 | reflection | done | SKILL.md Splitting a doc, READMEs, plugin CLAUDE.md |
 
 ## Why
 
@@ -60,3 +60,27 @@ What is judgement, and so Claude's job, given to the script as a plan:
 That split is already the task's design (`--outline` to plan, a plan file to execute, `--dry-run`).
 
 It depends on PLUG-184's shared move and link-rewrite helper. Re-check at the start of the work.
+
+## Implementation (2026-12-15, docs-manager 2.4.0)
+
+- `docs.sh split --outline <doc>` (line, level, subtree and own characters, heading path) and
+  `docs.sh split <doc> --plan <tsv> [--folder-description <text>] [--dry-run] [--skip <path>]… [--also <dir>]…
+  [--rewrite-mentions]`. Plan rows: `heading path<TAB>part<TAB>description`; a doc's one `#` title is left out of
+  paths. Parts go to `<doc-dir>/<doc-name>/<part>.md`, heading as `#`, subtree shifted; a nested row is its own
+  part with a pointer in its parent; the hub keeps the rest and a `PARTS` block where the first part was (a second
+  split adds to it).
+- New anchors: every output slugged by `md_anchors <file> n` (new: line numbers) and joined to the old ones through
+  line provenance, so a de-dup suffix that changes in the hub is followed (`#example-1` → `#example`).
+- Shared, not copied: `AWK_ATX` (the heading rule, now also md_anchors'), `apply_link_map` (the one link writer,
+  extracted from `rewrite_links`), `project_lock`, the mention scanner and `in_skip` from move.sh.
+- Different from the consumer tool's design: one heading per part (several headings into one part is not
+  supported); the parts list is placed where the first moved heading was, not at each one.
+- Tests: `split.test.sh`, 36 checks (O, D, S, T, R), seen red before the code (28 failing). Ten mutations each
+  turned a case red. All docs-manager suites green: host, container, no HOME, git, gawk, mawk.
+- Tried on a copy of this repo: the Ukrainian task guide split into two parts in 3.3 s; Cyrillic anchors in a test
+  link re-pointed, image links re-relativised to `../images/`, `check` OK. That run found that `--dry-run` refused
+  without a folder description; it now previews and says what is missing (D3).
+
+## Current State
+
+Completed in docs-manager 2.4.0.

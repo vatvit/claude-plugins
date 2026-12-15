@@ -20,6 +20,7 @@ docs-manager/
 │   ├── extract.sh               ← docx/xlsx/pptx/odt/ods/odp → outline / plain text (unzip + awk)
 │   ├── survey.sh                ← legacy project: survey its doc sources, onboard a plan
 │   ├── move.sh                  ← move: the mover, link rewriter and mention scanner (onboard uses them too)
+│   ├── split.sh                 ← split: headings of an oversized doc into parts, anchors re-pointed
 │   ├── advice.sh                ← advice: oversized docs, crowded folders, weak descriptions
 │   ├── find.sh                  ← find: hits as doc + section to read; terms meet in one section
 │   └── test/
@@ -92,6 +93,9 @@ Sourced, never executed. Holds what more than one script in *this* plugin needs:
   with `RD_AT`/`RD_LEN` for the span a rewriter replaces. `md_link_dests` emits these too, so `links` checks
   them and `move` re-points them (PLUG-184). Prose like `[TODO]: fix this` is not one: what follows the
   destination must be a title or nothing, and a footnote `[^1]:` never is.
+- `AWK_ATX` — awk `atx(line)`: an ATX heading's level, text in `ATX_TEXT`. **The one heading rule**:
+  `md_anchors` slugs what it accepts and `split` cuts at it, so they cannot disagree about what a heading is.
+  `md_anchors <file> n` prefixes each anchor with its line, which `split` joins on (PLUG-187).
 - `project_files` — **the one project walk** (`survey`, `onboard`, `move`): `git ls-files` (so `.gitignore`
   holds) or `find`, dot-components and dependency/build/fixture folders dropped, `csort`ed so a plan lists
   identically on every machine. It is not `docs_find`, which walks the docs tree.
@@ -314,6 +318,24 @@ packages of XML, read by `unzip -p` + awk with `RS = "<"` (one tag per record). 
   ~1M rows with `number-*-repeated`; the range ends at the last cell that holds something.
 - Nothing here writes. Callers keeping output put it in a temp dir, never the repo.
 
+## scripts/split.sh
+
+`split --outline <doc>` and `split <doc> --plan <tsv> […]` (PLUG-187). Sourced by `docs.sh`; needs `move.sh`.
+
+- **Mechanics here, judgement in the plan.** Which headings, part names, descriptions and the folder card's
+  description come from Claude; the script never guesses one (no `TODO`; a missing one refuses the run, R2).
+- **A line belongs to the innermost planned heading around it**, else to the hub (`split_cut`). A nested plan
+  row is its own part and leaves a pointer in its parent (S4); the hub gets one `PARTS` block, and a second
+  split adds to it rather than writing another (T2).
+- **New anchors are computed, never derived.** Each output is slugged by `md_anchors … n` and joined to the old
+  anchors through the line each output line came from (`prov`), so a de-dup suffix that changes in the hub is
+  followed too (S10: `#example-1` → `#example`).
+- **Links are rewritten only through `apply_link_map`** (move.sh), the one link writer; `split_relink` builds
+  each file's map, resolving relative links from where the text was written (the doc, for the hub and the
+  parts). Generated pointers are written doc-relative for the same reason, then re-relativised (S4, S6).
+- **The awk emits typed records** (`E` problem, `R` row) instead of writing to `/dev/stderr`.
+- `--dry-run` takes no lock and writes nothing (D1); a missing folder description is said but not fatal there (D3).
+
 ## scripts/survey.sh
 
 `survey [project]` prints a plan (`action kind source destination bytes`, tab-separated);
@@ -404,8 +426,10 @@ bash scripts/test/external.test.sh                                            # 
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/external.test.sh  # container
 bash scripts/test/onboard.test.sh                                             # host (git cases too)
 bash scripts/test/move.test.sh                                                # host (git case too; gawk and mawk too)
+bash scripts/test/split.test.sh                                               # host (gawk and mawk too)
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/onboard.test.sh   # container
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/move.test.sh      # container
+docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/split.test.sh     # container
 bash scripts/test/docs.test.sh                                                # host (git-ignore + #anchor checks)
 bash scripts/test/advice.test.sh                                              # host (advice; also run it with gawk and mawk as awk)
 bash scripts/test/find.test.sh                                                # host (find; gawk and mawk too, and in the container)
