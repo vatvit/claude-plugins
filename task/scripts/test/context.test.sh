@@ -93,6 +93,46 @@ printf 'The user said: export invoices %s\n' "$long" >> "$T/TST-004.md"
 line="$(cg 1 | grep 'TST-004.md:7:')"
 check "C13 a long line is cut on a character, with an ellipsis" "yes" \
   "$(printf '%s' "$line" | grep -q '…$' && [ "$(printf '%s' "$line" | LC_ALL=C awk '{ print length($0) }')" -le 230 ] && echo yes)"
+echo "== common words (PLUG-194) =="
+# A register where a product name is in most titles: it says nothing about any one task.
+Q="$TMP/common"; mkdir -p "$Q/.tasks"
+ct() { printf -- '---\ntitle: "%s"\nstatus: proposed\n---\n\n' "$2" > "$Q/.tasks/TST-$1.md"; cat >> "$Q/.tasks/TST-$1.md"; }
+ct 101 "acme widget: colour picker for the palette swatches" </dev/null
+ct 102 "acme widget: install from the store" <<'X'
+The user said: the acme widget installs from the store only.
+X
+ct 103 "acme widget: presets" <<'X'
+The user said: the colour picker shows the palette first.
+X
+ct 104 "acme widget: speed" <<'X'
+The user said: the acme picker must open fast.
+X
+ct 105 "acme widget: naming" <<'X'
+The user said: palette names are free text.
+X
+for n in 106 107 108 109 110; do ct $n "acme widget: chore $n" </dev/null; done
+ct 111 "Logo" </dev/null; ct 112 "Fonts" </dev/null
+qg() { bash "$CG" "$Q/.tasks" TST "$@" 2>&1; }
+out="$(qg 101)"
+contains "C15 a word in the titles of most tasks is not a topic word" "words: colour picker palette swatches" "$out"
+contains "C15b it is named, and counts as one word with the other common ones" "common, together one word: acme widget (--words to choose the words)" "$out"
+quotes="$(sect "the user's words" "$out")"
+lacks "C15c the common pair no longer pulls in an off-topic quote" "installs from the store" "$quotes"
+contains "C15j a common word with one topic word still makes two" ".tasks/TST-104.md:6: The user said: the acme picker must open fast." "$quotes"
+contains "C15d an on-topic quote still comes" ".tasks/TST-103.md:6: The user said: the colour picker shows the palette first." "$quotes"
+out="$(qg 101 --words "acme widget store")"
+contains "C15e --words keeps a common word" "words: acme widget store" "$out"
+lacks "C15f and sets none apart" "common, together" "$out"
+contains "C15k narrowing drops the common words first" '--words "colour picker palette swatches"' "$(qg 101 --max 0)"
+lacks "C15l the common words count as one word toward a long list, so one topic word alone is not enough" \
+  "palette names are free" "$(sect "the user's words" "$(qg "acme colour picker palette")")"
+out="$(qg "acme widget")"
+lacks "C15m when every word is common none is set apart" "common, together" "$out"
+contains "C15n and they still find" "installs from the store" "$out"
+contains "C15h --common 100 keeps every word" "words: acme widget colour picker palette swatches" "$(qg 101 --common 100)"
+qg 101 --common x >/dev/null; check "C15i --common takes a number" "2" "$?"
+contains "C15g a register too small to tell keeps every word" "words: export invoices ledger billing" "$(cg 1)"
+
 sums() { find "$P" -type f | LC_ALL=C sort | while IFS= read -r f; do cksum "$f"; done; }
 before="$(sums)"; cg 1 >/dev/null; cg "export" --max 1 >/dev/null
 check "C14 nothing is written" "$before" "$(sums)"

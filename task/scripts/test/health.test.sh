@@ -55,7 +55,11 @@ Y=""; i=0; while [ $i -lt 150 ]; do Y="${Y}я"; i=$((i+1)); done
 task 010 proposed "Long question" <<X
 Waits on the user: $Y
 X
+# loose tasks, in no epic: the backlog form (PLUG-193)
+printf -- '---\ntitle: "Loose and done"\nstatus: proposed\ntype: bug\ntags: ["x"]\n---\n\nbody\n' > "$T/TST-011.md"
+printf -- '---\ntitle: "Loose and stale"\nstatus: in-progress\ntype: bug\ntags: ["y", "x-tra"]\n---\n\nbody\n' > "$T/TST-012.md"
 commit 30 "tasks: all"
+commit 10 "fix: the loose one (TST-011)"
 commit 20 "feat: export (TST-006)"
 touch "$T/TST-003.md"; printf 'more\n' >> "$T/TST-003.md"; commit 1 "tasks: TST-003 progress" "$T/TST-003.md"
 
@@ -88,6 +92,24 @@ lacks "H7 a closed task gives no lead" 'TST-009' "$(health)"
 
 Y90=""; i=0; while [ $i -lt 90 ]; do Y90="${Y90}я"; i=$((i+1)); done
 contains "H3f a long line is cut whole characters, with an ellipsis" "\"line\":\"Waits on the user: ${Y90}…\"" "$(health)"
+
+echo "== the whole backlog (PLUG-193) =="
+bl() { TASK_NOW=$NOW bash "$SCRIPT" "$T" TST --backlog "$@" 2>/dev/null; }
+bllead() { bl "$@" | grep -oE "\"$LEAD\":\[[^]]*\]" | grep -oE '"TST-[0-9]+"' | tr -d '"' | tr '\n' ' ' | sed 's/ $//'; }
+out="$(bl)"; rc=$?
+check "H9 --backlog exits 0" "0" "$rc"
+contains "H9b says its scope and how many open tasks it read (epics not counted: their members are)" '"scope":"backlog","open":10' "$out"
+lacks "H9c no epic fields" '"subtasks"' "$out"
+LEAD=maybe_done; check "H9d a loose task named by a later commit is maybe done; an epic member still is" "TST-006 TST-011" "$(bllead)"
+LEAD=stale; check "H9e stale covers loose tasks too" "TST-002 TST-006 TST-012" "$(bllead)"
+lacks "H9f a closed task gives no lead" 'TST-009' "$out"
+LEAD=maybe_done; check "H9g --tag narrows to the open tasks with that tag" "TST-011" "$(bllead --tag x)"
+contains "H9h with the tag in the scope" '"scope":"backlog","tag":"x","open":1' "$(bl --tag x)"
+LEAD=stale; check "H9i a tag matches whole, not as a prefix" "" "$(bllead --tag x)"
+contains "H9j health options apply" '"stale_days":40' "$(bl --stale-days 40)"
+TASK_NOW=$NOW bash "$SCRIPT" "$T" TST alpha --tag x >/dev/null 2>&1; check "H9k --tag without --backlog is an error" "2" "$?"
+TASK_NOW=$NOW bash "$SCRIPT" "$T" TST --backlog --mode status >/dev/null 2>&1; check "H9l the backlog form is health only" "2" "$?"
+check "H9m the epic form is unchanged by loose tasks" "TST-006" "$(lead maybe_done)"
 
 echo "== outside git =="
 Q="$TMP/plain"; mkdir -p "$Q"; cp "$T"/*.md "$Q/"

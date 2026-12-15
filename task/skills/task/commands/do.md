@@ -70,6 +70,8 @@ flagged: a rejection is a decision), dependencies with their status (another tra
 never guess it), and rule lines from `docs/`. About 1k tokens; read it yourself, then open only the lines that
 matter. The choices, cheapest first:
 - **Cut or noisy** ("… N more", "extract cut"): rerun with the narrower `--words` it suggests, or your own.
+- **`common, together one word:`** names words in the titles of most tasks (a plugin or product name). They
+  count as one word, so two of them alone do not make a match; if one *is* the topic here, pass `--words`.
 - **A free-text topic** instead of an id works the same (`context-gather.sh … "nightly export"`).
 - **The project marks the user's words differently** (a quote style, "per <name>:"): pass `--marker` (repeatable).
 - **Still too much to read in place**: hand the extract and the lines to open to a subagent (`Explore`) and ask

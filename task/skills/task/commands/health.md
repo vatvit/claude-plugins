@@ -2,18 +2,25 @@
 
 `/task health <epic>` checks whether an epic's register still tells the truth: which open tasks look
 stale, done, duplicated, or stuck waiting on the user or on another team. The dashboard (`/task do <epic>`)
-answers "what next"; health answers "can I trust these statuses".
+answers "what next"; health answers "can I trust these statuses". `/task health` with no epic does the same
+for the whole open backlog, `/task health tag=<t>` for the open tasks with that tag.
 
 **When to run it, without being asked:** after a context reset, before answering "where are we" /
-"what are we working on", and before planning the next work on an epic. A register that drifted gives a
-confident wrong answer; this is the check that it did not.
+"what are we working on", and before planning the next work on an epic: the epic form. Before a backlog
+review, "what is the situation", "what is open", or picking the next task when most tasks are in no epic: the
+backlog form, since an epic's form never sees a loose task. A register that drifted gives a confident wrong
+answer; this is the check that it did not.
 
 ```
 <PLUGIN_ROOT>/scripts/epic-dashboard.sh <tasksDir> <prefix> <epic-ref> --mode health \
   [--stale-days N] [--user-marker "<phrase>"]... [--external '<ERE>']
+<PLUGIN_ROOT>/scripts/epic-dashboard.sh <tasksDir> <prefix> --backlog [--tag <t>] \
+  [--stale-days N] [--user-marker "<phrase>"]... [--external '<ERE>']
 ```
 
-The output is the dashboard's JSON plus a `health` object of **leads**, for open sub-tasks only:
+The epic form prints the dashboard's JSON plus a `health` object of **leads**, for open sub-tasks only. The
+backlog form prints `{"scope":"backlog","tag":…,"open":N,"health":{…}}`: the same leads by the same rules, for
+every open task but the epics themselves (their members are in it).
 
 | Lead | Means |
 |------|-------|
@@ -40,6 +47,7 @@ Never act on the lead alone.
 
 ## Where we stand
 
-Then append a dated `## Where we stand (YYYY-MM-DD)` section to the epic, at most one per day (replace
+After the backlog form, the answer is a short list in the reply: the leads judged, what waits on the user,
+what to take next. Nothing is written to a task. After the epic form, append a dated `## Where we stand (YYYY-MM-DD)` section to the epic, at most one per day (replace
 today's if it exists): the goal and its value; per area, built / not built / next; waits on the user with
 ages; waits on another team. It is the answer to "where are we" after the next context reset.

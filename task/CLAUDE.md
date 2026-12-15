@@ -25,7 +25,7 @@ task/
     ├── session-active.sh     the session's active-tasks list
     ├── resolve-epic.sh       epic-name or id → epic metadata
     ├── update-epic-index.sh  rebuilds _epic-index.json
-    ├── epic-dashboard.sh     epic + sub-tasks in work order + queue + recommendation; --mode health adds the register-health leads
+    ├── epic-dashboard.sh     epic + sub-tasks in work order + queue + recommendation; --mode health adds the register-health leads; --backlog gives them for every open task
     ├── context-gather.sh     the context step's extract: the user's quoted words, related/rejected tasks, deps, doc rules
     ├── id-source.sh          switch a project to the git id source and back / sync pending ids / show it
     ├── id-git.sh             sourced: the git id source (probe, fetch, reserve by push, clone cache)
@@ -98,8 +98,8 @@ at all, whether to skip a step, append-or-switch when two tasks compete for a se
 
 ```
 bash scripts/test/epic-dashboard.test.sh   # 21 cases — membership, work order, epic-name resolution
-bash scripts/test/health.test.sh           # 24 cases — --mode health: stale, waits on user / external, maybe done / duplicate, options, outside git
-bash scripts/test/context.test.sh          # 29 cases — context-gather.sh: sections, narrowing, budget, UTF-8 and Cyrillic case, read-only
+bash scripts/test/health.test.sh           # 38 cases — --mode health and --backlog [--tag]: stale, waits on user / external, maybe done / duplicate, options, outside git
+bash scripts/test/context.test.sh          # 43 cases — context-gather.sh: sections, narrowing, budget, UTF-8 and Cyrillic case, common words count as one, read-only
 bash scripts/test/list-tasks.test.sh       # 41 cases — every documented list shape
 bash scripts/test/status-session.test.sh   # 35 cases — status writes, cascade, active-tasks, canonical ids
 bash scripts/test/tags.test.sh             # 48 cases — tags decoding, filter, group=tags, tags.sh

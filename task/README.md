@@ -22,7 +22,7 @@ Runtime-free: pure bash + awk, no dependencies, no network.
 /task finish [id]           Run every remaining workflow step to completion
                             (an epic, by id or name: every open sub-task, then the epic)
 /task status <id> [status]  Show or change status (cascades to the parent epic)
-/task health <epic>         Is the register still true: stale, done, duplicate, waiting on you or another team
+/task health [epic|tag=<t>] Is the register still true: stale, done, duplicate, waiting on you or another team
 /task assign <id> [who]     Say who a task is for (opt-in, for teams)
 /task workflow              Show the project's workflow steps
 ```

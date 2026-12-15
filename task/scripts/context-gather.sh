@@ -8,6 +8,12 @@
 #   --docs DIR        a docs folder to read rules from (repeatable; default: <project>/docs when it exists)
 #   --marker ERE      what marks the user's own words, matched against the lowercased line (repeatable;
 #                     replaces the defaults: «…», "the user said / asked / decided / wrote", "agreed with the user")
+#   --common PCT      a word in the titles or tags of more than PCT% of the tasks (a plugin or product name)
+#                     says little about this task: all such words together count as one word, and are named
+#                     (default 15; 100 counts every word; only in a register of 10 tasks or more, never for
+#                     words given by --words). Two of them alone no longer make a match.
+#                     Titles and tags, not whole files: every file carries the workflow table, whose words
+#                     would all count as common.
 #   --max N           hits per section (default 12)
 #   --budget BYTES    the whole extract (default 12000, about 3k tokens)
 #
@@ -26,7 +32,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/lib.sh"
 
 usage_err() { echo "ERROR: $1" >&2; exit 2; }
-WORDS="" MAX=12 BUDGET=12000 MARKERS="" DOCS=""
+WORDS="" MAX=12 BUDGET=12000 MARKERS="" DOCS="" COMMON=15
 while [ $# -gt 0 ]; do
     case "$1" in
         --words)  [ -n "${2:-}" ] || usage_err "--words takes the words"; WORDS="$2"; shift 2 ;;
@@ -37,6 +43,7 @@ while [ $# -gt 0 ]; do
                       || usage_err "--marker is not a valid extended regular expression: $2"
                   MARKERS="${MARKERS}${2}
 "; shift 2 ;;
+        --common) case "${2:-}" in ""|*[!0-9]*) usage_err "--common takes a percentage" ;; esac; COMMON="$2"; shift 2 ;;
         --max)    case "${2:-}" in ""|*[!0-9]*) usage_err "--max takes a number" ;; esac; MAX="$2"; shift 2 ;;
         --budget) case "${2:-}" in ""|*[!0-9]*) usage_err "--budget takes a number of bytes" ;; esac; BUDGET="$2"; shift 2 ;;
         *) usage_err "unknown option: $1" ;;
@@ -66,7 +73,7 @@ else printf '%s\n' '«' 'the user[^.]{0,40}(said|says|asked|wrote|decided|answer
     'the user, 20[0-9][0-9]-' 'user\x27s (words|call|decision)' > "$W/markers"; fi
 printf '%s\n' "$WORDS" > "$W/words"
 
-LC_ALL=C awk -F'\t' -v self="$SELF" -v ref="$REF" -v pfx="$PREFIX" -v proj="$PROJ/" -v max="$MAX" \
+LC_ALL=C awk -F'\t' -v self="$SELF" -v ref="$REF" -v pfx="$PREFIX" -v proj="$PROJ/" -v max="$MAX" -v common="$COMMON" \
     -v budget="$BUDGET" -v tdir="$TASKS_DIR" -v wf="$W/words" -v mf="$W/markers" -v tf="$W/tasks" \
     -v df="$W/docs" "$_TASK_TEXT_AWK"'
 function rel(p) { return (index(p, proj) == 1) ? substr(p, length(proj) + 1) : p }
@@ -93,8 +100,22 @@ function words(s,  a, n, k, w) {
         if (chars(w) < 4 || (w in STOP) || (w in HAVE) || w ~ /^[0-9]+$/) continue
         HAVE[w] = 1; TW[++NW] = w }
 }
+# mark_common -> CM[k] = 1 for each word in the titles or tags of more than common% of the tasks, named in
+# COMMON_W; hits() counts all of them as one word. A register under 10 tasks is too small to tell, and
+# when every word is common none is marked.
+function mark_common(  id, t, k, n, nt, FD) {
+    nt = 0; for (id in TI) nt++
+    if (nt < 10 || NW == 0) return
+    for (id in TI) { t = fold(TI[id] " " bare(TG[id])); for (k = 1; k <= NW; k++) if (index(t, TW[k])) FD[k]++ }
+    n = 0; for (k = 1; k <= NW; k++) if (FD[k] * 100 > common * nt) n++
+    if (n == NW) return
+    for (k = 1; k <= NW; k++) if (FD[k] * 100 > common * nt) { CM[k] = 1; COMMON_W = COMMON_W " " TW[k] }
+    NCM = n
+}
 # hits <lowered line> -> how many topic words it holds
-function hits(l,  k, c) { c = 0; for (k = 1; k <= NW; k++) if (index(l, TW[k])) c++; return c }
+function hits(l,  k, c, cm) { c = 0; cm = 0
+    for (k = 1; k <= NW; k++) if (index(l, TW[k])) { if (k in CM) cm = 1; else c++ }
+    return c + cm }
 function out(s) {
     if (cutoff) return
     if (used + length(s) + 1 > budget + 0) { cutoff = 1; return }
@@ -112,8 +133,9 @@ function section(title, n,   i, j, t, tk, shown) {
     if (n > shown) out("… " (n - shown) " more; narrow it: --words \"" narrow() "\"")
     out(""); delete R; delete K
 }
-# narrow -> the words without the most common one, as a suggestion
+# narrow -> the words without the common ones, else without the most frequent one, as a suggestion
 function narrow(  k, s, top) {
+    if (NCM > 0) { s = ""; for (k = 1; k <= NW; k++) if (!(k in CM)) s = s (s == "" ? "" : " ") TW[k]; return s }
     top = 1; for (k = 2; k <= NW; k++) if (DF[TW[k]] > DF[TW[top]]) top = k
     s = ""; for (k = 1; k <= NW; k++) if (k != top || NW == 1) s = s (s == "" ? "" : " ") TW[k]
     return s
@@ -140,12 +162,15 @@ END {
     if (given != "") words(given)
     else if (self != "") { words(TI[self]); words(bare(TG[self])) }
     else words(ref)
+    if (given == "") mark_common()
     head = (self != "") ? "context for " self ": \"" TI[self] "\" [" ST[self] "]" (EP[self] != "" ? " epic=" EP[self] : "") \
                         : "context for the topic \"" ref "\""
-    out(head); s = ""; for (k = 1; k <= NW; k++) s = s " " TW[k]
-    out("words:" (s == "" ? " (none: give --words)" : s)); out("")
+    out(head); s = ""; for (k = 1; k <= NW; k++) if (!(k in CM)) s = s " " TW[k]
+    out("words:" (s == "" ? " (none: give --words)" : s))
+    if (COMMON_W != "") out("common, together one word:" COMMON_W " (--words to choose the words)")
+    out("")
     if (NW == 0) exit
-    need = (NW >= 4) ? 2 : 1                    # a long word list: one shared word is noise
+    need = (NW - NCM + (NCM > 0) >= 4) ? 2 : 1  # a long word list: one shared word is noise (the common ones count as one)
     if (self != "") { t = bare(TG[self]); m = split(t, a, " "); for (k = 1; k <= m; k++) if (a[k] != "") MYTAG[a[k]] = 1 }
 
     # one pass over the task files: quotes, mentions of self, dependency lines in self

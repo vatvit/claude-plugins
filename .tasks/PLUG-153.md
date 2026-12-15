@@ -57,3 +57,7 @@ Found by a backlog review: commit caa87c4 (2026-11-17) did the work; the status 
 `completed`. The open point above was checked image by image: 5 of the 13 screenshots (`01-cowork`, `01-first-chat`,
 `02-task-created`, `02-task-list`, `02-task-show`) show the name of the user's own Claude project and its task
 prefix, and the PDFs embed them. Already pushed; what to do about it is the user's call.
+
+## Decision (2026-12-15)
+
+The user reviewed the five screenshots: the project name on them is a common term, not private. They stay as they are; no re-shoot, no deny-list entry.

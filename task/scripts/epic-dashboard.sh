@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Gather epic sub-task data for the Epic Dashboard and the epic work flow.
 # Usage: epic-dashboard.sh <tasksDir> <prefix> <epic-ref> [--mode status|health] [health options]
+#        epic-dashboard.sh <tasksDir> <prefix> --backlog [--tag T] [health options]
 #   epic-ref: number (10), full ID (TASK-010) or epic-name (auth)
+#   --backlog       the health leads for every open task instead of one epic's members (PLUG-193): epics
+#                   themselves are left out (their members are in); --tag T keeps the open tasks tagged T.
+#                   Output: {"scope":"backlog"[,"tag":"T"],"open":N,"health":{...}}. Health only: --mode is refused.
 #   --mode status   (default) the output below, unchanged
 #   --mode health   the same, plus "health": leads for Claude to judge (PLUG-189), for open members only
 #       --stale-days N        in-progress and unchanged for N days or more is STALE (default 7)
@@ -37,16 +41,22 @@
 # while `/task list` read the field, so the two views of one epic could disagree.
 set -euo pipefail
 
-TASKS_DIR="${1:?Usage: epic-dashboard.sh <tasksDir> <prefix> <epic-ref>}"
+TASKS_DIR="${1:?Usage: epic-dashboard.sh <tasksDir> <prefix> <epic-ref>|--backlog}"
 PREFIX="${2:?}"
 EPIC_REF="${3:?}"
 shift 3
 
-MODE=status STALE_DAYS=7 EXTERNAL='[A-Z][A-Z0-9]*-[0-9]+' MARKERS=""
+MODE=status STALE_DAYS=7 EXTERNAL='[A-Z][A-Z0-9]*-[0-9]+' MARKERS="" BACKLOG=0 TAG="" HAS_TAG=0
 usage_err() { echo "ERROR: $1" >&2; exit 2; }
+[ "$EPIC_REF" = "--backlog" ] && { BACKLOG=1; MODE=health; }
 while [ $# -gt 0 ]; do
     case "$1" in
+        --tag)
+            [ "$BACKLOG" = 1 ] || usage_err "--tag goes with --backlog"
+            [ -n "${2:-}" ] || usage_err "--tag takes a tag"
+            TAG="$2"; HAS_TAG=1; shift 2 ;;
         --mode)
+            [ "$BACKLOG" = 0 ] || usage_err "--backlog is health only; --mode goes with an epic"
             case "${2:-}" in status|health) MODE="$2" ;; *) usage_err "--mode status|health" ;; esac; shift 2 ;;
         --stale-days)
             case "${2:-}" in ""|*[!0-9]*) usage_err "--stale-days takes a number of days" ;; esac
@@ -70,7 +80,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/lib.sh"
 
 # --- Resolve the epic: id, number or name, one resolver for all three ---
-epic_out=$("$SCRIPT_DIR/resolve-epic.sh" "$TASKS_DIR" "$PREFIX" "$EPIC_REF") || exit 1
+epic_out=""
+[ "$BACKLOG" = 1 ] || epic_out=$("$SCRIPT_DIR/resolve-epic.sh" "$TASKS_DIR" "$PREFIX" "$EPIC_REF") || exit 1
 
 epic_title="" epic_status="" epic_priority="" epic_name="" FULL_ID="" EPIC_FILE=""
 while IFS='=' read -r key val; do
@@ -90,7 +101,8 @@ EOF
 json_escape() { printf '%s\n' "$1" | awk "$_TASK_TEXT_AWK"'{ printf "%s", esc($0) }'; }
 
 # --- Goal: first non-empty line after ## Goal ---
-epic_goal=$(awk '
+epic_goal=""
+[ "$BACKLOG" = 1 ] || epic_goal=$(awk '
 /^## Goal/ { in_goal=1; next }
 in_goal && /^##/ { exit }
 in_goal && /[^ \t]/ { print; exit }
@@ -100,13 +112,17 @@ in_goal && /[^ \t]/ { print; exit }
 # awk emits one row per member: rank, priority rank, id number, id, title
 # (JSON-escaped), status, priority; one sort orders them. An epic with no
 # epic-name (the legacy `EPIC:` title form) has no members: an empty name
-# would otherwise match every task without an epic.
+# would otherwise match every task without an epic. The backlog form reads
+# the same rows for every task but epics, closed ones left out downstream
+# (health reads open rows only), and with --tag only the tasks carrying it.
 rows=""
-if [ -n "$epic_name" ]; then
+if [ -n "$epic_name" ] || [ "$BACKLOG" = 1 ]; then
     rows=$("$SCRIPT_DIR/read-tasks.sh" "$TASKS_DIR" "$PREFIX" --all --records \
-      | awk -F'\t' -v ename="$epic_name" -v self="$FULL_ID" "$_TASK_TEXT_AWK"'
+      | awk -F'\t' -v ename="$epic_name" -v self="$FULL_ID" -v bl="$BACKLOG" -v hastag="$HAS_TAG" -v tag="$TAG" "$_TASK_TEXT_AWK"'
         function flush(  r, p, n) {
-            if (cur == "" || cur == self || ep != ename) return
+            if (cur == "") return
+            if (bl) { if (ty == "epic" || (hastag && index(tg, "\"" tag "\"") == 0)) return }
+            else if (cur == self || ep != ename) return
             if (st == "") st = "proposed"
             r = (st == "in-progress") ? 1 : (st == "approved") ? 2 : (st == "blocked") ? 4 \
               : (st == "completed" || st == "rejected") ? 5 : 3
@@ -114,8 +130,10 @@ if [ -n "$epic_name" ]; then
             n = cur; sub(/.*-/, "", n)
             printf "%d\t%d\t%d\t%s\t%s\t%s\t%s\n", r, p, n + 0, cur, esc(ti), st, pr
         }
-        { if ($1 != cur) { flush(); cur = $1; ep = ""; ti = ""; st = ""; pr = "" }
+        { if ($1 != cur) { flush(); cur = $1; ep = ""; ti = ""; st = ""; pr = ""; ty = ""; tg = "" }
           if ($2 == "epic") ep = $3
+          else if ($2 == "type") ty = $3
+          else if ($2 == "tags") tg = $3
           else if ($2 == "title") ti = $3
           else if ($2 == "status") st = $3
           else if ($2 == "priority") pr = $3 }
@@ -241,6 +259,13 @@ EOF
 }
 
 # --- Output JSON ---
+if [ "$BACKLOG" = 1 ]; then
+    open=$(printf '%s\n' "$rows" | awk -F'\t' '$1 >= 1 && $1 <= 4' | wc -l | tr -d ' ')
+    printf '{"scope":"backlog"'
+    [ "$HAS_TAG" = 1 ] && printf ',"tag":"%s"' "$(json_escape "$TAG")"
+    printf ',"open":%d,"health":%s}\n' "$open" "$(health_json)"
+    exit 0
+fi
 printf '{"id":"%s","title":"%s","status":"%s"' "$FULL_ID" "$(json_escape "$epic_title")" "$epic_status"
 [ -n "$epic_priority" ] && printf ',"priority":"%s"' "$epic_priority"
 [ -n "$epic_name" ] && printf ',"epic-name":"%s"' "$(json_escape "$epic_name")"

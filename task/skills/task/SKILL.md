@@ -1,6 +1,6 @@
 ---
 name: task
-description: Use for task management: task IDs (TASK-001, DOCS-004), creating, listing, showing and working on tasks, status changes, or /task. Works or finishes a whole epic ("work on the epic", "finish the epic"); gathers what the register already says before work ("gather context for the task", "what did the user say about"); checks an epic's register is still true ("epic health", "stale tasks", "what waits on me"); tags and filters by tag ("tag this task", "filter by tag", "review the backlog for a tag"); sorts by creation ("sort by created", "oldest tasks first"); summarises the backlog ("backlog digest"); shares task ids across clones through git ("task ids clash between machines", "idSource git", "switch task ids back to local"); renumbers a task ("two tasks with the same id"); assignees in a team ("assignee", "assign a task to a person", "my tasks", "unassigned tasks"); checks workflows. Also invoke automatically when creating tech debt tickets, subtasks, or any task management during work. Task files live in a folder set per project.
+description: Use for task management: task IDs (TASK-001, DOCS-004), creating, listing, showing and working on tasks, status changes, or /task. Works or finishes a whole epic ("work on the epic", "finish the epic"); gathers what the register already says before work ("gather context for the task", "what did the user say about"); checks the register is still true, per epic or whole backlog ("epic health", "backlog health", "stale tasks", "what waits on me"); tags and filters by tag ("tag this task", "filter by tag", "review the backlog for a tag"); sorts by creation ("sort by created", "oldest tasks first"); summarises the backlog ("backlog digest"); shares task ids across clones through git ("task ids clash between machines", "idSource git", "switch task ids back to local"); renumbers a task ("two tasks with the same id"); assignees in a team ("assignee", "assign a task to a person", "my tasks", "unassigned tasks"); checks workflows. Also invoke automatically when creating tech debt tickets, subtasks, or any task management during work. Task files live in a folder set per project.
 version: 1.5.0
 argument-hint: <create|list|show|do|finish|status|health|assign|workflow> [args]
 disable-model-invocation: false
@@ -83,7 +83,7 @@ never from a pasted absolute path.
 | `do` | `commands/do.md` |
 | `finish` | `commands/finish.md` |
 | `status` | `commands/status.md` |
-| `health` | `commands/health.md` — also run it unasked after a context reset, before "where are we", before planning an epic |
+| `health` | `commands/health.md` — also run it unasked after a context reset, before "where are we", before planning an epic, before a backlog review (no epic: the whole backlog) |
 | `assign` | `commands/assign.md` |
 | `workflow` | `commands/workflow.md` |
 
