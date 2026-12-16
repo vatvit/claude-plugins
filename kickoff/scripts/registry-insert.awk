@@ -3,8 +3,8 @@
 # KO_ASSIGNEES (R12) when the tasks are a team's; left out when empty, as in .task-config.json.
 # Exits 3, writing nothing usable, when the file has no "projects" object to insert into.
 BEGIN {
-    e = "    " json_q(ENVIRON["KO_ROOT"]) ": {\n      \"tasksDir\": " json_q(ENVIRON["KO_DIR"]) ",\n      \"prefix\": " json_q(ENVIRON["KO_PREFIX"]) ",\n      \"nextId\": 1" \
-        (ENVIRON["KO_ASSIGNEES"] == "" ? "" : ",\n      \"assignees\": " json_q(ENVIRON["KO_ASSIGNEES"])) "\n    }"
+    e = "    " json_q(ENVIRON["KO_ROOT"] "") ": {\n      \"tasksDir\": " json_q(ENVIRON["KO_DIR"] "") ",\n      \"prefix\": " json_q(ENVIRON["KO_PREFIX"] "") ",\n      \"nextId\": 1" \
+        (ENVIRON["KO_ASSIGNEES"] == "" ? "" : ",\n      \"assignees\": " json_q(ENVIRON["KO_ASSIGNEES"] "")) "\n    }"
 }
 { line[++n] = $0 }
 END {

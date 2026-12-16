@@ -75,6 +75,8 @@ The general rules (BSD `date -j -f`, `pipefail` + `grep -q` in tests) are in the
 ## Testing
 
 ```bash
+bash delay/scripts/test/run.sh   # every suite, under each awk this machine has (PLUG-211)
+docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q gawk mawk && bash delay/scripts/test/run.sh'   # container: default, gawk, mawk, busybox awk
 bash delay/scripts/test/delay.test.sh
 docker run --rm -v "$PWD":/w -w /w bash:5 bash delay/scripts/test/delay.test.sh
 ```

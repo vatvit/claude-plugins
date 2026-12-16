@@ -26,7 +26,7 @@ kickoff/
 │   ├── defaults.sh               ← the user layer: per-account defaults (kickoff.json)
 │   ├── json.awk                  ← json_q(), the one JSON string writer (defaults-write.awk, registry-insert.awk)
 │   ├── ports.sh                  ← the dev-port registry: ~/.claude/kickoff/ports.json if the user chose it, else the project folder
-│   └── test/                     ← all.sh runs every *.test.sh; helpers.sh is shared by them
+│   └── test/                     ← all.sh runs every *.test.sh under each awk found; helpers.sh is shared by them
 ├── templates/                     ← the task workflows scaffold.sh seeds (profiles, minimal)
 └── README.md
 ```
@@ -128,8 +128,8 @@ real file, so a broken edit fails them.
 ## Testing
 
 ```bash
-bash kickoff/scripts/test/all.sh                                            # host
-docker run --rm -v "$PWD":/w -w /w bash:5 bash kickoff/scripts/test/all.sh  # container
+bash kickoff/scripts/test/all.sh                                            # host: under each awk it has
+docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q gawk mawk && bash kickoff/scripts/test/all.sh'  # container: default, gawk, mawk, busybox awk
 ```
 
 Run both. Each target has already caught a bug the other missed (see above). The suite builds

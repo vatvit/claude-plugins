@@ -400,6 +400,8 @@ that decision repeated is how the large problem is built.
 ## Testing
 
 ```bash
+bash scripts/test/run.sh   # every suite, under each awk this machine has (PLUG-211)
+docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q gawk mawk && bash scripts/test/run.sh'   # container: default, gawk, mawk, busybox awk
 bash scripts/test/diagram.test.sh                                    # host
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/diagram.test.sh   # container
 # same two targets for scripts/test/external.test.sh, onboard.test.sh, docs.test.sh, advice.test.sh and find.test.sh

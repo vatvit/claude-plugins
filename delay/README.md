@@ -203,6 +203,8 @@ keep the first. A job queued by 1.x is not run: it ends `invalid` and must be qu
 ## Testing
 
 ```bash
+bash delay/scripts/test/run.sh   # every suite, under each awk this machine has (PLUG-211)
+docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q gawk mawk && bash delay/scripts/test/run.sh'   # container: default, gawk, mawk, busybox awk
 bash delay/scripts/test/delay.test.sh
 docker run --rm -v "$PWD":/w -w /w bash:5 bash delay/scripts/test/delay.test.sh
 ```

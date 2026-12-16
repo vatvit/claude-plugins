@@ -174,6 +174,8 @@ the scripts stay offline.
 ## Testing
 
 ```bash
+bash scripts/test/run.sh   # every suite, under each awk this machine has (PLUG-211)
+docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q git gawk mawk && git config --global --add safe.directory "*" && bash scripts/test/run.sh'   # container: default, gawk, mawk, busybox awk
 bash scripts/test/remote.test.sh                                             # host (git cases too)
 bash scripts/test/find.test.sh                                               # host (checks and find; also in the container and with gawk/mawk)
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/remote.test.sh   # container (git cases skipped)

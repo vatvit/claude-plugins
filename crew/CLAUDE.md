@@ -27,7 +27,7 @@ crew/
     ├── time.awk            crew time's transcript reader and report (events | sort | report)
     ├── compose-report.awk  copy new's read-only Docker report (compose_report in lib.sh; fixtures in test/compose/)
     ├── status.d/  msg.d/   per-area parts, so adding an area never edits status.sh / msg.sh
-    └── test/               helpers.sh, run.sh, <area>.test.sh, Dockerfile (bash:5 + git)
+    └── test/               helpers.sh, run.sh, <area>.test.sh, Dockerfile (bash:5 + git + gawk + mawk)
 ```
 
 ## Design rules (don't regress these)
@@ -214,9 +214,9 @@ crew/
 ## Testing
 
 ```bash
-bash crew/scripts/test/run.sh                                   # host: bash 3.2 + BSD userland
-docker build -t crew-test crew/scripts/test                     # once: bash:5 (Alpine/busybox) + git
-docker run --rm -v "$PWD":/w -w /w crew-test bash crew/scripts/test/run.sh
+bash crew/scripts/test/run.sh                                   # host: bash 3.2 + BSD userland, each awk it has
+docker build -t crew-test crew/scripts/test                     # once: bash:5 (Alpine/busybox) + git + gawk + mawk
+docker run --rm -v "$PWD":/w -w /w crew-test bash crew/scripts/test/run.sh   # default, gawk, mawk, busybox awk
 ```
 
 **Run both.** The plain `bash:5` image has no git, and every crew script needs it, hence the

@@ -49,8 +49,8 @@ function load(   id, v, n, c, i) {
     if (cursec != "" && $0 ~ /^\| [A-Z][0-9]+ \|/) {
         n = split($0, c, "|")
         nq++
-        qid[nq] = trim(c[2]); qtext[nq] = trim(c[3]); qopts[nq] = trim(c[4])
-        qwhen[nq] = trim(c[5]); qgoes[nq] = trim(c[6])
+        qid[nq] = trim(c[2] ""); qtext[nq] = trim(c[3] ""); qopts[nq] = trim(c[4] "")
+        qwhen[nq] = trim(c[5] ""); qgoes[nq] = trim(c[6] "")
         qsec[nq] = cursec; qsectitle[nq] = cursectitle
         qidx[qid[nq]] = nq
     }
@@ -67,8 +67,8 @@ function atom(p,   id, val, st, k) {
     id = substr(p, 1, index(p, " ") - 1)
     if (ans[id] == "" && (id in qidx)) { st = state_of(qidx[id]); if (to_ask(st) || st == "pending") return "pending" }
     if (p ~ /^[A-Z][0-9]+ answered$/) return (ans[id] != "") ? "1" : "0"
-    if (match(p, /^[A-Z][0-9]+ = /)) { val = substr(p, RLENGTH + 1); return starts_ci(ans[id], val) ? "1" : "0" }
-    if (match(p, /^[A-Z][0-9]+ ≠ /)) { val = substr(p, RLENGTH + 1); return starts_ci(ans[id], val) ? "0" : "1" }
+    if (match(p, /^[A-Z][0-9]+ = /)) { val = substr(p, RLENGTH + 1); return starts_ci(ans[id] "", val) ? "1" : "0" }
+    if (match(p, /^[A-Z][0-9]+ ≠ /)) { val = substr(p, RLENGTH + 1); return starts_ci(ans[id] "", val) ? "0" : "1" }
     if (match(p, /^[A-Z][0-9]+ has /)) {
         val = substr(p, RLENGTH + 1)
         for (k = 1; k <= ansn[id]; k++) if (starts_ci(ansv[id, k], val)) return "1"
@@ -164,7 +164,7 @@ function to_ask(s) { return s == "ask" || s == "explicit" || s == "judge" }
 # state_of(i) — answered | stale (answered, but its condition no longer holds) | ask | explicit (ask, and
 # never settle it from a default: the user picks) | judge | pending (waits for an earlier answer) | skip.
 function state_of(i,   c) {
-    c = cond(qwhen[i])
+    c = cond(qwhen[i] "")
     if (ans[qid[i]] != "") return c == "0" ? "stale" : "answered"
     if (c == "1" && default_waits(i)) return "pending"     # A6 waits for A4: its default needs it
     if (c == "1") return qwhen[i] == "explicitly" ? "explicit" : "ask"
@@ -183,7 +183,7 @@ function not_applicable(v) { return tolower(v) == "n/a" }
 # What every generator writes from: a pending, stale or undecided answer produces nothing.
 function settled(id,   i) {
     i = qidx[id]; if (!i) return ""
-    if (state_of(i) != "answered" || undecided(ans[id]) || not_applicable(ans[id])) return ""
+    if (state_of(i) != "answered" || undecided(ans[id] "") || not_applicable(ans[id] "")) return ""
     return ans[id]
 }
 

@@ -50,7 +50,7 @@
       "name": "kickoff",
       "source": "./kickoff",
       "description": "Kick off a new or existing project with a branching questionnaire, then turn the answers into a charter, a quality level with its checks, and the project's CLAUDE.md.",
-      "version": "0.12.2"
+      "version": "0.12.3"
     }
   ]
 }

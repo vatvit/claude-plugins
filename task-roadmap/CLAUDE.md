@@ -66,6 +66,8 @@ tests, and the one config read that worked happened to sit inside an `&&` list, 
 ## Testing
 
 ```bash
+bash scripts/test/run.sh   # every suite, under each awk this machine has (PLUG-211)
+docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q gawk mawk && bash scripts/test/run.sh'   # container: default, gawk, mawk, busybox awk
 bash scripts/test/roadmap.test.sh                                            # host
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/roadmap.test.sh  # container
 docker run --rm -v "$PWD":/w -w /w bash:5 env -u HOME bash scripts/test/roadmap.test.sh  # container, no HOME

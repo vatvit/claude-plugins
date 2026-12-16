@@ -41,17 +41,17 @@ END {
     for (i = 1; i <= nq; i++) {
         id = qid[i]; s = state_of(i)
         if (s != "answered" || id == "A1" || id == "A2") continue
-        if (not_applicable(ans[id])) continue
-        r = route(qgoes[i]); if (r == "") continue
-        if (undecided(ans[id]) || r == "S:Open questions") { open[++no] = "**" qtext[i] "** " joined(id, "; "); continue }
+        if (not_applicable(ans[id] "")) continue
+        r = route(qgoes[i] ""); if (r == "") continue
+        if (undecided(ans[id] "") || r == "S:Open questions") { open[++no] = "**" qtext[i] "** " joined(id, "; "); continue }
         if (r == "overview") { nov++; ov[nov] = "- **" qtext[i] "** " joined(id, "; ") recovered(id); continue }
         if (r == "decision") {
             nd++   # its own statement: whether a subscript ++ runs before the right-hand side differs between awks
-            w = (why[id] != "") ? cell(why[id]) : ""
-            if (from[id] != "") { nrec++; w = w (w != "" ? "; " : "") "recovered from " cell(from[id]) }
+            w = (why[id] != "") ? cell(why[id] "") : ""
+            if (from[id] != "") { nrec++; w = w (w != "" ? "; " : "") "recovered from " cell(from[id] "") }
             dec[nd] = "| D" nd " | **" cell(qtext[i]) "** " cell(joined(id, "; ")) " | " (w != "" ? w : "—") " |"
             # a decision that holds only until a trigger (C5 "Later — from …") is revisited then
-            if (later_trigger(ans[id]) != "") { no++; open[no] = "**" qtext[i] "** revisit at: " later_trigger(ans[id]) }
+            if (later_trigger(ans[id] "") != "") { no++; open[no] = "**" qtext[i] "** revisit at: " later_trigger(ans[id] "") }
             continue
         }
         sname = substr(r, 3)

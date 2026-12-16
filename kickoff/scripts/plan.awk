@@ -9,7 +9,7 @@
 
 function row(i,   v) {
     v = (ans[qid[i]] != "") ? ans[qid[i]] : default_of(i)
-    printf "%s\t%s\t%s\t%s\t%s\t%s\n", qsec[i], qid[i], state_of(i), v, qtext[i], clean_options(qopts[i])
+    printf "%s\t%s\t%s\t%s\t%s\t%s\n", qsec[i], qid[i], state_of(i), v, qtext[i], clean_options(qopts[i] "")
 }
 
 END {

@@ -420,6 +420,8 @@ Adding a reference means: the file, a pointer from `SKILL.md`, trigger phrases i
 ## Testing
 
 ```bash
+bash scripts/test/run.sh   # every suite, under each awk this machine has (PLUG-211)
+docker run --rm -v "$PWD":/w -w /w bash:5 sh -c 'apk add -q gawk mawk && bash scripts/test/run.sh'   # container: default, gawk, mawk, busybox awk
 bash scripts/test/diagram.test.sh                                             # host
 docker run --rm -v "$PWD":/w -w /w bash:5 bash scripts/test/diagram.test.sh   # container
 bash scripts/test/external.test.sh                                            # host (also index/check: dot-folders)

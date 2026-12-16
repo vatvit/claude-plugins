@@ -116,7 +116,8 @@ constraints, not preferences — a plugin that breaks them breaks on someone's m
   And gawk 5.3 aborts (`fixtype: expected Node_val: got Node_var`) on reading an array element that an
   earlier call created by passing it, absent, to a function: `f(V[id, "priority"])` for a task with no
   priority. Pass a field a record may lack as a value, `f(V[id, "priority"] "")`. Found in task's epic view
-  (PLUG-206); task's suite now runs under gawk, mawk and busybox awk in turn.
+  (PLUG-206), then in kickoff's questionnaire (PLUG-211). Every plugin with awk has a test runner that runs its
+  suites under gawk, mawk and busybox awk in turn, and fails a suite whose output shows an awk abort.
 - **Hooks always `exit 0`** and never block the tool call that triggered them, with one deliberate
   exception: crew's guard hooks deny (a JSON `permissionDecision`, still exit 0), because a warning
   arrives after `git add -A` has already staged a peer's files; `hookMode=warn` turns them off. A hook that reports
