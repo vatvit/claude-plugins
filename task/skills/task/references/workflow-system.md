@@ -41,7 +41,7 @@ Step files are named for the step, not its number; WORKFLOW.md owns the order.
 9. subtasks - Break into sub-tickets
 10. implementation - Write the code
 11. tech-debt - Create debt tickets for shortcuts
-12. reflection - Update CLAUDE.md and project docs with lessons learned
+12. reflection - Update CLAUDE.md and project docs with lessons learned and the user's decisions
 
 Skip steps that don't apply. Each step is a decision point.
 ```

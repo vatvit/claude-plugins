@@ -100,6 +100,13 @@ decision is risky, open the linked tasks the extract names. The choices, cheapes
   measured ~110k tokens.
 Then the step's own definition (docs, code touched) as usual. Record what bears on the task; quote the user verbatim.
 
+**The `reflection` step writes the user's decisions where `context` finds them** (PLUG-203). A decision the user
+made in this task that outlives it (a rule, a limit of scope, one option chosen over another) goes into the doc
+it governs in the project's docs folder: the final decision and its consequence, with a link to this task for the
+reasoning. The task keeps the discussion; no separate decisions log, which would be a second copy. A decision left
+only in a task file is reached only through links, and the context step's measured misses were such decisions.
+Ask the user only when no doc clearly owns it. A project's own `reflection` step file overrides this.
+
 Use subagents when the work is big enough to pay for them: exploration during assessment or
 architecture, parallel research on independent questions, `skilled-developer` for a
 well-defined sub-task, `test-architect` for the tests step. Not for a single file read.
