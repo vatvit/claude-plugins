@@ -9,6 +9,40 @@ csort() { LC_ALL=C sort "$@"; }
 # followed the locale (PLUG-191), while LC_ALL=C would also turn UTF-8 titles into bytes and break the columns.
 ccoll() { LC_ALL='' LC_COLLATE=C LC_CTYPE="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}" "$@"; }
 
+# TASK_STATUSES -> the six valid task statuses. set-status.sh writes no other, and /task list reports a
+# file that has another, so a damaged file is seen at once (PLUG-192).
+TASK_STATUSES="proposed approved in-progress blocked completed rejected"
+task_status_valid() {
+    case "$1" in ''|*[[:space:]]*) return 1 ;; esac
+    case " $TASK_STATUSES " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+}
+
+# _TASK_WF_AWK -> awk functions for a task's workflow table, prepend to a program (PLUG-192).
+#   wf_line(l)  1 while l is inside the `## Workflow` section (0 on its heading); call it on every line, in order.
+#   wf_row(l)   1 if l is a step row `| num | step | status | notes |` (notes may be absent); sets WN, WS, WT,
+#               WO to the trimmed number, step, status and notes. Header and separator rows are not step rows.
+#               Notes are the rest of the row, so an escaped `\|` in them stays in them.
+#   wf_key(s)   a step name to match by: lowercase, no spaces, hyphens or underscores ("Tech Debt" = "tech-debt").
+_TASK_WF_AWK='
+function wf_trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+function wf_line(l) {
+    if (l ~ /^## Workflow[ \t]*$/) { WFIN = 1; return 0 }
+    if (WFIN && l ~ /^## /) WFIN = 0
+    return WFIN
+}
+function wf_row(l,   r, p) {
+    if (l !~ /^\|[ \t]*[0-9]+[ \t]*\|/) return 0
+    r = wf_trim(substr(l, 2)); if (substr(r, length(r)) == "|" && substr(r, length(r) - 1, 1) != "\\") r = substr(r, 1, length(r) - 1)
+    p = index(r, "|"); WN = wf_trim(substr(r, 1, p - 1)); r = substr(r, p + 1)
+    p = index(r, "|"); if (!p) return 0
+    WS = wf_trim(substr(r, 1, p - 1)); r = substr(r, p + 1)
+    p = index(r, "|")
+    if (p) { WT = wf_trim(substr(r, 1, p - 1)); WO = wf_trim(substr(r, p + 1)) } else { WT = wf_trim(r); WO = "" }
+    return 1
+}
+function wf_key(s) { s = tolower(s); gsub(/[ \t_-]+/, "", s); return s }
+'
+
 # task_global_roots -> global (cross-project) storage roots, one per line,
 # most specific first. Claude Code sets CLAUDE_CONFIG_DIR when it runs under a
 # non-default account (e.g. ~/.claude-work); ~/.claude stays as the fallback so

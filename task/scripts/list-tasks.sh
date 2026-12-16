@@ -173,6 +173,7 @@ fi
         printf '#C\tnoepic\t1\n'
     fi
     printf '#C\tactive\t%s\n'      "$ACTIVE"
+    printf '#C\tstatuses\t%s\n'    "$TASK_STATUSES"
 } >> "$IN"
 
 # Always read everything: which statuses are shown is a rendering decision,

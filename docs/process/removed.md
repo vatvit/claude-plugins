@@ -71,4 +71,5 @@ git show process-lifecycle-0.15.0:docs/process/vision.md
 git archive process-lifecycle-0.15.0 process-lifecycle | tar -x -C /tmp/pl
 ```
 
-The tasks stay in `.tasks/` as history: the epic PLUG-159 and its sub-tasks, PLUG-176…179.
+The tasks stay in `.tasks/` as history: the epic PLUG-159 and its sub-tasks, PLUG-176…179 (local working
+notes since PLUG-197; their published versions are in the git history).

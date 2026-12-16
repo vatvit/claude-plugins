@@ -46,28 +46,15 @@ echo "file=$FILE"
 
 # --- Parse workflow table for current step ---
 # Only looks inside ## Workflow section. Current step = first row with status NOT done/skipped.
-step_info=$(awk '
-/^## Workflow/ { in_wf = 1; next }
-in_wf && /^## / { exit }
-!in_wf { next }
-/^\|[[:space:]]*#[[:space:]]*\|/ { next }
-/^\|[-[:space:]+|]+\|$/ { next }
-/^\|[[:space:]]*[0-9]+[[:space:]]*\|/ {
-    n = split($0, cols, "|")
-    if (n >= 5) {
-        num = cols[2]; gsub(/^[ \t]+|[ \t]+$/, "", num)
-        step = cols[3]; gsub(/^[ \t]+|[ \t]+$/, "", step)
-        st = cols[4]; gsub(/^[ \t]+|[ \t]+$/, "", st)
-        if (st != "done" && st != "skipped") {
-            step_key = tolower(step)
-            gsub(/[ \t]+/, "-", step_key)
-            print "current_step=" step
-            print "current_step_num=" num
-            print "current_step_status=" st
-            print "current_step_key=" step_key
-            exit
-        }
-    }
+step_info=$(awk "$_TASK_WF_AWK"'
+wf_line($0) && wf_row($0) && WT != "done" && WT != "skipped" {
+    step_key = tolower(WS)
+    gsub(/[ \t]+/, "-", step_key)
+    print "current_step=" WS
+    print "current_step_num=" WN
+    print "current_step_status=" WT
+    print "current_step_key=" step_key
+    exit
 }
 ' "$FILE")
 

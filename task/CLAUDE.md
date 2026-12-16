@@ -21,6 +21,7 @@ task/
     ├── list-tasks.sh         the finished /task list output
     ├── list-render.awk       its renderer — grouping, sorting, collapsing, columns
     ├── set-status.sh         status write + epic cascade + active-tasks
+    ├── set-step.sh           the one writer of the workflow table: rows by number or name, several at once, all or none
     ├── tags.sh               tags in use; add / remove a task's tags; review candidates
     ├── session-active.sh     the session's active-tasks list
     ├── resolve-epic.sh       epic-name or id → epic metadata
@@ -33,9 +34,9 @@ task/
     ├── id-git.sh             sourced: the git id source (probe, fetch, reserve by push, clone cache)
     ├── renumber.sh           move a task to a fresh id; rewrites only the tasks named, reports the rest
     ├── assign.sh             a task's assignee / the user's own id (override) / the project's assignees mode
-    ├── lib.sh                global roots, worktree → main tree, task_canonical_id (number → PREFIX-NNN), task_fm_set (the one frontmatter writer), task_highest_id, _TASK_JSON_AWK (the one JSON reader, as awk functions), task_config_read, task_config_set_num (nextId in place), task_config_edit (keys set/removed), task_id_replace / task_id_lines (the one id matcher, boundary-aware), task_assignees_mode / task_assignee_norm / task_me_file / task_me (the assignee mode, id normaliser, override path, user id), task_kv (the one reader of the key=value output scripts print to each other)
+    ├── lib.sh                global roots, worktree → main tree, task_canonical_id (number → PREFIX-NNN), task_fm_set (the one frontmatter writer), task_highest_id, _TASK_JSON_AWK (the one JSON reader, as awk functions), TASK_STATUSES / task_status_valid (the six statuses, one list), _TASK_WF_AWK (the one workflow-row parser), task_config_read, task_config_set_num (nextId in place), task_config_edit (keys set/removed), task_id_replace / task_id_lines (the one id matcher, boundary-aware), task_assignees_mode / task_assignee_norm / task_me_file / task_me (the assignee mode, id normaliser, override path, user id), task_kv (the one reader of the key=value output scripts print to each other)
     └── test/*.test.sh        each sources test/lib.sh: TMP, counters, check/contains/lacks, report;
-                              run.sh runs all; Dockerfile = bash:5 + git, the container target
+                              run.sh runs all, under every awk it finds; Dockerfile = bash:5 + git + gawk + mawk
 ```
 
 Scripts are referenced from the skill as `<PLUGIN_ROOT>/scripts/…`, and would be
@@ -44,7 +45,8 @@ Scripts are referenced from the skill as `<PLUGIN_ROOT>/scripts/…`, and would 
 **One parser.** Frontmatter is read in exactly one place — `read-tasks.sh`, JSON for
 consumers and `--records` TSV for scripts. `resolve-task.sh` adds id resolution and the
 workflow table on top of it, and everything else goes through one of those two. Five copies
-of that awk block is what this replaced; do not start a sixth.
+of that awk block is what this replaced; do not start a sixth. The workflow table likewise is parsed by
+`_TASK_WF_AWK` in `lib.sh` alone and written by `set-step.sh` alone (PLUG-192).
 
 **Prose is for judgement, scripts are for work.** If a rule can be executed the same way
 every time — filtering, sorting, collapsing, a frontmatter write — it belongs in a script
@@ -114,7 +116,8 @@ bash scripts/test/epic-dashboard.test.sh   # 21 cases — membership, work order
 bash scripts/test/health.test.sh           # 38 cases — --mode health and --backlog [--tag]: stale, waits on user / external, maybe done / duplicate, options, outside git
 bash scripts/test/context.test.sh          # 121 cases — context-gather.sh: sections, linked tasks (sub-tasks, named), quote shapes and noise filters, docs quotes and user tables, docs noise, pointers (one row a file, naming lines first, lines not printed whole) and their budget, narrowing, budget, UTF-8 and Cyrillic case, common words count as one, the project words of another language (task config), read-only
 bash scripts/test/eval.test.sh             # 38 cases — context-eval.sh: found/pointed/own/missed, id forms, row parts, ranked baseline, section and file:line, per-case words, options passed on, baseline, bad case file, phrase never run or printed
-bash scripts/test/list-tasks.test.sh       # 41 cases — every documented list shape
+bash scripts/test/list-tasks.test.sh       # 44 cases — every documented list shape, a task with no priority under gawk
+bash scripts/test/step.test.sh             # 37 cases — set-step.sh: whole table in one call (other bytes kept), names and numbers, notes as data, all or none, no rewrite when unchanged; invalid status reported by the list, refused by set-status
 bash scripts/test/status-session.test.sh   # 35 cases — status writes, cascade, active-tasks, canonical ids
 bash scripts/test/tags.test.sh             # 48 cases — tags decoding, filter, group=tags, tags.sh
 bash scripts/test/review.test.sh           # 33 cases — digest excerpts and filters, candidates, epic hints

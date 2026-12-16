@@ -3,7 +3,8 @@
 Each task carries its own workflow table, and that table is the state (see
 `task-format.md`). Reading a task therefore tells you where it stands, with no other
 bookkeeping: read the file, find the first row that is not `done` or `skipped`, continue
-from there, update the row as you go.
+from there, update the row as you go with `set-step.sh`, the table's one writer (several rows in one call
+with `--stdin`).
 
 `resolve-task.sh` does that reading for you — it reports `current_step`, `current_step_num`,
 `current_step_status`, `current_step_key` and, when a definition exists, `step_file`.

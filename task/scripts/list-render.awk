@@ -152,8 +152,23 @@ END {
     else if (nv > 0)                 render_epics()
     else                             render_classic()
     if (nothers > 0) { out_text(""); out_text("+ " nothers " assigned to others — /task list assignee=all") }
+    bad_statuses()
 
     print_out()
+}
+
+# A status outside the valid six is reported under every view, whatever the filters: a damaged file
+# (one edit wrote `completed-progress` into three) must be seen at once (PLUG-192).
+function bad_statuses(   k, n, s, i, first) {
+    n = split(C["statuses"], SV, " "); if (n == 0) return
+    for (k = 1; k <= n; k++) OKS[SV[k]] = 1
+    first = 1
+    for (i = 1; i <= nids; i++) {
+        s = V[ids[i], "status"] ""
+        if (s == "" || (s in OKS)) continue
+        if (first) { out_text(""); first = 0 }
+        out_text("! " ids[i] ": invalid status \"" s "\" (valid: " C["statuses"] ") — set-status.sh " ids[i] " <status>")
+    }
 }
 
 # --- epic views -----------------------------------------------------------

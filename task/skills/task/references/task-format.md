@@ -41,7 +41,8 @@ example, not a fixed list.
 
 Nothing else records how far a task got. Statuses in it: `—` (not started), `in-progress`,
 `done`, `skipped`. The current step is the first row that is neither `done` nor `skipped` —
-which is exactly what `resolve-task.sh` reports as `current_step`.
+which is exactly what `resolve-task.sh` reports as `current_step`. Rows are written by `set-step.sh`, never
+by hand: a hand edit once wrote a damaged `status:` into three task files (PLUG-192).
 
 As work progresses, the row changes and a section may appear below the table:
 

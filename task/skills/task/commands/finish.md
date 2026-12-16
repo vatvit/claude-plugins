@@ -26,7 +26,7 @@ Finish all steps and mark completed?
 
 3. On confirmation `set-status.sh <tasksDir> <prefix> <id> in-progress` (harmless if it
    already is), then walk the workflow table top to bottom. For each `—` step: read its
-   definition file, do the work, mark the row `done` (or `skipped` with a one-line reason),
+   definition file, do the work, mark the row `done` (or `skipped` with a one-line reason) with `set-step.sh`,
    add a section when it produced something worth keeping, and say one line about it before
    moving on.
 4. Skippable steps — `bdd`, `poc`, `subtasks` and the like — judge and skip with the reason

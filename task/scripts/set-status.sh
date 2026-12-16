@@ -34,13 +34,14 @@ PREFIX="${2:?}"
 RAW_ID="${3:?}"
 NEW="${4:?}"
 
-case "$NEW" in
-    proposed|approved|in-progress|blocked|completed|rejected) ;;
-    *) echo "ERROR: invalid status: $NEW (proposed, approved, in-progress, blocked, completed, rejected)" >&2
-       exit 1 ;;
-esac
-
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
+
+if ! task_status_valid "$NEW"; then
+    echo "ERROR: invalid status: $NEW (${TASK_STATUSES// /, })" >&2
+    exit 1
+fi
 
 meta=$("$SCRIPT_DIR/resolve-task.sh" "$TASKS_DIR" "$PREFIX" "$RAW_ID") || exit 1
 ID=$(printf '%s\n' "$meta"   | grep '^id='     | head -1 | cut -d= -f2- || true)
@@ -49,8 +50,6 @@ OLD=$(printf '%s\n' "$meta"  | grep '^status=' | head -1 | cut -d= -f2- || true)
 ENAME=$(printf '%s\n' "$meta" | grep '^epic='  | head -1 | cut -d= -f2- || true)
 
 # --- write the frontmatter ------------------------------------------------
-# shellcheck source=lib.sh
-. "$SCRIPT_DIR/lib.sh"
 write_status() { task_fm_set "$1" status "$2" --require; }
 
 if [ "$OLD" != "$NEW" ]; then

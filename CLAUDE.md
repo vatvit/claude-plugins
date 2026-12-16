@@ -41,10 +41,10 @@ claude-plugins/
 ├── delay/                     ← plugin
 ├── crew/                      ← plugin
 ├── kickoff/                   ← plugin
-├── .tasks/                    ← this repo's own task files (NOT a plugin)
+├── .tasks/                    ← this repo's own task files (NOT a plugin; local, not in git)
 ├── docs/                      ← this repo's own docs (NOT a plugin): README picture, user guides + PDF build (docs/guides/building.md)
 ├── scripts/                   ← repo tooling (release checks), NOT a plugin; no plugin sources it
-├── .task-config.json          ← task skill config (tasksDir, prefix)
+├── .task-config.json          ← task skill config (tasksDir, prefix; local, not in git)
 ├── CLAUDE.md                  ← this file (repo-level)
 ├── README.md                  ← repo-level overview
 └── LICENSE
@@ -274,6 +274,9 @@ xlsx* belong to Claude's built-in document skills — no plugin here claims them
 ## Tasks
 
 Task files live in `.tasks/` (`PLUG-NNN.md`), configured by `.task-config.json`.
+**Both are local and untracked** (`.gitignore`): the user's working notes, not part of the public repo.
+Never add them back to git. They stopped being tracked in PLUG-197; versions before that stay in the history.
+So they exist only in this clone: the remote neither syncs nor backs them up.
 The project workflow is `.tasks/_workflow/WORKFLOW.md` — it deliberately omits the
 `bdd` step, since this repo has no Cucumber/Gherkin infrastructure; behavioural
 coverage lives in each task's acceptance criteria and is implemented at the `tests`

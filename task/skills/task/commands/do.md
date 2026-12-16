@@ -50,7 +50,8 @@ Current step: 30-assessment
 
 Read `step_file=` if there is one; otherwise the one-liner in WORKFLOW.md is the whole
 instruction (`references/workflow-system.md`). Then **do the step** — the point is the work,
-not a report about it. When it is done, update that row in the task's workflow table, add a
+not a report about it. When it is done, update that row with `set-step.sh <tasksDir> <prefix> <id> <step> <status> [note]`
+(never by hand: `references/scripts.md`), add a
 section to the task file if the step produced something worth keeping, and ask before moving
 to the next step. Ask before skipping a step.
 
