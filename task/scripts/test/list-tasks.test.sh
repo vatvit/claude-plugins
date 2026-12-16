@@ -123,4 +123,16 @@ check "non-epic id is rejected as an epic reference" "1" "$?"
 out=$(bash "$SC/list-tasks.sh" "$D" TST type=nothing-matches)
 check "empty result is not an error" "No matching tasks." "$out"
 
+echo "-- a field the task does not have (PLUG-206) --"
+# gawk 5.3 aborts reading an array element that an earlier call created by passing
+# it, absent, to a function: an epic view of tasks with no priority died that way.
+B="$TMP/bare"; mkdir -p "$B"
+printf -- '---\ntitle: Beta epic\nstatus: proposed\ntype: epic\nepic-name: beta\n---\n' > "$B/TST-001.md"
+printf -- '---\ntitle: Beta sub\nstatus: proposed\nepic: beta\n---\n' > "$B/TST-002.md"
+out=$(bash "$SC/list-tasks.sh" "$B" TST 1 2>&1); rc=$?
+check    "epic view, no priorities: exit 0" "0" "$rc"
+contains "epic view, no priorities: rendered" "── epic: beta" "$out"
+out=$(bash "$SC/list-tasks.sh" "$B" TST sort=priority 2>&1); rc=$?
+check    "sorted by priority, none set: exit 0" "0" "$rc"
+
 report list-tasks

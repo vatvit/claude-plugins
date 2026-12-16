@@ -27,6 +27,8 @@ task/
     ├── update-epic-index.sh  rebuilds _epic-index.json
     ├── epic-dashboard.sh     epic + sub-tasks in work order + queue + recommendation; --mode health adds the register-health leads; --backlog gives them for every open task
     ├── context-gather.sh     the context step's extract: the user's quoted words, their words in linked tasks, related/rejected tasks, deps, doc rules
+    ├── context-gather.awk    its program: the passes, the ranking, and every tuning number in one block at the top of BEGIN
+    ├── context-eval.sh       recall of that extract against a project's golden cases (task → phrase it must show); --baseline names lost/gained
     ├── id-source.sh          switch a project to the git id source and back / sync pending ids / show it
     ├── id-git.sh             sourced: the git id source (probe, fetch, reserve by push, clone cache)
     ├── renumber.sh           move a task to a fresh id; rewrites only the tasks named, reports the rest
@@ -76,10 +78,16 @@ at all, whether to skip a step, append-or-switch when two tasks compete for a se
   older epic's `## Sub-tasks` section is prose, and an id listed there without the field is not
   a member. A second source of membership is what PLUG-077 removed. Regression-tested.
 - **context-gather's recall is measured, not reasoned about.** A change to what it quotes or how it ranks is run
-  on a real register's golden cases (task → the quote it must show) before release, with this repo's working copy
-  loaded through `claude --plugin-dir`. Reasoned-about "precision" lost half the found quotes once (PLUG-195, 2b):
+  on a real register's golden cases (task → the quote it must show) before release: `context-eval.sh` on the
+  consumer's case file, from this repo's working copy, with `--baseline` against the released version's run.
+  The case file stays in that project. Reasoned-about "precision" lost half the found quotes once (PLUG-195, 2b):
   ranking a linked task's lines by shared words, or capping a mentioning task at one line, drops exactly the
   binding quote, since what binds it is meaning, not words. Noise filters that cannot drop a quote are fine.
+  A change that must not alter behaviour (a refactor) is shown byte-identical on the fixtures and on this register.
+- **context-gather reads two docs-manager conventions, and names them in one place** (`DOCS_SKIP` in
+  `context-gather.sh`): `_index.md` (the generated folder index) and `*.diagram.md` (a diagram's text source) are
+  not read, since they repeat the docs and state no rule. Data, not code: without docs-manager no such file exists
+  and nothing changes. A rename on that side brings their noise back, so change both together (PLUG-209).
 - **session-storage is optional and detected, never required.** The skill finds it by a
   context string and skips silently when absent. Every command must work with it missing;
   that is the path most installs are in.
@@ -104,7 +112,8 @@ at all, whether to skip a step, append-or-switch when two tasks compete for a se
 ```
 bash scripts/test/epic-dashboard.test.sh   # 21 cases — membership, work order, epic-name resolution
 bash scripts/test/health.test.sh           # 38 cases — --mode health and --backlog [--tag]: stale, waits on user / external, maybe done / duplicate, options, outside git
-bash scripts/test/context.test.sh          # 69 cases — context-gather.sh: sections, linked tasks, quote shapes and noise filters, narrowing, budget, UTF-8 and Cyrillic case, common words count as one, read-only
+bash scripts/test/context.test.sh          # 121 cases — context-gather.sh: sections, linked tasks (sub-tasks, named), quote shapes and noise filters, docs quotes and user tables, docs noise, pointers (one row a file, naming lines first, lines not printed whole) and their budget, narrowing, budget, UTF-8 and Cyrillic case, common words count as one, the project words of another language (task config), read-only
+bash scripts/test/eval.test.sh             # 38 cases — context-eval.sh: found/pointed/own/missed, id forms, row parts, ranked baseline, section and file:line, per-case words, options passed on, baseline, bad case file, phrase never run or printed
 bash scripts/test/list-tasks.test.sh       # 41 cases — every documented list shape
 bash scripts/test/status-session.test.sh   # 35 cases — status writes, cascade, active-tasks, canonical ids
 bash scripts/test/tags.test.sh             # 48 cases — tags decoding, filter, group=tags, tags.sh
@@ -128,9 +137,11 @@ bash scripts/test/run.sh                   # every suite
 A new suite sources `scripts/test/lib.sh` and ends with `report <suite>`; it never defines
 its own assertions (PLUG-081 removed seven copies).
 
-Dual-target (host + the `task-test` image: `bash:5` + git, `scripts/test/Dockerfile`) per the repo convention, and the suite must pass
+Dual-target (host + the `task-test` image: `bash:5` + git + gawk + mawk, `scripts/test/Dockerfile`) per the repo convention, and the suite must pass
 from a copy of `task/` outside this repo with no siblings present. The container run is
-not optional: it is busybox awk, and `list-render.awk` is the largest awk program here.
+not optional: `run.sh` runs every suite there under gawk, mawk and busybox awk in turn (on a host, under
+each it finds), and `list-render.awk` is the largest awk program here. gawk 5.3 aborted the epic view while
+the other two passed (PLUG-206), so a suite green under one awk proves nothing about the others.
 
 ## Known shape
 

@@ -103,13 +103,15 @@ function passes(id, skip,   i, f, op, n, a, j, val, ok, nt, t, k) {
     return 1
 }
 # Default order is priority then id; sort=<field> replaces the primary key.
+# A field a task may lack is passed on as a value (`V[id, f] ""`), never as the element:
+# gawk 5.3 aborts on reading an element a call created absent (PLUG-206).
 function sortkey(id,   v) {
     if (C["sort"] != "") {
         v = V[id, C["sort"]]
         if (v == "") v = "~~~"
         return upre(id) v "|" id
     }
-    return upre(id) prank(V[id, "priority"]) "|" id
+    return upre(id) prank(V[id, "priority"] "") "|" id
 }
 # Insertion sort — POSIX awk has no asort, and busybox awk has no sorting at all.
 function ssort(arr, keys, n,   i, j, t, tk) {
@@ -387,9 +389,9 @@ function print_out(   i, id, wid, wst, wpr, wep, wtg, anyp, anye, anyt, anyc, wc
         if (wmk) line = line mk
         line = line pad(id, wid + 2)
         if (anyc) line = line pad(created_col(id), wcr + 2)
-        if (anya) line = line pad(V[id, "assignee"], was + 2)
+        if (anya) line = line pad(V[id, "assignee"] "", was + 2)
         if (!hidestatus) line = line pad(status_of(id), wst + 2)
-        if (anyp) line = line pad(V[id, "priority"], wpr + 2)
+        if (anyp) line = line pad(V[id, "priority"] "", wpr + 2)
         if (anye) line = line pad(epic_col(id), wep + 2)
         if (anyt) line = line pad(tags_col(id), wtg + 2)
         line = line V[id, "title"]

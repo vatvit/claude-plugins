@@ -79,6 +79,11 @@ looked up in `$CLAUDE_CONFIG_DIR` when set (a second Claude account), then in `~
 `tasksDir` may be relative, absolute or `~`-prefixed. `nextId` is maintained by the plugin —
 never edit it by hand.
 
+Optional, for the `context` step in a project written in another language than English: `contextRuleWords`
+(the rule words of a docs line), `contextMarkers` (what marks the user's own words), `contextUserWords` (the
+words naming the user in a heading or table header). Each is one extended regular expression, matched against the
+lowercased line and added to the English defaults; a broken one is reported and ignored.
+
 The same `.task-config.json` is read by the `task-roadmap` plugin, which charts these task
 files as a Gantt roadmap. Neither plugin requires the other.
 
@@ -115,10 +120,10 @@ bash scripts/test/lock.test.sh             # a stale id lock is broken on every 
 bash scripts/test/run.sh                   # all of them
 ```
 
-Run on the host *and* in a container (`docker build -t task-test scripts/test` once: `bash:5` + git;
+Run on the host *and* in a container (`docker build -t task-test scripts/test` once: `bash:5` + git + gawk + mawk;
 then `docker run --rm -v "$PWD":/w -w /w task-test bash scripts/test/run.sh`) — the
 two targets differ in `diff` output shape and in userland flags, and only running both catches
-it. The suite is also expected to pass from a copy of this directory placed outside the
+it. `run.sh` runs every suite under each awk it finds (gawk, mawk, busybox awk in the image). The suite is also expected to pass from a copy of this directory placed outside the
 marketplace repo, with no sibling plugins present.
 
 ## Provenance

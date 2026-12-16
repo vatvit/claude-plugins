@@ -104,7 +104,7 @@ case "$ACTION" in
         [ ${#files[@]} -gt 0 ] || exit 0
         CAND_TAG="$TAG" CAND_KW="$KW" CAND_ALL="$ALL" awk -F'\t' "$TAGSOF"'
         function closed(id,   s) { s = V[id, "status"]; return s == "completed" || s == "rejected" }
-        function has(id,   n, t, i) { n = tagsof(V[id, "tags"], t); for (i = 1; i <= n; i++) if (t[i] == tag) return 1; return 0 }
+        function has(id,   n, t, i) { n = tagsof(V[id, "tags"] "", t); for (i = 1; i <= n; i++) if (t[i] == tag) return 1; return 0 }
         BEGIN {
             tag = ENVIRON["CAND_TAG"]; all = (ENVIRON["CAND_ALL"] == "1")
             nr = split(tolower(ENVIRON["CAND_KW"]), raw, ",")

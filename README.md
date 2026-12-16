@@ -62,7 +62,8 @@ review the backlog to apply a tag, from a short digest instead of every file.
 Teams can opt in to assignees: the list then shows your tasks and the unassigned ones first, and
 `/task do` takes an unassigned task for you.
 Before work starts, the `context` step reads a short extract of what the register already says: the
-user's own words on the topic, related and rejected tasks, dependencies. `/task health` checks that the
+user's own words on the topic and in linked tasks and docs, pointers to the rest, related and rejected tasks,
+dependencies; `context-eval.sh` measures how many of a project's binding quotes it shows, and how many more it only points to. `/task health` checks that the
 statuses of an epic, or of the whole open backlog, still tell the truth.
 
 ```

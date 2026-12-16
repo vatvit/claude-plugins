@@ -66,22 +66,34 @@ something the user said in another task gets reverted, and nobody reads thirty t
 ```
 
 It prints, with `file:line`, the user's own words that share the task's words; **the user's words in linked
-tasks**, which need no shared word (related, deps, the epic, tasks mentioning this one, then same-epic siblings,
-the newest three each, the link named on the row); related tasks (rejected ones flagged: a rejection is a
-decision); dependencies with their status (another tracker's id is "state unknown": never guess it); and rule
-lines from `docs/`. The task's own file is not quoted: you have it open. About 1–3k tokens; read it yourself,
-then open only the lines that matter.
+tasks**, which need no shared word (related, deps, the epic; an epic's sub-tasks, tasks this one names, tasks
+mentioning it; then same-epic siblings; the newest three each, the link named on the row); related tasks
+(rejected ones flagged: a rejection is a decision); dependencies with their status (another tracker's id is
+"state unknown": never guess it); rule lines and the user's words from `docs/` (a marked line, or a row of a
+table the user's heading owns); and last, **pointers**: `<file>: lines a, b   (<link>)` for the user's words that
+did not fit, from linked tasks and from docs that name this task or its epic, or sit in the epic's folder; a doc's
+row lists first the lines that name the task (`these lines name <id>`), then its other quotes. The
+task's own file is not quoted: you have it open. Up to 12 KB plus a fifth for the pointers, about 3k tokens a
+run (measured: at most 12.9 KB); read it yourself, then open only the lines that matter, **pointed lines
+included when the decision rests on them**: a pointer names a line, it does not show it.
 
-**What it cannot see** (measured, PLUG-195: about 9 of 15 binding quotes found on a real register): a quote in an
-unlinked task that shares no word with this one (another language, or bound by meaning alone), an older quote of
-a linked task past its newest three, a sibling past the section's cap ("… N more"). When the user writes in
-another language than the tasks, rerun with `--words` in that language. When the decision is risky, open the
-linked tasks the extract names and read their quotes. The choices, cheapest first:
+**What it cannot see.** Measured on two real registers (PLUG-198), with golden cases chosen by sessions of those
+projects, so a small sample: of 15 binding quotes, 10 shown and 3 pointed to; of 50 on another, 8 shown, 22
+pointed to, 10 in the task's own file, 10 not reached. Shown is read; pointed counts only if you open the line.
+Not reached: a quote in an unlinked task or doc that shares no word with this one (a neighbouring subject, bound
+by meaning alone, another language). **When the user writes in another language than the task text, the first
+run passes `--words` in both** (`--words "export экспорт nightly ночной"`), not a rerun after a miss. When the
+decision is risky, open the linked tasks the extract names. The choices, cheapest first:
 - **Cut or noisy** ("… N more", "extract cut"): rerun with the narrower `--words` it suggests, or your own.
 - **`common, together one word:`** names words in the titles of most tasks (a plugin or product name). They
   count as one word, so two of them alone do not make a match; if one *is* the topic here, pass `--words`.
 - **A free-text topic** instead of an id works the same (`context-gather.sh … "nightly export"`).
 - **The project marks the user's words differently** (a quote style, "per <name>:"): pass `--marker` (repeatable).
+- **The project is written in another language**: its rule words, user markers and the words naming the user
+  in a heading are English by default. Set them once in `.task-config.json`, each an extended regular expression
+  matched against the lowercased line and added to the English ones: `"contextRuleWords": "никогда|нельзя|только"`,
+  `"contextMarkers": "пользователь (сказал|решил)"`, `"contextUserWords": "пользовател"`. Ask the user before
+  writing them; they are the project's.
 - **Still too much to read in place**: hand the extract and the lines to open to a subagent (`Explore`) and ask
   for a cited brief. Worth it only then; the hand-off loses detail, and a whole-register read by an agent
   measured ~110k tokens.
