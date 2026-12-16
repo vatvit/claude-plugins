@@ -43,7 +43,7 @@ claude-plugins/
 ├── kickoff/                   ← plugin
 ├── .tasks/                    ← this repo's own task files (NOT a plugin; local, not in git)
 ├── docs/                      ← this repo's own docs (NOT a plugin): README picture, user guides + PDF build (docs/guides/building.md)
-├── scripts/                   ← repo tooling (release checks), NOT a plugin; no plugin sources it
+├── scripts/                   ← repo tooling (release checks, mirror export: docs/mirror.md), NOT a plugin; no plugin sources it
 ├── .task-config.json          ← task skill config (tasksDir, prefix; local, not in git)
 ├── CLAUDE.md                  ← this file (repo-level)
 ├── README.md                  ← repo-level overview

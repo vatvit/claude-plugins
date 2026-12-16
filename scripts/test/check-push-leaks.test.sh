@@ -34,7 +34,7 @@ push
 
 commit notes.md "we met SecretWord today"
 push
-[ "$code" -ne 0 ] && echo "$out" | grep -q 'notes.md	we met SecretWord' && ok "an added line is refused, case-insensitively, with its file" || bad "line: $code $out"
+[ "$code" -ne 0 ] && echo "$out" | grep -q 'notes.md:1	we met SecretWord' && ok "an added line is refused, case-insensitively, with its file" || bad "line: $code $out"
 ( cd "$R" && git reset -q --hard origin/main )
 
 commit plain.md "fine" "about other-42"
@@ -77,12 +77,30 @@ push topic
 out="$(cd "$R" && bash scripts/check-push-leaks.sh range 'HEAD~1..HEAD' 2>&1)"; code=$?
 [ "$code" -eq 0 ] && ok "range by hand on a clean commit" || bad "range clean: $code $out"
 out="$(cd "$R" && bash scripts/check-push-leaks.sh range 'HEAD~3..HEAD' 2>&1)"; code=$?
-[ "$code" -ne 0 ] && echo "$out" | grep -q 'old.md	line with secretword' && ok "range by hand finds an older hit" || bad "range hit: $code $out"
+[ "$code" -ne 0 ] && echo "$out" | grep -q 'old.md:1	line with secretword' && ok "range by hand finds an older hit" || bad "range hit: $code $out"
 
 deny ''
 commit e.md "secretword"
 push
 [ "$code" -eq 0 ] && ok "an empty list allows everything" || bad "empty: $code $out"
+
+# staged: what mirror-export.sh gates on before it commits
+deny 'secretword'
+( cd "$R" && printf 'a\nb\nc\n' > s.md && git add s.md && git commit -q -m s && printf 'a\nsecretword here\nc\nd\n' > s.md && git add s.md )
+out="$(cd "$R" && bash scripts/check-push-leaks.sh staged 2>&1)"; code=$?
+[ "$code" -ne 0 ] && echo "$out" | grep -q 's.md:2	secretword here' && ok "staged: a hit names file and line" || bad "staged hit: $code $out"
+( cd "$R" && git reset -q --hard HEAD && printf 'x\nother\n' > s2.md && git add s2.md )
+printf 'extra\n' > "$T/also"; printf 'subject\n\nabout secretword\n' > "$T/msg"
+out="$(cd "$R" && bash scripts/check-push-leaks.sh staged 2>&1)"; code=$?
+[ "$code" -eq 0 ] && ok "staged: a clean change passes" || bad "staged clean: $code $out"
+out="$(cd "$R" && bash scripts/check-push-leaks.sh staged --message "$T/msg" 2>&1)"; code=$?
+[ "$code" -ne 0 ] && echo "$out" | grep -q 'message	about secretword' && ok "staged: the message is checked" || bad "staged msg: $code $out"
+printf 'oth[e]r\n' > "$T/also"; rm -f "$R/.git/push-deny"
+out="$(cd "$R" && bash scripts/check-push-leaks.sh staged --also "$T/also" 2>&1)"; code=$?
+[ "$code" -ne 0 ] && echo "$out" | grep -q 's2.md:2	other' && ok "staged: --also patterns count, with no deny list" || bad "staged also: $code $out"
+out="$(cd "$R" && bash scripts/check-push-leaks.sh staged 2>&1)"; code=$?
+[ "$code" -ne 0 ] && ok "staged: no list and no --also is refused" || bad "staged none: $code $out"
+( cd "$R" && git reset -q --hard HEAD )
 
 # install keeps a foreign hook
 repo b

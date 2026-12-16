@@ -258,9 +258,6 @@ From within Claude Code:
 /plugin install session-storage@vatvit-plugins
 ```
 
-New to Claude and not a programmer? There is a short guide in Ukrainian for Claude Desktop (Cowork):
-[docs-manager and remote-docs](docs/guides/uk/01-docs-manager-remote-docs.pdf), and [task](docs/guides/uk/02-task.pdf).
-
 Choose **User scope** to enable a plugin for all your projects, or **Project scope** to share it
 with collaborators. Restart open sessions (or run `/reload-plugins`) to load it.
 
@@ -277,8 +274,7 @@ menu. Removing and re-adding the marketplace isn't needed, and it uninstalls its
 
 Each plugin has its own `README.md` (usage), `CLAUDE.md` (design rules and conventions) and a
 bash test suite under `<plugin>/scripts/test/`. The suites run on the host and in a `bash:5`
-(Alpine/busybox) container, so both BSD and GNU userlands stay covered. The repo-wide shell rules
-are in [CLAUDE.md](CLAUDE.md).
+(Alpine/busybox) container, so both BSD and GNU userlands stay covered.
 
 Before a release, `bash scripts/check-descriptions.sh` checks that every plugin's description is
 at most 250 characters and identical, with its version, in `plugin.json` and `marketplace.json`,

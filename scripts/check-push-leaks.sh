@@ -3,6 +3,9 @@
 #
 #   check-push-leaks.sh install            put the pre-push hook in place (never over a different one)
 #   check-push-leaks.sh range <rev-list>   check commits by hand, e.g. `range origin/main..HEAD`
+#   check-push-leaks.sh staged [--also <file>] [--message <file>]
+#                                          check what is staged, and a commit message, before committing
+#                                          (mirror-export.sh's gate); --also adds patterns from a file
 #   (as the hook)                          git runs it with <remote> <url>, refs on stdin
 #
 # The deny list is local and never committed: naming the words in a public repo would leak them. It lives in
@@ -11,18 +14,38 @@
 # fails closed and says how to make one (an empty file is a valid, deliberate list).
 #
 # Checked in each new commit: the message, author and committer, every path it touches, and every line it
-# adds. A removed line is not checked: a commit that takes a word out must be able to go.
+# adds, named <path>:<line>. A removed line is not checked: a commit that takes a word out must be able to go.
 set -euo pipefail
 
 die() { echo "check-push-leaks: $*" >&2; exit 2; }
 gitdir() { git rev-parse --git-common-dir; }
 list_file() { echo "$(gitdir)/push-deny"; }
 
-# The patterns, comments and blanks stripped, into $1. Returns 1 when the list file is missing.
+# The patterns, comments and blanks stripped, into $1, then those of the --also file. Returns 1 when the
+# list file is missing and there is no --also file.
+ALSO=""
 load_patterns() {
     local f; f="$(list_file)"
-    [ -f "$f" ] || return 1
-    grep -v -E '^[[:space:]]*(#|$)' "$f" > "$1" || true
+    : > "$1"
+    [ -f "$f" ] || [ -n "$ALSO" ] || return 1
+    [ ! -f "$f" ] || grep -v -E '^[[:space:]]*(#|$)' "$f" >> "$1" || true
+    [ -z "$ALSO" ] || grep -v -E '^[[:space:]]*(#|$)' "$ALSO" >> "$1" || true
+    return 0
+}
+
+# A diff on stdin → "<path>\t<path>" per file it names and "<path>:<line>\t<text>" per line it adds.
+diff_lines() {
+    awk '
+        # a file header runs from "diff --git" to its first "@@"; only there are ---/+++ names, not content
+        /^diff --git / { head = 1; next }
+        /^@@/ { head = 0; n = $0; sub(/^@@ -[0-9,]+ \+/, "", n); sub(/[^0-9].*/, "", n); n += 0; next }
+        head && /^(\+\+\+|---) / { q = substr($0, 5); sub(/^[ab]\//, "", q)
+                                  if (q != "/dev/null") { p = q; print "path\t" p }; next }
+        head && /^rename (from|to) / { q = $0; sub(/^rename (from|to) /, "", q); p = q; print "path\t" q; next }
+        head { next }
+        /^\+/ { print (p == "" ? "?" : p) ":" n "\t" substr($0, 2); n++; next }
+        /^ / { n++ }
+    '
 }
 
 # One commit → tab lines "<where>\t<text>" on stdout: message, people, paths, added lines.
@@ -35,16 +58,29 @@ commit_lines() {
         git diff --no-color --no-ext-diff "$c^1" "$c"
     else
         git show --format= -p --no-color --no-ext-diff "$c"
-    fi | awk '
-        # a file header runs from "diff --git" to its first "@@"; only there are ---/+++ names, not content
-        /^diff --git / { head = 1; next }
-        head && /^@@/ { head = 0; next }
-        head && /^(\+\+\+|---) / { q = substr($0, 5); sub(/^[ab]\//, "", q)
-                                  if (q != "/dev/null") { p = q; print "path\t" p }; next }
-        head && /^rename (from|to) / { q = $0; sub(/^rename (from|to) /, "", q); p = q; print "path\t" q; next }
-        head { next }
-        /^\+/ { print (p == "" ? "?" : p) "\t" substr($0, 2) }
-    '
+    fi | diff_lines
+}
+
+# staged [--message <file>]: what is staged and the message it would be committed with; return 1 on a hit.
+staged() {
+    local pat msg="" out
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --also) [ $# -ge 2 ] || die "--also needs a file"; ALSO="$2"; shift 2 ;;
+            --message) [ $# -ge 2 ] || die "--message needs a file"; msg="$2"; shift 2 ;;
+            *) die "staged: unknown argument: $1" ;;
+        esac
+    done
+    pat="$(mktemp)"
+    if ! load_patterns "$pat"; then rm -f "$pat"; echo "check-push-leaks: no deny list at $(list_file)." >&2; return 1; fi
+    if [ ! -s "$pat" ]; then rm -f "$pat"; return 0; fi
+    out="$( { [ -z "$msg" ] || sed 's/^/message	/' "$msg"; git diff --cached --no-color --no-ext-diff | diff_lines; } \
+        | grep -i -E -f "$pat" || true)"
+    rm -f "$pat"
+    [ -n "$out" ] || return 0
+    printf '%s\n' "$out" | while IFS= read -r line; do printf '  %s\n' "$(printf '%s' "$line" | cut -c1-160)"; done
+    echo "check-push-leaks: the staged change above carries a word from the deny list." >&2
+    return 1
 }
 
 # check <rev-list args…>: report every hit, return 1 if any.
@@ -108,6 +144,7 @@ install() {
 case "${1:-}" in
     install) install ;;
     range)   shift; [ $# -gt 0 ] || die "range needs a rev-list, e.g. origin/main..HEAD"; check "$@" ;;
-    -h|--help) sed -n '2,15p' "$0" ;;
+    staged)  shift; staged "$@" ;;
+    -h|--help) sed -n '2,18p' "$0" ;;
     *)       [ $# -ge 1 ] || die "run as the pre-push hook, or: install | range <rev-list>"; hook "$1" ;;
 esac

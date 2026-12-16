@@ -13,5 +13,5 @@ description: This repository's own docs: user guides and the README picture.
 - [`process/`](process/_index.md) — The removed process-lifecycle plugin: why it went, the lessons and the cross-team ideas that outlive it.
 
 ### Documents
-- _(none)_
+- [`mirror.md`](mirror.md) — How this repo is exported, as snapshots, into a mirror repo published under another identity: what is copied, how names are replaced, the leak gate, drift.
 <!-- AUTO-INDEX:END -->
