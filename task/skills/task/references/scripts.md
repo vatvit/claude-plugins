@@ -66,7 +66,7 @@ nothing changed, so an unchanged file keeps its mtime.
 ```
 bash scripts/test/epic-dashboard.test.sh   # epic membership, work order, epic-name resolution
 bash scripts/test/health.test.sh           # --mode health and --backlog: the five leads, options, tag, outside git
-bash scripts/test/context.test.sh          # context-gather.sh: sections, linked tasks, quote shapes, narrowing, budget, UTF-8, common words, read-only
+bash scripts/test/context.test.sh          # context-gather.sh: sections, linked tasks and hubs, quote shapes and noise, narrowing, budget, UTF-8, common words, read-only
 bash scripts/test/eval.test.sh             # context-eval.sh: recall against golden cases, baseline
 bash scripts/test/list-tasks.test.sh       # every documented /task list shape
 bash scripts/test/status-session.test.sh   # status writes, cascade, active-tasks

@@ -322,6 +322,78 @@ check "C20p the pointers keep to a fifth of the budget" "yes" "$([ "$(printf '%s
 contains "C20q and the cut is still reported" "… extract cut at 900 bytes" "$out"
 check "C20j a topic has no pointers" "" "$(sect "more of the user's words" "$(lg "hero shot")")"
 
+echo "== a hub, a task that names many tasks, weighs as a sibling (PLUG-200) =="
+H="$TMP/hub"; mkdir -p "$H/.tasks"
+ht() { { printf -- '---\n'; printf "$2"; printf -- '---\n\n'; cat; } > "$H/.tasks/TST-$1.md"; }
+ht 301 'title: "Render the hero shot"\nstatus: approved\n' </dev/null
+ht 302 'title: "Audio mix"\nstatus: proposed\n' <<'X'
+Waits on TST-301. The user said: the mix waits for the final cut.
+X
+{ printf 'Plan: TST-301'; for i in 320 321 322 323 324 325 326 327 328 329 330 331; do printf ', TST-%s' "$i"; done
+  printf '.\nThe user said: the plan ships in three waves.\n'; } | ht 310 'title: "Roadmap plan"\nstatus: proposed\n'
+for i in 320 321 322 323 324 325 326 327 328 329 330 331; do ht "$i" 'title: "Prop list"\nstatus: proposed\n' </dev/null; done
+hg() { bash "$CG" "$H/.tasks" TST "$@" 2>&1; }
+out="$(hg 301 --max 1)"; linked="$(sect "the user's words in linked tasks" "$out")"
+contains "C22 a task that names a few tasks still mentions this one" "the mix waits for the final cut.   (mentions TST-301)" "$linked"
+lacks "C22b a hub's quote falls behind it" "three waves" "$linked"
+contains "C22c and is pointed to, not lost" ".tasks/TST-310.md: line 7   (a hub naming 13 tasks mentions TST-301)" "$(sect "more of the user's words" "$out")"
+rel="$(sect "related tasks" "$(hg 301)")"
+check "C22d in related tasks the hub comes after the task that mentions this one" "TST-302 TST-310" "$(printf '%s\n' "$rel" | awk '{ printf "%s%s", (NR > 1 ? " " : ""), $1 }')"
+rm "$H"/.tasks/TST-32[0-9].md "$H"/.tasks/TST-33[01].md
+contains "C22e a register under ten tasks is too small to tell a hub" "three waves.   (mentions TST-301)" "$(sect "the user's words in linked tasks" "$(hg 301)")"
+echo "== bold labels, over-wide markers, shared openings (PLUG-200) =="
+N="$TMP/noise"; mkdir -p "$N/.tasks"
+nt() { { printf -- '---\ntitle: "%s"\nstatus: proposed\n---\n\n' "$2"; cat; } > "$N/.tasks/TST-$1.md"; }
+nt 401 "Render the hero shot" <<'X'
+Related: TST-402, TST-403, TST-404, TST-405, TST-406, TST-407, TST-410.
+X
+nt 402 "Scene edge" <<'X'
+**The Scene Edge** (the user, 2026-10-18)
+- TST-408: walkable ground plus a decorated edge
+- TST-409: the void drawn black
+
+**The Lens** (the user, 2026-10-19)
+keep the lens wide on every hero shot
+
+**The user, 2026-10-20 (verbatim):** «the hero never leaves the frame»
+X
+nt 403 "Materials" <<'X'
+Whether glass stays clear is open for the user; until then each material says "clear".
+Glass, for the user, not decided here: whether it should tint.
+Tint, for the user who hasn’t decided: whether it should be warm.
+The user's cabinet said: glass stays clear in the hero shot.
+X
+nt 404 "Pixel steps" <<'X'
+Closed at the user's pause-and-close review: the pixel steps are fixed, and the shade moved on.
+X
+nt 405 "Face shadow" <<'X'
+Closed at the user's pause-and-close review: the face shadow follows the light. The user, 2026-12-13: «softer under the nose».
+X
+nt 406 "Nose" <<'X'
+Closed at the user's pause-and-close review. Everything is committed, and the folds were accepted as «good enough».
+X
+nt 407 "Cloth" <<'X'
+The user said: the cloth stays matte.
+X
+nt 410 "Nostril" <<'X'
+Closed at the user's pause-and-close review: slices pushed. The user said the nostril ring stays thin.
+X
+ng() { bash "$CG" "$N/.tasks" TST "$@" --marker '«' --marker 'the user said' --marker 'the user, 20[0-9][0-9]-' --marker "the user's" 2>&1; }
+out="$(bash "$CG" "$N/.tasks" TST 401 2>&1)"; linked="$(sect "the user's words in linked tasks" "$out")"
+lacks "C23 a bold heading that names a thing, dated by the user, is no quote" "Scene Edge" "$linked"
+contains "C23b a bold heading's quote on the next line is read" "TST-402.md:10: **The Lens** (the user, 2026-10-19) keep the lens wide" "$out"
+contains "C23c a bold marker label followed by its quote stays a quote" "TST-402.md:13: **The user, 2026-10-20 (verbatim):** «the hero never leaves the frame»" "$out"
+lacks "C24 a marker does not reach past a semicolon" "each material says" "$out"
+lacks "C24b a negated marker is no marker" "not decided here" "$out"
+lacks "C24c a curly apostrophe negates too" "hasn’t decided" "$out"
+contains "C24d a word ending in n-t is no negation" "cabinet said" "$out"
+out="$(ng 401)"; linked="$(sect "the user's words in linked tasks" "$out")"
+lacks "C25 a shared opening with nothing of the user after it is no quote" "pixel steps are fixed" "$linked"
+contains "C25b it is pointed to" ".tasks/TST-404.md: line 6" "$(sect "more of the user's words" "$out")"
+contains "C25c the shared opening with the user's words after it stays a quote" "softer under the nose" "$linked"
+contains "C25d and with a quoted span after it" "good enough" "$linked"
+contains "C25f and with a marker, no quote marks, after it" "nostril ring stays thin" "$linked"
+contains "C25e a plain marker repeated everywhere is no shared opening" "the cloth stays matte" "$linked"
 echo "== the words of the project, in its language (PLUG-202) =="
 U="$TMP/lang"; mkdir -p "$U/.tasks" "$U/docs"
 printf -- '---\ntitle: "Ночной экспорт счетов"\nstatus: proposed\n---\n\nТело.\n' > "$U/.tasks/TST-001.md"

@@ -68,7 +68,8 @@ something the user said in another task gets reverted, and nobody reads thirty t
 
 It prints, with `file:line`, the user's own words that share the task's words; **the user's words in linked
 tasks**, which need no shared word (related, deps, the epic; an epic's sub-tasks, tasks this one names, tasks
-mentioning it; then same-epic siblings; the newest three each, the link named on the row); related tasks
+mentioning it; then same-epic siblings and hubs, a plan that names many tasks; the newest three each, the link
+named on the row); related tasks
 (rejected ones flagged: a rejection is a decision); dependencies with their status (another tracker's id is
 "state unknown": never guess it); rule lines and the user's words from `docs/` (a marked line, or a row of a
 table the user's heading owns); and last, **pointers**: `<file>: lines a, b   (<link>)` for the user's words that
@@ -90,6 +91,10 @@ decision is risky, open the linked tasks the extract names. The choices, cheapes
   count as one word, so two of them alone do not make a match; if one *is* the topic here, pass `--words`.
 - **A free-text topic** instead of an id works the same (`context-gather.sh … "nightly export"`).
 - **The project marks the user's words differently** (a quote style, "per <name>:"): pass `--marker` (repeatable).
+  Not a quote, whatever the marker: a negated one ("the user, not decided here"), a bold label with nothing said
+  after it, and an opening found in three tasks or more ("Closed at the user's review: …") with no marker or
+  quoted span after it, which is pointed to instead. A marker as wide as `the user[^.]{0,40}:` still marks a
+  line where someone else speaks; keep it narrow.
 - **The project is written in another language**: its rule words, user markers and the words naming the user
   in a heading are English by default. Set them once in `.task-config.json`, each an extended regular expression
   matched against the lowercased line and added to the English ones: `"contextRuleWords": "никогда|нельзя|только"`,

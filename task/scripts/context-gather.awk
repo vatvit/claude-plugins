@@ -71,7 +71,24 @@ function isuser(low,  k) { if (low ~ USER_RE) return 1; for (k = 1; k <= nxu; k+
 # isrule <lowered line> -> 1 when it holds a rule word: the English ones, or the words of the project (PLUG-202)
 function isrule(low,  k) { if (low ~ RULE_RE) return 1; for (k = 1; k <= nxr; k++) if (low ~ XR[k]) return 1; return 0 }
 # marked <lowered line> -> 1 when it holds a marker of the words of the user
-function marked(low,  k) { for (k = 1; k <= nm; k++) if (low ~ MK[k]) return 1; return 0 }
+function marked(low) { return mat(low) > 0 }
+# mat <lowered line> -> where the earliest marker starts, 0 for none. A negated one ("the user, not decided here",
+# "the user never said") marks nothing: the user is not speaking (PLUG-200)
+function mat(low,  k, m, p) {
+    p = 0
+    for (k = 1; k <= nm; k++) if (match(low, MK[k]) && (p == 0 || RSTART < p)) { m = substr(low, RSTART, RLENGTH)
+        if (m !~ /(^|[^a-z])(not|never|n't)([^a-z]|$)/ && !index(m, "n\342\200\231t")) p = RSTART }
+    return p
+}
+# label <line> -> what is left of the line after a leading bold label: a bold span ending in a colon, or one
+# followed only by a parenthesis ("**The Scene Edge** (the user, 2026-10-18)"). The label names a thing or says
+# who speaks; the words, if any, come after it. Not a label: the whole line, as given (PLUG-200)
+function label(l,  t, r) {
+    if (!match(l, /^[ \t]*\*\*[^*]+\*\*/)) return l
+    t = substr(l, RSTART, RLENGTH); r = substr(l, RSTART + RLENGTH)
+    if (t ~ /:[ \t]*\*\*$/ || r ~ /^[ \t]*\([^)]*\)[ \t]*:?[ \t]*$/) { sub(/^[ \t]*\([^)]*\)[ \t]*:?/, "", r); return r }
+    return l
+}
 # cont <line> -> 1 when it continues the line above: not blank, not a heading, list item, table row or new quote
 function cont(l) { return l ~ /[^ \t]/ && l !~ /^[ \t]*(#|[-*+] |[0-9]+\. |\|)/ && !marked(fold(l)) }
 # said <lowered unit> -> letters said beside the marker: the unit without its marker, dates and "verbatim"
@@ -93,7 +110,9 @@ function linked(  t, m, a, k, id, i, n, per) {
     if (EP[self] != "") for (id in EN) if ((EN[id] == EP[self] || id == EP[self]) && !(id in LK)) { LK[id] = "epic"; LW[id] = W_DIRECT }
     if (EN[self] != "") for (id in EP) if ((EP[id] == EN[self] || EP[id] == self) && !(id in LK)) { LK[id] = "sub-task"; LW[id] = W_NEAR }
     for (id in NAMED) if (!(id in LK) && (id in TI)) { LK[id] = "named here"; LW[id] = W_NEAR }
-    for (id in MENT) if (!(id in LK)) { LK[id] = "mentions " self; LW[id] = W_NEAR }
+    # a hub names many tasks: a plan or an index. That it names this one says little, so it weighs as a sibling
+    for (id in MENT) if (!(id in LK)) { if (hub(id)) { LK[id] = "a hub naming " NID[id] " tasks mentions " self; LW[id] = W_SIBLING }
+                                         else { LK[id] = "mentions " self; LW[id] = W_NEAR } }
     if (EP[self] != "") for (id in EP) if (id != self && EP[id] == EP[self] && !(id in LK)) { LK[id] = "same epic"; LW[id] = W_SIBLING }
     # rows past the newest three of a task, or past the cap, are not dropped: they become pointers (PLUG-201)
     n = 0
@@ -111,6 +130,28 @@ function linked(  t, m, a, k, id, i, n, per) {
     for (i = 1; i <= shown; i++) { R[i] = CR[i]; K[i] = CK[i] }
     delete CR; delete CK; delete CF; delete CL; delete CW; delete CN
     section("the user's words in linked tasks (no shared word needed)", shown)
+}
+# stem <lowered line> <lowered unit> <id> -> the opening of the line up to the end of the clause its marker is in,
+# when it says more than the marker. The same opening in TEMPLATE_TASKS tasks is boilerplate ("Closed at the
+# user's review: …"), and the line is a quote only if the user's words follow it: a marker or a quoted span (PLUG-200)
+function stem(low, ul,  p, e, s, t, r) {
+    if ((p = mat(low)) == 0) return
+    if (!match(substr(low, p), /[.:;]/)) return
+    e = p + RSTART - 1; s = substr(low, 1, e)
+    if (said(s) < SAID_MIN) return                         # "the user said:" opens every quote; it is no boilerplate
+    t = s; gsub(/[^a-z\200-\377]+/, "", t); r = substr(ul, e + 1)
+    AS[na] = t; AR[na] = (marked(r) || index(r, "\"") || index(r, "«") || index(r, "“"))
+    if (!((t, id) in SSEEN)) { SSEEN[t, id] = 1; SCOUNT[t]++ }
+}
+# hub <id> -> 1 when the task names as many tasks as the top HUB_PCT % of the register, and HUB_MIN or more (PLUG-200)
+function hub(id) { return HUB_AT > 0 && NID[id] + 0 >= HUB_AT }
+# hub_at -> HUB_AT, the count of named tasks that makes a hub here: one register's hub names 61 tasks, another's 9
+function hub_at(  id, v, nt, top, k, c) {
+    nt = 0; top = 0; for (id in TI) { nt++; v = NID[id] + 0; HC[v]++; if (v > top) top = v }
+    if (nt < COMMON_MIN_TASKS) return
+    k = int((nt * HUB_PCT + 99) / 100); c = 0
+    for (v = top; v >= HUB_MIN; v--) { c += HC[v] + 0; if (c >= k) { HUB_AT = v; return } }
+    if (c > 0) HUB_AT = HUB_MIN
 }
 function cswap(j,  t) {
     t = CR[j]; CR[j] = CR[j-1]; CR[j-1] = t; t = CK[j]; CK[j] = CK[j-1]; CK[j-1] = t
@@ -169,6 +210,7 @@ BEGIN {
     SAID_MIN = 8                           # letters said beside a marker, or it is a marker alone (PLUG-195)
     TEMPLATE_TASKS = 3                     # a line in this many tasks is a template, not a quote (PLUG-195)
     PER_TASK = 3                           # quotes shown per linked task, newest first; the rest are pointed to
+    HUB_PCT = 5; HUB_MIN = 6               # a hub: among the top 5 % by tasks named, and 6 or more; its mention weighs as a sibling (PLUG-200)
     W_DIRECT = 4; W_NEAR = 3; W_SIBLING = 1   # link weights: related, deps, epic > sub-task, named, mentions > sibling
     D_NAMES = 4; D_EPIC = 3; D_FOLDER = 2; D_LINK = 1   # a doc: names the task > its epic > in its folder > links there
     QUOTE_CUT = 200; LINKED_CUT = 280; TITLE_CUT = 120  # bytes of a quote, a linked quote (wrapped), a title
@@ -231,6 +273,9 @@ END {
             l = BL[b]; ln = BN[b]; low = fold(l)
             for (k = 1; k <= NW; k++) if (index(low, TW[k])) DF[TW[k]]++
             if (self != "" && id != self && index(l, self)) MENT[id] = 1
+            if (index(l, pfx "-")) { t = l                 # the tasks this one names, counted once each: a hub names many
+                while (match(t, /[A-Z][A-Z0-9]*-[0-9]+/)) { r = substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH)
+                    if (index(r, pfx "-") == 1 && r != id && !((id, r) in IDSEEN)) { IDSEEN[id, r] = 1; NID[id]++ } } }
             if (id == self) {                         # ids named here; on a dependency line they are deps
                 t = l; dl = (low ~ /depend|block|wait|needs|after|until/)
                 while (match(t, /[A-Z][A-Z0-9]*-[0-9]+/)) {
@@ -247,17 +292,21 @@ END {
             if (t ~ /:$/ && c <= nb && BL[c] ~ /[^ \t]/ && BL[c] !~ /^[ \t]*#/) {   # what follows the colon is the quote
                 USED[i, c] = 1; t = BL[c]; sub(/^[ \t]+/, "", t); u = u " " t; c++ }
             for (ce = c; ce <= nb && ce <= c + 2 && cont(BL[ce]); ce++) { t = BL[ce]; sub(/^[ \t]+/, "", t); u = u " " t }
-            if (said(fold(u)) < SAID_MIN) continue                 # a marker with nothing said after it
+            v = label(l); w = (v == l) ? u : v substr(u, length(l) + 1)   # a bold label says nothing itself
+            if (said(fold(w)) < SAID_MIN) continue                 # a marker with nothing said after it
             na++; AI[na] = id; AU[na] = u; AL[na] = ln; AF[na] = rel(f); AH[na] = hits(fold(u))
             t = fold(u); gsub(/[^a-z\200-\377]+/, "", t); AN[na] = t
             if (!((t, id) in NSEEN)) { NSEEN[t, id] = 1; NCOUNT[t]++ }
+            stem(fold(l), fold(u), id)
         }
     }
+    hub_at()
     # a line found in three tasks or more is a template ("The verdict below, in the words of the user"), not a
     # quote; but it may be a ruling copied on, so a linked task still points to it (PLUG-201)
     nq = 0
     for (i = 1; i <= na; i++) {
         if (NCOUNT[AN[i]] >= TEMPLATE_TASKS) { TPL[i] = 1; continue }
+        if (AS[i] != "" && SCOUNT[AS[i]] >= TEMPLATE_TASKS && !AR[i]) { TPL[i] = 1; continue }
         if (AH[i] >= need) { nq++; R[nq] = AF[i] ":" AL[i] ": " cut(AU[i], QUOTE_CUT); K[nq] = AH[i] * 100000000 + num(AI[i]) * 10000 - AL[i]; AI[i] = "" }
     }
     section("the user's words (most words first, then newest)", nq)
@@ -276,7 +325,7 @@ END {
         if (!(id in MENT) && h < need && !(tg && h >= 1)) continue
         n++; R[n] = sprintf("%-9s %-11s %s", id, (ST[id] == "rejected" ? "REJECTED" : ST[id]), cut(TI[id], TITLE_CUT)) \
               ((id in MENT) ? "   (mentions " self ")" : "") (ST[id] == "rejected" ? "   — a rejection is a decision: read why" : "")
-        K[n] = (h + tg) * 100000 + ((id in MENT) ? 50000 : 0) + num(id)
+        K[n] = (h + tg) * 100000 + ((id in MENT) && !hub(id) ? 50000 : 0) + num(id)
     }
     section("related tasks", n)
 

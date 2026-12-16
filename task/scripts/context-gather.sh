@@ -79,7 +79,7 @@ printf '%s' "$DOCS" | while IFS= read -r d; do
     [ -n "$d" ] && [ -d "$d" ] && find "$d" -type f -name '*.md' "${skip[@]}" 2>/dev/null
 done | csort > "$W/docs"
 if [ -n "$MARKERS" ]; then printf '%s' "$MARKERS" > "$W/markers"
-else printf '%s\n' '«' 'the user[^.]{0,40}(said|says|asked|wrote|decided|answered)' 'agreed with the user' \
+else printf '%s\n' '«' 'the user[^.;]{0,40}(said|says|asked|wrote|decided|answered)' 'agreed with the user' \
     'the user, 20[0-9][0-9]-' 'user\x27s (words|call|decision)' 'the user(, verbatim)?:' > "$W/markers"; fi
 printf '%s\n' "$WORDS" > "$W/words"
 
