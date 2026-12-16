@@ -9,7 +9,7 @@
 # A copy made before 2.1 is a `git clone --shared` with .git/crew-copy; status, rebase and apply
 # still take one by its folder.
 # help: copy new <name> [--at COMMIT] — make a copy at a named commit (default HEAD), in .worktrees/<repo>-<name>
-# help: copy status <name> — files the copy changed against its base, each on the tree / landed in <sha> / not landed
+# help: copy status <name> — files the copy changed against its base, each on the tree / landed in <sha> / in the tree (merged) / not landed
 # help: copy rebase <name> [--ours <path...>] — move the copy onto the commit the tree is on now (merge or refuse); --ours: conflicts you resolved in the copy
 # help: copy remove <name> — delete the copy, naming the commit that holds each file; refused while a file is in no commit
 # help: apply <name> [path...] — land the copy into the shared tree: take, 3-way merge, or refuse all
@@ -88,19 +88,36 @@ copy_new() { # <name> [--at commit]
 #   <sha>   the oldest commit on the branch since the copy's base whose version equals the copy's (PLUG-109:
 #           landed work the tree changed again since is still landed; comparing with the tree alone kept
 #           such a copy forever, and --force does not override that)
+#   merged  in no commit whole, but in the tree: the 3-way merge of base, copy and tree gives the tree back,
+#           exec bit included (PLUG-170: a stale copy's change landed together with other edits)
 #   ""      in no commit: work the tree does not have. An untracked scratch file is that too, since no
 #           commit proves it is kept anywhere; scratch that is not work goes in .git/info/exclude
 copy_verdicts() {
-    local f c base
-    base="$(crew_wt_meta "$1" base)"
+    local f c t base sha w
+    base="$(crew_wt_meta "$1" base)"; w="$(mktemp -d)"
     while IFS= read -r f; do
         [ -n "$f" ] || continue
         [ -e "$1/$f" ] && c="$1/$f" || c=""
-        if same_file "$c" "$( [ -e "$ROOT/$f" ] && echo "$ROOT/$f")" && { [ -z "$c" ] || [ "$(x_of "$c")" = "$(x_of "$ROOT/$f")" ]; }; then printf '%s\ttree\n' "$f"
-        else printf '%s\t%s\n' "$f" "$(copy_landed_in "$base" "$f" "$c")"; fi
+        [ -e "$ROOT/$f" ] && t="$ROOT/$f" || t=""
+        if same_file "$c" "$t" && { [ -z "$c" ] || [ "$(x_of "$c")" = "$(x_of "$t")" ]; }; then printf '%s\ttree\n' "$f"; continue; fi
+        sha="$(copy_landed_in "$base" "$f" "$c")"
+        [ -n "$sha" ] || ! copy_merged "$base" "$f" "$c" "$t" "$w" || sha=merged
+        printf '%s\t%s\n' "$f" "$sha"
     done <<EOF
 $(copy_changes "$1")
 EOF
+    rm -rf "$w"
+}
+# copy_merged <base> <path> <copy file|""> <tree file|""> <workdir> — 0 when the copy's change is already in the
+# tree: resolve3, the one merge rule, merges base→copy into the tree cleanly and gets the tree back, and the
+# exec bit it would give is the tree's
+copy_merged() {
+    local b="" d
+    [ -n "$3" ] && [ -n "$4" ] || return 1
+    blob_at "$1" "$2" "$5/base" && b="$5/base"
+    d="$(resolve3 "$4" "$b" "$3" "$5/out")"
+    [ "$d" = merged ] && cmp -s "$5/out" "$4" \
+        && [ "$(x_want "$(x_of "$3")" "$(x_at "$1" "$2")" "$(x_of "$4")")" = "$(x_of "$4")" ]
 }
 # copy_landed_in <base> <path> <copy file|""> — short sha of the oldest commit in base..HEAD whose <path>
 # is the copy's version ("" = deleted), exec bit included (PLUG-158), or nothing
@@ -114,7 +131,7 @@ copy_landed_in() {
     done
     return 0
 }
-verdict_text() { awk -F'\t' 'NF { print "  " $1 " — " ($2 == "tree" ? "on the tree" : $2 == "" ? "not landed" : "landed in " $2) }'; }
+verdict_text() { awk -F'\t' 'NF { print "  " $1 " — " ($2 == "tree" ? "on the tree" : $2 == "merged" ? "in the tree (its change merged)" : $2 == "" ? "not landed" : "landed in " $2) }'; }
 verdict_lost() { awk -F'\t' 'NF && $2 == "" { print $1 }'; }   # verdicts on stdin -> the paths not landed
 # copy_unlanded <dir> — the paths where the copy holds something neither the tree nor a commit has
 copy_unlanded() { copy_verdicts "$1" | verdict_lost; }

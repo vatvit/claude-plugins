@@ -55,7 +55,9 @@ crew/
   `git check-ignore` says nothing ignores it yet, and left uncommitted. The pre-edit hook skips
   `.worktrees/*` (a copy is private), and `copy remove` refuses while the copy holds anything neither
   the tree nor a commit since its base has (`copy_verdicts`, the one test for `remove`, `status` and
-  `end`; PLUG-109: comparing with the tree alone kept every landed copy the tree changed again since).
+  `end`; PLUG-109: comparing with the tree alone kept every landed copy the tree changed again since). A
+  change that landed with other edits is in no commit whole: `copy_merged` runs `resolve3` (the one merge rule)
+  of base, copy and tree, and the tree coming back unchanged, exec bit included, is the proof (PLUG-170).
   Tests make worktrees only in their `mktemp -d` fixtures.
 - **The exec bit travels with a copy's change (PLUG-158).** `apply` and `rebase` compare content with
   `resolve3` and the bit with one 3-way rule (`x_want`: the copy's bit when the copy changed it against its

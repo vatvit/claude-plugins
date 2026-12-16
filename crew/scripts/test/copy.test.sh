@@ -208,6 +208,27 @@ check "landed in an earlier commit, changed on the tree since: removed" 0 "$rc$(
 check "…naming the commit that holds each file" yes:yes "$(contains "f.txt — landed in $c1" "$out"):$(contains "gone.txt — landed in $c1" "$out")"
 check "…the folder is gone" no "$( [ -e "$LC" ] && echo yes || echo no)"
 
+echo "-- remove: a stale copy whose change landed with other edits (PLUG-170)"
+P="$TMP/p"; new_repo "$P"; printf 'a1\na2\na3\na4\na5\na6\na7\n' > "$P/f.txt"; printf 'g1\ng2\ng3\ng4\ng5\n' > "$P/g.txt"
+printf 'x1\nx2\nx3\nx4\nx5\n' > "$P/x.sh"
+git -C "$P" add -A && git -C "$P" commit -q -m base; join "$P" p1 coordinator
+crew_as p1 "$P" copy new pc >/dev/null 2>&1; PC="$P/.worktrees/p-pc"
+sed_to() { awk -v a="$2" -v b="$3" '{ print ($0 == a ? b : $0) }' "$1" > "$1.t" && mv "$1.t" "$1"; }   # sed_to <file> <line> <new>
+sed_to "$PC/f.txt" a2 COPY2; sed_to "$PC/g.txt" g1 COPYG; sed_to "$PC/x.sh" x1 COPYX; chmod +x "$PC/x.sh"
+sed_to "$P/f.txt" a6 TREE6; git -C "$P" commit -q -am "tree: other work"
+sed_to "$P/f.txt" a2 COPY2; sed_to "$P/f.txt" a4 TREE4; sed_to "$P/x.sh" x1 COPYX; sed_to "$P/x.sh" x4 TREEX; sed_to "$P/g.txt" g3 TREEG
+git -C "$P" commit -q -am "tree: the copy's change, by hand, with more"
+out="$(crew_as p1 "$P" copy status pc 2>&1)"
+check "status: a change merged into the tree with others" yes "$(contains "f.txt — in the tree (its change merged)" "$out")"
+check "…not one the tree lacks" yes "$(contains "g.txt — not landed" "$out")"
+check "…nor one whose exec bit the tree lacks" yes "$(contains "x.sh — not landed" "$out")"
+out="$(crew_as p1 "$P" copy remove pc 2>&1)"; rc=$?
+check "remove refuses while a change is not in the tree" 1:yes:yes:no "$rc:$(contains "  g.txt" "$out"):$(contains "  x.sh" "$out"):$(contains "  f.txt" "$out")"
+git -C "$PC" checkout -q -- g.txt; chmod -x "$PC/x.sh"
+out="$(crew_as p1 "$P" copy remove pc 2>&1)"; rc=$?
+check "…and accepts once every change is in the tree" 0 "$rc$([ "$rc" = 0 ] || printf ': %s' "$out")"
+check "…naming how" yes "$(contains "f.txt — in the tree (its change merged)" "$out")"
+
 echo "-- apply waits on a foreign .git/index.lock, never removes it (PLUG-092)"
 newk lk; printf 'locked a\n' > "$K/lk.txt"
 LOCK="$R/.git/index.lock"; printf '{"lockWaitSec":10}' > "$R/.crew.json"
