@@ -7,23 +7,10 @@
 #   bash docs-manager/scripts/test/external.test.sh
 #   docker run --rm -v "$PWD":/w -w /w bash:5 bash docs-manager/scripts/test/external.test.sh
 set -uo pipefail
+. "$(dirname "$0")/lib.sh"
 
-DOCS="$(cd "$(dirname "$0")/.." && pwd)/docs.sh"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-pass=0 fail=0
 
-check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"
-    else fail=$((fail+1)); echo "  FAIL $1"; echo "         expected: [$2]"; echo "         actual:   [$3]"; fi
-}
-has() { echo "$1" | grep -qF -- "$2" && echo yes || echo no; }   # has <haystack> <needle>
 
-fresh() { rm -rf "$TMP/$1"; mkdir -p "$TMP/$1"; echo "$TMP/$1"; }
-doc() { # doc <path> [description] — body from stdin
-    mkdir -p "$(dirname "$1")"
-    { printf -- '---\ntitle: t\ndescription: %s\n---\n\n' "${2:-d}"; cat; } > "$1"
-}
 bin() { mkdir -p "$(dirname "$1")"; printf '%s' "${2:-%PDF-1.4 fake}" > "$1"; }   # bin <path> [bytes]
 
 echo "== index =="
@@ -523,6 +510,4 @@ check "MV2b check says who validates them" "yes" "$(has "$out" 'REMOTE CARDS: 1 
 st=$(bash "$DOCS" external status "$R" 2>&1)
 check "MV2c external status has no remote rows" "no" "$(has "$st" 'noid.gdrive.md')"
 
-echo
-echo "passed: $pass   failed: $fail"
-[ "$fail" -eq 0 ]
+report external

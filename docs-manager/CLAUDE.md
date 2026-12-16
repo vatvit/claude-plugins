@@ -25,6 +25,7 @@ docs-manager/
 │   ├── find.sh                  ← find: hits as doc + section to read; terms meet in one section
 │   └── test/
 │       ├── *.test.sh            ← the suites (no framework, no dependencies)
+│       ├── lib.sh               ← sourced by every suite: counters, check/has/count/skip, fresh/doc/card/put, tree_sum, report
 │       └── fixtures/            ← built OOXML/ODF fixtures; XML sources in src/, rebuilt by build.sh
 ├── hooks/
 │   ├── hooks.json               ← PostToolUse registration
@@ -450,6 +451,10 @@ respected) as **skipped** there; the host run covers them.
 **Run both, always.** The host target (macOS bash 3.2 + BSD userland) catches `declare -A`,
 `globstar` and GNU-only flags; the container target (bash 5 + GNU coreutils) catches BSD-only
 constructs. Either alone passes green while the other target is broken.
+
+**A suite sources `scripts/test/lib.sh` and ends with `report <suite>`; it never defines its own assertions or
+fixture writers** (PLUG-182 removed eight copies that had drifted apart). A helper only one suite needs stays in it.
+`doc` writes a blank line after the frontmatter, so a doc's first body line is line 6.
 
 The suite builds throwaway fixtures under `mktemp -d` and never touches the real repo. The
 exception is the OOXML files in `scripts/test/fixtures/`: busybox has `unzip` but no `zip`, so

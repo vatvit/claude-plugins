@@ -10,25 +10,12 @@
 # bash:5 has no git: the git cases are reported as skipped there (or run
 # `apk add git` first: docker run … bash:5 sh -c 'apk add -q git && bash …').
 set -uo pipefail
+. "$(dirname "$0")/lib.sh"
 
-DOCS="$(cd "$(dirname "$0")/.." && pwd)/docs.sh"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-pass=0 fail=0 skipped=0
 
-check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"
-    else fail=$((fail+1)); echo "  FAIL $1"; echo "         expected: [$2]"; echo "         actual:   [$3]"; fi
-}
-has() { echo "$1" | grep -qF -- "$2" && echo yes || echo no; }   # has <haystack> <needle>
 
-fresh() { rm -rf "$TMP/$1"; mkdir -p "$TMP/$1"; echo "$TMP/$1"; }
-doc() { # doc <path> [description] — body from stdin
-    mkdir -p "$(dirname "$1")"
-    { printf -- '---\ntitle: t\ndescription: %s\n---\n\n' "${2:-d}"; cat; } > "$1"
-}
 HAVE_GIT=no; command -v git >/dev/null 2>&1 && HAVE_GIT=yes
-needs_git() { [ "$HAVE_GIT" = yes ] && return 0; skipped=$((skipped+1)); echo "  skip $1 (no git here)"; return 1; }
+needs_git() { [ "$HAVE_GIT" = yes ] && return 0; skip "$1 (no git here)"; return 1; }
 
 echo "== git-ignored folders (PLUG-093) =="
 
@@ -329,6 +316,4 @@ x: y # keep
 body" "$(cat "$R/s.md")"
 check "FC13 fm_field reads the value without it" "sha256:new" "$( . "$LIB"; fm_field "$R/s.md" digest )"
 
-echo
-echo "passed: $pass  failed: $fail  skipped: $skipped"
-[ "$fail" -eq 0 ]
+report docs

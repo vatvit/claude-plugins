@@ -10,21 +10,9 @@
 #
 # The git case (history kept) needs a git binary; without one it is reported as skipped.
 set -uo pipefail
+. "$(dirname "$0")/lib.sh"
 
-DOCS="$(cd "$(dirname "$0")/.." && pwd)/docs.sh"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-pass=0 fail=0 skipped=0
 
-check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"
-    else fail=$((fail+1)); echo "  FAIL $1"; echo "         expected: [$2]"; echo "         actual:   [$3]"; fi
-}
-skip() { skipped=$((skipped+1)); echo "  skip $1"; }
-has() { echo "$1" | grep -qF -- "$2" && echo yes || echo no; }   # has <haystack> <needle>
-put() { mkdir -p "$(dirname "$1")"; cat > "$1"; }                 # put <path> — body from stdin
-tree_sum() { (cd "$1" && find . -type f ! -path './.git/*' | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$f" "$(cksum < "$f")"; done); }
-yn() { [ -e "$1" ] && echo yes || echo no; }
 mv_in() { local d="$1"; shift; (cd "$d" && bash "$DOCS" move "$@" 2>&1); }   # mv_in <project> <args…>
 
 # project <dir> — a small docs tree, a README and CLAUDE.md at the root, code that names docs
@@ -229,6 +217,4 @@ else
     skip "G1-G2 no git binary"
 fi
 
-echo
-echo "move: $pass passed, $fail failed, $skipped skipped"
-[ "$fail" -eq 0 ]
+report move

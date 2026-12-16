@@ -10,21 +10,10 @@
 # The git cases (history kept, .gitignore respected) need a git binary; without one they are
 # reported as skipped, not passed. bash:5 has none, so the host run is what covers them.
 set -uo pipefail
+. "$(dirname "$0")/lib.sh"
 
-DOCS="$(cd "$(dirname "$0")/.." && pwd)/docs.sh"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-pass=0 fail=0 skipped=0
 
-check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"
-    else fail=$((fail+1)); echo "  FAIL $1"; echo "         expected: [$2]"; echo "         actual:   [$3]"; fi
-}
-skip() { skipped=$((skipped+1)); echo "  skip $1"; }
-has() { echo "$1" | grep -qF -- "$2" && echo yes || echo no; }   # has <haystack> <needle>
-put() { mkdir -p "$(dirname "$1")"; cat > "$1"; }                 # put <path> — body from stdin
 # tree_sum <dir> -> one line per file, path and checksum, so any change to the tree shows
-tree_sum() { (cd "$1" && find . -type f ! -path './.git/*' | sort | while IFS= read -r f; do printf '%s %s\n' "$f" "$(cksum < "$f")"; done); }
 rows() { printf '%s\n' "$1" | grep -v '^#' | cut -f1-4; }        # plan rows without the bytes column
 
 # legacy <dir> — a project that grew without docs-manager: a README with run instructions,
@@ -219,6 +208,4 @@ else
     skip "G1-G3 no git binary"
 fi
 
-echo
-echo "onboard: $pass passed, $fail failed, $skipped skipped"
-[ "$fail" -eq 0 ]
+report onboard

@@ -7,33 +7,10 @@
 #   bash docs-manager/scripts/test/advice.test.sh
 #   docker run --rm -v "$PWD":/w -w /w bash:5 bash docs-manager/scripts/test/advice.test.sh
 set -uo pipefail
+. "$(dirname "$0")/lib.sh"
 
-DOCS="$(cd "$(dirname "$0")/.." && pwd)/docs.sh"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-pass=0 fail=0
 
-check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"
-    else fail=$((fail+1)); echo "  FAIL $1"; echo "         expected: [$2]"; echo "         actual:   [$3]"; fi
-}
-has() { echo "$1" | grep -qF -- "$2" && echo yes || echo no; }   # has <haystack> <needle>
-count() { echo "$1" | grep -cF -- "$2"; }                          # count <haystack> <needle>
 
-fresh() { rm -rf "$TMP/$1"; mkdir -p "$TMP/$1"; echo "$TMP/$1"; }
-doc() { # doc <path> <description> [frontmatter line…] — body from stdin
-    local f="$1" d="$2"; shift 2
-    mkdir -p "$(dirname "$f")"
-    { printf -- '---\ntitle: t\ndescription: %s\n' "$d"; for l in "$@"; do printf '%s\n' "$l"; done
-      printf -- '---\n\n'; cat; } > "$f"
-}
-card() { # card <dir> <description> [frontmatter line…] — a folder card (_index.md)
-    local d="$1" desc="$2"; shift 2
-    mkdir -p "$d"
-    { printf -- '---\ntitle: t\ndescription: %s\n' "$desc"; for l in "$@"; do printf '%s\n' "$l"; done
-      printf -- '---\n\n# t\n'; } > "$d/_index.md"
-}
-rep() { local i=0; while [ "$i" -lt "$2" ]; do printf '%s' "$1"; i=$((i+1)); done; }  # rep <s> <n>
 advice() { bash "$DOCS" advice "$1" 2>&1; }
 
 echo "== doc size (A1, A2) =="
@@ -197,6 +174,4 @@ doc "$R/.hidden/x.md" "TODO" </dev/null
 out=$(advice "$R")
 check "A12 dot-entries skipped" "no" "$(has "$out" ".hidden")"
 
-echo
-echo "passed: $pass   failed: $fail"
-[ "$fail" -eq 0 ]
+report advice

@@ -8,20 +8,9 @@
 #   bash docs-manager/scripts/test/split.test.sh
 #   docker run --rm -v "$PWD":/w -w /w bash:5 bash docs-manager/scripts/test/split.test.sh
 set -uo pipefail
+. "$(dirname "$0")/lib.sh"
 
-DOCS="$(cd "$(dirname "$0")/.." && pwd)/docs.sh"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-pass=0 fail=0
 
-check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"
-    else fail=$((fail+1)); echo "  FAIL $1"; echo "         expected: [$2]"; echo "         actual:   [$3]"; fi
-}
-has() { echo "$1" | grep -qF -- "$2" && echo yes || echo no; }   # has <haystack> <needle>
-put() { mkdir -p "$(dirname "$1")"; cat > "$1"; }                 # put <path> — body from stdin
-tree_sum() { (cd "$1" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$f" "$(cksum < "$f")"; done); }
-yn() { [ -e "$1" ] && echo yes || echo no; }
 sp() { local d="$1"; shift; (cd "$d" && bash "$DOCS" split "$@" 2>&1); }   # sp <project> <args…>
 line_of() { grep -nF -- "$2" "$1" | head -n 1 | cut -d: -f1; }    # line_of <file> <text>
 
@@ -199,6 +188,4 @@ mkdir "$R/.docs-manager-move.lock"
 out="$(sp "$R" docs/guide.md --plan "$TMP/plan-p0.tsv" --folder-description d)"; rc=$?
 check "R9 a held lock refuses the run" "1 yes" "$rc $(has "$out" 'another move')"
 
-echo
-echo "split: $pass passed, $fail failed"
-[ "$fail" -eq 0 ]
+report split

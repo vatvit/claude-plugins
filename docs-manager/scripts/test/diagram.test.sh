@@ -9,27 +9,12 @@
 #   bash docs-manager/scripts/test/diagram.test.sh
 #   docker run --rm -v "$PWD":/w -w /w bash:5 bash docs-manager/scripts/test/diagram.test.sh
 set -uo pipefail
+. "$(dirname "$0")/lib.sh"
 
-DOCS="$(cd "$(dirname "$0")/.." && pwd)/docs.sh"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-pass=0 fail=0
 
-check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok   $1"
-    else fail=$((fail+1)); echo "  FAIL $1"; echo "         expected: [$2]"; echo "         actual:   [$3]"; fi
-}
-check_rc() { # check_rc <name> <expected-rc> <actual-rc>
-    check "$1" "$2" "$3"
-}
 
 # fresh <dir> — an empty docs root under $TMP
-fresh() { rm -rf "$TMP/$1"; mkdir -p "$TMP/$1"; echo "$TMP/$1"; }
 
-doc() { # doc <path> <body...>
-    mkdir -p "$(dirname "$1")"
-    { printf -- '---\ntitle: t\ndescription: d\n---\n\n'; cat; } > "$1"
-}
 src() { # src <path> <fence-body...>
     mkdir -p "$(dirname "$1")"
     { printf -- '---\ntitle: s\n---\n\n'; cat; } > "$1"
@@ -51,11 +36,11 @@ check "26b lists both docs" "2" "$(grep -c '^- \[`[ab].md`\]' "$R/_index.md")"
 before=$(cat "$R/_index.md")
 bash "$DOCS" index --write "$R" >/dev/null 2>&1
 check "26c idempotent" "same" "$([ "$before" = "$(cat "$R/_index.md")" ] && echo same || echo changed)"
-bash "$DOCS" links "$R" >/dev/null 2>&1; check_rc "26d links clean" "0" "$?"
+bash "$DOCS" links "$R" >/dev/null 2>&1; check "26d links clean" "0" "$?"
 doc "$R/c.md" <<'EOF'
 Broken [x](nope.md).
 EOF
-bash "$DOCS" links "$R" >/dev/null 2>&1; check_rc "26e links detects break" "1" "$?"
+bash "$DOCS" links "$R" >/dev/null 2>&1; check "26e links detects break" "1" "$?"
 
 echo "== error paths =="
 
@@ -68,7 +53,7 @@ src "$R/x.diagram.md" <<'EOF'
 nothing here
 EOF
 out=$(bash "$DOCS" diagram index --write "$R" 2>&1); rc=$?
-check_rc "20a non-zero" "1" "$rc"
+check "20a non-zero" "1" "$rc"
 check "20b names the file" "yes" "$(echo "$out" | grep -q 'x.diagram.md' && echo yes || echo no)"
 
 # --- 21: two fenced blocks -------------------------------------------------
@@ -86,7 +71,7 @@ c --> d
 ```
 EOF
 out=$(bash "$DOCS" diagram index --write "$R" 2>&1); rc=$?
-check_rc "21a non-zero" "1" "$rc"
+check "21a non-zero" "1" "$rc"
 check "21b reports 2 blocks" "yes" "$(echo "$out" | grep -q '2 fenced blocks' && echo yes || echo no)"
 
 # --- 22: no language tag ---------------------------------------------------
@@ -100,7 +85,7 @@ a --> b
 ```
 EOF
 out=$(bash "$DOCS" diagram index --write "$R" 2>&1); rc=$?
-check_rc "22a non-zero" "1" "$rc"
+check "22a non-zero" "1" "$rc"
 check "22b mentions language tag" "yes" "$(echo "$out" | grep -q 'language tag' && echo yes || echo no)"
 
 # --- 24: marker names a missing source, existing block untouched -----------
@@ -112,7 +97,7 @@ PRESERVE ME
 <!-- AUTO-DIAGRAM:END -->
 EOF
 out=$(bash "$DOCS" diagram index --write "$R" 2>&1); rc=$?
-check_rc "24a non-zero" "1" "$rc"
+check "24a non-zero" "1" "$rc"
 check "24b reports missing source" "yes" "$(echo "$out" | grep -q 'MISSING SOURCE' && echo yes || echo no)"
 check "24c existing block untouched" "yes" "$(grep -q 'PRESERVE ME' "$R/d.md" && echo yes || echo no)"
 
@@ -154,11 +139,11 @@ flowchart LR
 EOF
 snapshot=$(cat "$R/d.md")
 bash "$DOCS" diagram index --check "$R" >/dev/null 2>&1; rc=$?
-check_rc "4a --check non-zero on drift" "1" "$rc"
+check "4a --check non-zero on drift" "1" "$rc"
 check "4b --check wrote nothing" "same" "$([ "$snapshot" = "$(cat "$R/d.md")" ] && echo same || echo changed)"
 bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1
 bash "$DOCS" diagram index --check "$R" >/dev/null 2>&1; rc=$?
-check_rc "4c --check clean after write" "0" "$rc"
+check "4c --check clean after write" "0" "$rc"
 
 # --- 5: language-agnostic --------------------------------------------------
 R=$(fresh r5)
@@ -171,7 +156,7 @@ a -> b
 ```
 EOF
 bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1; rc=$?
-check_rc "5a d2 fence accepted" "0" "$rc"
+check "5a d2 fence accepted" "0" "$rc"
 check "5b d2 tag preserved" "yes" "$(grep -q '^```d2$' "$R/d.md" && echo yes || echo no)"
 
 # --- 7: two embeds at different depths -------------------------------------
@@ -273,7 +258,7 @@ srcrefs "$R/x.diagram.md" <<'EOF'
   api: file:./nope.ts "Gone"
 EOF
 out=$(bash "$DOCS" links "$R" 2>&1); rc=$?
-check_rc "8a broken ref non-zero" "1" "$rc"
+check "8a broken ref non-zero" "1" "$rc"
 check "8b reports BROKEN REF" "yes" "$(echo "$out" | grep -q 'BROKEN REF' && echo yes || echo no)"
 check "8c names scheme and path" "yes" "$(echo "$out" | grep -q 'file:./nope.ts' && echo yes || echo no)"
 
@@ -286,7 +271,7 @@ srcrefs "$R/x.diagram.md" <<'EOF'
   spec: url:https://example.invalid/definitely-not-there
 EOF
 bash "$DOCS" links "$R" >/dev/null 2>&1; rc=$?
-check_rc "9 url ref not checked" "0" "$rc"
+check "9 url ref not checked" "0" "$rc"
 
 echo "== staleness =="
 
@@ -304,13 +289,13 @@ stale_count() { bash "$DOCS" diagram check "$1" 2>/dev/null | grep -c '^STALE:';
 R=$(fresh r18); mkdir -p "$R/code"; : > "$R/code/a.ts"
 srcwatch "$R/x.diagram.md" "./code/"
 out=$(bash "$DOCS" diagram check "$R" 2>&1); rc=$?
-check_rc "18a never-blessed is stale" "1" "$rc"
+check "18a never-blessed is stale" "1" "$rc"
 check "18b says never blessed" "yes" "$(echo "$out" | grep -q 'never blessed' && echo yes || echo no)"
 
 # --- 12a/12b: bless writes only the stamp -----------------------------------
 before=$(cat "$R/x.diagram.md")
 out=$(bash "$DOCS" diagram bless x "$R" 2>&1); rc=$?
-check_rc "12a bless succeeds" "0" "$rc"
+check "12a bless succeeds" "0" "$rc"
 check "12b stamp written" "1" "$(grep -c '^stamp: [0-9]' "$R/x.diagram.md")"
 # Strip the stamp line back out; what remains must be byte-identical to the original.
 # Deliberately not diff-output-based: busybox diff (Alpine, the container target)
@@ -321,13 +306,13 @@ check "12c only the stamp line added" "same" \
 check "12d fence untouched" "yes" "$(grep -q 'flowchart LR' "$R/x.diagram.md" && echo yes || echo no)"
 
 # --- 10b: clean after bless -------------------------------------------------
-bash "$DOCS" diagram check "$R" >/dev/null 2>&1; check_rc "10b clean after bless" "0" "$?"
+bash "$DOCS" diagram check "$R" >/dev/null 2>&1; check "10b clean after bless" "0" "$?"
 
 # --- 10a/13: touch -> stale -> bless -> clean -------------------------------
 echo "changed" > "$R/code/a.ts"
 check "10a content change -> stale" "1" "$(stale_count "$R")"
 bash "$DOCS" diagram bless x "$R" >/dev/null 2>&1
-bash "$DOCS" diagram check "$R" >/dev/null 2>&1; check_rc "13 round trip ends clean" "0" "$?"
+bash "$DOCS" diagram check "$R" >/dev/null 2>&1; check "13 round trip ends clean" "0" "$?"
 
 # --- 14: rename with identical content --------------------------------------
 mv "$R/code/a.ts" "$R/code/b.ts"
@@ -372,7 +357,7 @@ if [ -n "$UTF" ]; then
     doc "$R/a.md" </dev/null; doc "$R/B.md" </dev/null
     LC_ALL=C bash "$DOCS" index --write "$R" >/dev/null 2>&1
     LC_ALL=$UTF bash "$DOCS" index --check "$R" >/dev/null 2>&1
-    check_rc "19Lb index written under C checks clean under $UTF" "0" "$?"
+    check "19Lb index written under C checks clean under $UTF" "0" "$?"
 else
     echo "  skip 19L no locale here sorts differently from C"
 fi
@@ -384,7 +369,7 @@ src "$R/x.diagram.md" <<'EOF'
 a --> b
 ```
 EOF
-bash "$DOCS" diagram check "$R" >/dev/null 2>&1; check_rc "15a no watch -> never stale" "0" "$?"
+bash "$DOCS" diagram check "$R" >/dev/null 2>&1; check "15a no watch -> never stale" "0" "$?"
 doc "$R/d.md" <<'EOF'
 <!-- DIAGRAM:x.diagram.md -->
 EOF
@@ -410,7 +395,7 @@ check "11d notice gone from nested" "0" "$(grep -c 'may be stale' "$R/deep/neste
 
 # --- 12e: bless on an unknown name ------------------------------------------
 out=$(bash "$DOCS" diagram bless nosuchthing "$R" 2>&1); rc=$?
-check_rc "12e unknown name non-zero" "1" "$rc"
+check "12e unknown name non-zero" "1" "$rc"
 check "12f names what was not found" "yes" "$(echo "$out" | grep -q 'nosuchthing' && echo yes || echo no)"
 
 # --- 16/17: the hook --------------------------------------------------------
@@ -419,20 +404,20 @@ payload() { printf '{"tool_name":"Edit","tool_input":{"file_path":"%s"}}' "$1"; 
 R=$(fresh r16); mkdir -p "$R/docs/code"; : > "$R/docs/code/a.ts"
 srcwatch "$R/docs/x.diagram.md" "./code/"
 out=$(payload "$R/docs/code/a.ts" | CLAUDE_PROJECT_DIR="$R" bash "$HOOK" 2>&1); rc=$?
-check_rc "16a hook exits 0 on a match" "0" "$rc"
+check "16a hook exits 0 on a match" "0" "$rc"
 check "16b hook warns" "yes" "$(echo "$out" | grep -q 'may now be wrong' && echo yes || echo no)"
 check "16c hook names the source" "yes" "$(echo "$out" | grep -q 'x.diagram.md' && echo yes || echo no)"
 
 out=$(payload "$R/docs/code/unrelated.ts" | CLAUDE_PROJECT_DIR="$R" bash "$HOOK" 2>&1); rc=$?
-check_rc "17a unrelated path exits 0" "0" "$rc"
+check "17a unrelated path exits 0" "0" "$rc"
 check "17b unrelated path is silent" "" "$out"
 
 R2=$(fresh r17); out=$(payload "$R2/whatever.ts" | CLAUDE_PROJECT_DIR="$R2" bash "$HOOK" 2>&1); rc=$?
-check_rc "17c no docs dir exits 0" "0" "$rc"
+check "17c no docs dir exits 0" "0" "$rc"
 check "17d no docs dir is silent" "" "$out"
 
 out=$(printf 'not json at all' | CLAUDE_PROJECT_DIR="$R" bash "$HOOK" 2>&1); rc=$?
-check_rc "17e malformed payload exits 0" "0" "$rc"
+check "17e malformed payload exits 0" "0" "$rc"
 
 echo "== optional render port =="
 
@@ -449,8 +434,8 @@ src "$R/x.diagram.md" <<'EOF'
 a --> b
 ```
 EOF
-bash "$DOCS" diagram render "$R" >/dev/null 2>&1; check_rc "18a no script -> render exits 0" "0" "$?"
-bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1; check_rc "18b no script -> index exits 0" "0" "$?"
+bash "$DOCS" diagram render "$R" >/dev/null 2>&1; check "18a no script -> render exits 0" "0" "$?"
+bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1; check "18b no script -> index exits 0" "0" "$?"
 check "18c no artifact link emitted" "0" "$(grep -c 'rendered diagram' "$R/d.md")"
 
 # --- 20: a stub that writes an artifact -------------------------------------
@@ -472,7 +457,7 @@ printf '<svg><!-- %s --></svg>\n' "$1" > "$2.svg"
 printf '%s|%s\n' "$1" "$2" >> "$(dirname "$2")/.argv-log"
 EOF
 chmod +x "$R/.docs-manager-render"
-bash "$DOCS" diagram render "$R" >/dev/null 2>&1; check_rc "20a render exits 0" "0" "$?"
+bash "$DOCS" diagram render "$R" >/dev/null 2>&1; check "20a render exits 0" "0" "$?"
 check "20b artifact written" "yes" "$([ -f "$R/x.svg" ] && echo yes || echo no)"
 bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1
 check "20c linked from top embed" "yes" "$(grep -q '(x.svg)' "$R/top.md" && echo yes || echo no)"
@@ -490,10 +475,10 @@ EOF
 chmod +x "$R/.docs-manager-render"
 before=$(cat "$R/x.svg")
 out=$(bash "$DOCS" diagram render "$R" 2>&1); rc=$?
-check_rc "19a failing render is non-zero" "1" "$rc"
+check "19a failing render is non-zero" "1" "$rc"
 check "19b names the source" "yes" "$(echo "$out" | grep -q 'RENDER FAILED' && echo yes || echo no)"
 check "19c prior artifact untouched" "same" "$([ "$before" = "$(cat "$R/x.svg")" ] && echo same || echo changed)"
-bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1; check_rc "19d index still succeeds" "0" "$?"
+bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1; check "19d index still succeeds" "0" "$?"
 check "19e block still written" "yes" "$(grep -q 'a --> b' "$R/top.md" && echo yes || echo no)"
 
 # --- 21: present but not executable is reported, never skipped silently -----
@@ -506,7 +491,7 @@ EOF
 printf '#!/bin/sh\ntrue\n' > "$R/.docs-manager-render"
 chmod -x "$R/.docs-manager-render"
 out=$(bash "$DOCS" diagram render "$R" 2>&1); rc=$?
-check_rc "21a non-executable is non-zero" "1" "$rc"
+check "21a non-executable is non-zero" "1" "$rc"
 check "21b says not executable" "yes" "$(echo "$out" | grep -q 'not executable' && echo yes || echo no)"
 
 # --- 29: an HTML artifact is first-class (PLUG-012) ------------------------
@@ -528,7 +513,7 @@ printf '<html>%s</html>\n' "$1" > "$2.html"
 EOF
 chmod +x "$R/.docs-manager-render"
 out=$(bash "$DOCS" diagram render "$R" 2>&1); rc=$?
-check_rc "29a render exits 0" "0" "$rc"
+check "29a render exits 0" "0" "$rc"
 check "29b artifact written" "yes" "$([ -f "$R/x.html" ] && echo yes || echo no)"
 check "29c RENDERED names the path" "yes" "$(echo "$out" | grep -q 'RENDERED:.*x\.html' && echo yes || echo no)"
 bash "$DOCS" diagram index --write "$R" >/dev/null 2>&1
@@ -572,7 +557,7 @@ printf 'nope\n' > "$2.jpeg"
 EOF
 chmod +x "$R/.docs-manager-render"
 out=$(bash "$DOCS" diagram render "$R" 2>&1); rc=$?
-check_rc "31a unrecognised extension is not a failure" "0" "$rc"
+check "31a unrecognised extension is not a failure" "0" "$rc"
 check "31b reports no artifact" "yes" "$(echo "$out" | grep -q 'NO ARTIFACT' && echo yes || echo no)"
 check "31c never claims RENDERED" "yes" "$(echo "$out" | grep -q 'RENDERED:' && echo no || echo yes)"
 
@@ -599,12 +584,12 @@ a --> b
 ```
 EOF
 out=$(bash "$DOCS" diagram index --write "$R" 2>&1); rc=$?
-check_rc "27a unmarked docs do not fail the run" "0" "$rc"
+check "27a unmarked docs do not fail the run" "0" "$rc"
 check "27b marked doc past them is reached" "yes" "$(echo "$out" | grep -q 'UPDATED' && echo yes || echo no)"
 check "27c block generated" "yes" "$(grep -q 'a --> b' "$R/zz.md" && echo yes || echo no)"
 check "27d unmarked doc untouched" "yes" "$(grep -q 'AUTO-DIAGRAM' "$R/plain.md" && echo no || echo yes)"
 bash "$DOCS" diagram index --check "$R" >/dev/null 2>&1
-check_rc "27e check clean after write" "0" "$?"
+check "27e check clean after write" "0" "$?"
 
 
 echo
@@ -633,6 +618,4 @@ check "28 no hardcoded #!/bin/bash shebang" "" "${hits% }"
 hits=$(grep -n -E '(\| |\$\(|^[[:space:]]+)sort( |$|\))' "$PLUGIN_ROOT"/scripts/*.sh "$PLUGIN_ROOT"/hooks/*.sh 2>/dev/null \
         | grep -v -E ':[[:space:]]*#' | grep -v 'csort() {' | sed "s|^$PLUGIN_ROOT/||" | cut -d: -f1,2 | tr '\n' ' ')
 check "28s no bare sort in shipped scripts" "" "${hits% }"
-echo
-echo "$pass passed, $fail failed"
-[ "$fail" -eq 0 ]
+report diagram
