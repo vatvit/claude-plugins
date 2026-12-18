@@ -84,7 +84,7 @@ commit e.md "secretword"
 push
 [ "$code" -eq 0 ] && ok "an empty list allows everything" || bad "empty: $code $out"
 
-# staged: what mirror-export.sh gates on before it commits
+# staged: a check before committing, e.g. in a repo whose history never reaches the remote
 deny 'secretword'
 ( cd "$R" && printf 'a\nb\nc\n' > s.md && git add s.md && git commit -q -m s && printf 'a\nsecretword here\nc\nd\n' > s.md && git add s.md )
 out="$(cd "$R" && bash scripts/check-push-leaks.sh staged 2>&1)"; code=$?

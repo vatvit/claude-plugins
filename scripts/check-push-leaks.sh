@@ -4,8 +4,8 @@
 #   check-push-leaks.sh install            put the pre-push hook in place (never over a different one)
 #   check-push-leaks.sh range <rev-list>   check commits by hand, e.g. `range origin/main..HEAD`
 #   check-push-leaks.sh staged [--also <file>] [--message <file>]
-#                                          check what is staged, and a commit message, before committing
-#                                          (mirror-export.sh's gate); --also adds patterns from a file
+#                                          check what is staged, and a commit message, before committing;
+#                                          --also adds patterns from a file
 #   (as the hook)                          git runs it with <remote> <url>, refs on stdin
 #
 # The deny list is local and never committed: naming the words in a public repo would leak them. It lives in
