@@ -1,13 +1,52 @@
 # docs-manager
 
-Treat your markdown documentation as a **product**: auto-generated navigation, link checking, and a
-small set of conventions that keep docs DRY and always reflecting the current state.
+**Your docs don't fit in the context. They don't have to.**
+
+Even a small project soon has more documentation than an AI agent can hold at once, and any one task needs
+little of it. The hard part is keeping it all and still finding the right page. docs-manager gathers the
+project's knowledge into `docs/`, keeps it in order, and gives Claude a map: it sees what exists and opens
+only the part it needs.
+
+## How Claude finds its way
+
+Every folder has an index that says, in one line each, what its docs hold. Claude reads the index and follows
+it down, or searches and gets back the section to read, with its lines. From this repository's own docs:
+
+```
+$ docs.sh find font
+docs/guides/building.md — How docs/guides/<lang>/*.md become PDFs (Docker, Chromium, marked), …
+  ## How it works (17–25) · 1 hits · 19: - Everything runs in Docker, in the image …
+```
+
+Claude then reads lines 17–25, not the whole doc.
 
 ## What it gives you
 
-- **`_index.md` navigation tree** — every folder gets an auto-generated index of its sub-folders and
-  docs (with one-line descriptions harvested from frontmatter). Dot-folders such as `.git/` are
-  skipped, so `docs/` can be a git repository of its own.
+### Collect: bring the knowledge into one place
+
+- **Onboarding a legacy project** — `survey` finds the docs a project already has (README, `doc/`,
+  ADRs, notes beside the code, OpenAPI files, vendor PDFs) and prints a plan; nothing is touched until
+  you approve it. `onboard` then builds `docs/`: moves with `git mv` so history follows, rewrites the
+  links both ways, adds frontmatter, lists what stays in place, and names the docs still to write from
+  the code. Run it again and it proposes nothing.
+- **External docs** — drop a vendor PDF, a Word contract or a spreadsheet into `docs/external/` and
+  it gets a **card**: a doc beside it saying what it holds, when to read it and where inside it to
+  look (pages, headings, sheets). Cards are indexed like any doc; `check` reports files with no
+  card, cards gone stale since the file changed, and cards whose file is gone — and under a changed
+  file, every doc that depends on it. A `.docx` or `.xlsx` is read with `unzip` + awk (headings,
+  sheets, header rows, plain text); anything unreadable falls back to a card written from what you say.
+- **A method for the agent instruction file** — `CLAUDE.md` / `AGENTS.md` is read before every task, so
+  it fills up with the project's knowledge, which the docs should own. The skill ships
+  [`how-to-claude-md.md`](skills/docs-manager/references/how-to-claude-md.md): the instruction-vs-knowledge
+  test, where each kind of knowledge goes, the block-by-block extraction procedure, a mechanical check
+  that nothing was lost, and a checklist.
+
+### Keep: hold it in order as it grows
+
+- **Conventions** — docs reflect current state (history lives in tasks: a decision and its
+  consequences sit in the doc it governs, the options weighed and rejected in the task it links to), single source of truth,
+  cross-link instead of duplicate, frontmatter on every doc, and SOLID read for docs (one purpose per
+  doc and folder, grow by adding, one shape per kind, entry points per reader).
 - **Link checking** — finds broken relative cross-doc links, and `#anchor` links whose heading (GitHub-style
   slug, `-1`/`-2` for repeats) or `<a id="…">` no longer exists, in the same file or another.
 - **Git-ignored paths are skipped** — inside a git repo, `index`, `links` and `check` leave out folders and files
@@ -23,26 +62,18 @@ small set of conventions that keep docs DRY and always reflecting the current st
   the skill ships [`how-to-erd.md`](skills/docs-manager/references/how-to-erd.md) and reads it before
   drawing one: transcribe every declared prop, no empty boxes, every edge a join that could actually
   happen, plus the `erDiagram` parse traps and a checklist to run before `bless`.
-- **A method for the agent instruction file** — `CLAUDE.md` / `AGENTS.md` is read before every task, so
-  it fills up with the project's knowledge, which the docs should own. The skill ships
-  [`how-to-claude-md.md`](skills/docs-manager/references/how-to-claude-md.md): the instruction-vs-knowledge
-  test, where each kind of knowledge goes, the block-by-block extraction procedure, a mechanical check
-  that nothing was lost, and a checklist.
-- **External docs** — drop a vendor PDF, a Word contract or a spreadsheet into `docs/external/` and
-  it gets a **card**: a doc beside it saying what it holds, when to read it and where inside it to
-  look (pages, headings, sheets). Cards are indexed like any doc; `check` reports files with no
-  card, cards gone stale since the file changed, and cards whose file is gone — and under a changed
-  file, every doc that depends on it. A `.docx` or `.xlsx` is read with `unzip` + awk (headings,
-  sheets, header rows, plain text); anything unreadable falls back to a card written from what you say.
-- **Onboarding a legacy project** — `survey` finds the docs a project already has (README, `doc/`,
-  ADRs, notes beside the code, OpenAPI files, vendor PDFs) and prints a plan; nothing is touched until
-  you approve it. `onboard` then builds `docs/`: moves with `git mv` so history follows, rewrites the
-  links both ways, adds frontmatter, lists what stays in place, and names the docs still to write from
-  the code. Run it again and it proposes nothing.
-- **Conventions** — docs reflect current state (history lives in tasks: a decision and its
-  consequences sit in the doc it governs, the options weighed and rejected in the task it links to), single source of truth,
-  cross-link instead of duplicate, frontmatter on every doc, and SOLID read for docs (one purpose per
-  doc and folder, grow by adding, one shape per kind, entry points per reader).
+- **Move and split** — rename or move docs and folders, or cut an oversized doc into parts, with every link
+  re-pointed ([Move](#move), [Split](#split)).
+- **Advice** — names oversized docs, crowded folders and weak descriptions, and says what to do about each
+  ([Advice](#advice-doc-size-crowded-folders-descriptions)).
+
+### Find: open only what the task needs
+
+- **`_index.md` navigation tree** — every folder gets an auto-generated index of its sub-folders and
+  docs (with one-line descriptions harvested from frontmatter). Dot-folders such as `.git/` are
+  skipped, so `docs/` can be a git repository of its own.
+- **Search by section** — `docs.sh find` returns the doc and the section to read with its line range; several
+  words must meet in one section ([Find](#find)).
 
 Runtime-free: the tool uses only `bash` + `awk`, so it runs anywhere (including restricted/Docker
 environments where no language runtime is allowed).

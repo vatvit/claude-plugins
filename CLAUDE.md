@@ -159,7 +159,10 @@ records and read them with `while IFS=$'\t' read -r`.
 3. Add entry to `.claude-plugin/marketplace.json` plugins array with `"source": "my-plugin"`
 4. Add hooks, scripts, skills, CLAUDE.md, README.md as needed
 5. Add a row to the Plugins table above
-6. Add a row and a section to the root `README.md`, which the public reads first (it once listed four of seven plugins)
+6. Add a row and a section to the root `README.md`, which the public reads first (it once listed four of seven plugins).
+   Its shape is decided (PLUG-215): one headline on the shared problem (a project doesn't fit in the context), docs-manager
+   as the place to start, the other plugins in the table by role. Put the new row in its role group; don't add a second lead.
+   Claim no number there that has not been measured
 
 Hooks are auto-discovered at `<plugin>/hooks/hooks.json` — `plugin.json` does not
 declare them.

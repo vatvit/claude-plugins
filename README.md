@@ -1,13 +1,59 @@
 # Claude Plugins
 
-Plugins for [Claude Code](https://claude.ai/code), Anthropic's coding agent, that add
-project discipline: tasks kept as files, docs treated as a product, a visual roadmap, a
-questionnaire to start each project, several sessions sharing one working tree, and slow test
-suites run overnight.
+**Your project doesn't fit in the context. It doesn't have to.**
 
-They grew out of one developer's daily work with Claude Code and are published as a
-[plugin marketplace](https://docs.claude.com/en/docs/claude-code/plugins), so you can install
-any of them with two commands.
+Even a small project soon has more docs, tasks and decisions than an AI agent can hold at once, and most
+of it has nothing to do with the task at hand. These plugins for
+[Claude Code](https://claude.ai/code), Anthropic's coding agent, keep that knowledge as plain files in
+your project, arranged so that Claude can see what exists and open only the part it needs.
+
+## Start here: docs-manager
+
+[docs-manager](docs-manager/) is the core: it gathers what the project knows into `docs/`, keeps it in
+order as it grows, and gives Claude a map to find its way around.
+
+```shell
+/plugin marketplace add vatvit/claude-plugins
+/plugin install docs-manager@vatvit-plugins
+```
+
+Run `/reload-plugins`, then ask Claude to *survey the existing docs*. It finds what you already have and
+shows you a plan; nothing moves until you approve it. For a project that is only starting, begin with [kickoff](#kickoff).
+
+## Plugins
+
+Each plugin works on its own: install one, several or all. The rest of the set covers what happens around
+the docs.
+
+| | Plugin | In one line |
+|---|--------|-------------|
+| **Knowledge** | [docs-manager](docs-manager/) | The project's docs, with a map Claude reads first: indexes, search, link checks, diagrams, reference files |
+| | [remote-docs](remote-docs/) | Google Drive and Claude Artifacts in your docs: cards, folder purposes, guarded writes |
+| | [kickoff](kickoff/) | One questionnaire to start every project, turned into a charter and a scaffold |
+| **Work** | [task](task/) | Markdown task files with a built-in workflow, epics and parallel-safe IDs |
+| | [task-roadmap](task-roadmap/) | An abstract Gantt chart of your task set, regenerated when tasks change |
+| **Running it** | [crew](crew/) | Several Claude sessions on one working tree and branch without lost edits |
+| | [delay](delay/) | Queue slow test suites to run overnight in docker while the Mac sleeps |
+| **Helper** | [session-storage](session-storage/) | Key-value storage scoped to one Claude session, cleaned up automatically |
+
+## How they fit together
+
+With docs-manager at the core, three plugins make spec-driven development work, and **the task is
+the spec**: task walks
+each change from requirements to implementation, docs-manager keeps `docs/` saying how the system
+works now, and crew runs several sessions in parallel, each on its own task.
+
+![Spec-driven development with Claude Code: docs-manager keeps the docs, the task is the spec, crew builds tasks in parallel sessions, and reflection updates the docs](docs/images/spec-driven-development.svg)
+
+```
+kickoff ──writes──▶ docs/project/ (laid out by docs-manager)  +  task config (task)
+task ──task files──▶ task-roadmap (the chart)
+task ──optional──▶ session-storage (this session's active tasks)
+crew + delay: parallel sessions share one tree; slow suites go to the night
+```
+
+Every link above is optional. A plugin reads another's config only when it's there and falls back
+to defaults when it isn't.
 
 ## What they have in common
 
@@ -21,8 +67,8 @@ any of them with two commands.
 - **Nothing runs where it isn't used.** Hooks exit straight away in a project that doesn't use
   their plugin, and nothing runs in the background. The one plugin that runs jobs (`delay`) is
   started by you, and it unloads itself when it's done.
-- **Each plugin works on its own.** Install one, several or all. None needs another, though some
-  pair well (see [How they fit together](#how-they-fit-together)).
+- **Each plugin works on its own.** None needs another, though some pair well (see
+  [How they fit together](#how-they-fit-together)).
 - **Config is optional.** Every setting has a working default. Where a plugin reads config, it's
   one flat JSON file at the project root, named after the plugin.
 - **The project folder is enough.** In a sandbox with no usable home directory (Claude Desktop's
@@ -31,62 +77,15 @@ any of them with two commands.
   into the repo, and kickoff's dev-port list does too. `delay` is the exception: it runs jobs on the
   Mac it's installed on, so it can't queue from a sandbox, and it says so.
 
-## Plugins
+They grew out of one developer's daily work with Claude Code and are published as a
+[plugin marketplace](https://docs.claude.com/en/docs/claude-code/plugins).
 
-| Plugin | In one line |
-|--------|-------------|
-| [task](task/) | Markdown task files with a built-in workflow, epics and parallel-safe IDs |
-| [task-roadmap](task-roadmap/) | An abstract Gantt chart of your task set, regenerated when tasks change |
-| [docs-manager](docs-manager/) | Docs as a product: index pages, link checks, diagrams, catalogued reference files |
-| [remote-docs](remote-docs/) | Google Drive and Claude Artifacts in your docs: cards, folder purposes, guarded writes |
-| [kickoff](kickoff/) | One questionnaire to start every project, turned into a charter and a scaffold |
-| [crew](crew/) | Several Claude sessions on one working tree and branch without lost edits |
-| [delay](delay/) | Queue slow test suites to run overnight in docker while the Mac sleeps |
-| [session-storage](session-storage/) | Key-value storage scoped to one Claude session, cleaned up automatically |
-
-### task
-
-**For:** keeping a project's work as tasks Claude can create, pick up and finish, with no tracker
-outside the repo.
-
-Each task is a `PREFIX-NNN.md` file with YAML frontmatter and a **workflow table**: the steps a
-task goes through (context, requirements, tests, implementation, reflection, …) and where it
-stands. The table *is* the state. `/task do` reads it and continues from the current step.
-Epics group sub-tasks, and `/task do` or `/task finish` on an epic works the whole of it. ID
-allocation is atomic and lock-guarded, so parallel sessions never take the same number; opt in to
-`idSource: git` and clones on other machines share one counter on the remote too.
-Listing is scripted, with filters, grouping, sorting and epic views that collapse closed work.
-Every new task records when it was created; the list shows it and `sort=created` orders by it.
-Optional tags label tasks across epics, and the list filters and groups by them; Claude can
-review the backlog to apply a tag, from a short digest instead of every file.
-Teams can opt in to assignees: the list then shows your tasks and the unassigned ones first, and
-`/task do` takes an unassigned task for you.
-Before work starts, the `context` step reads a short extract of what the register already says: the
-user's own words on the topic and in linked tasks and docs, pointers to the rest, related and rejected tasks,
-dependencies; `context-eval.sh` measures how many of a project's binding quotes it shows, and how many more it only points to. `/task health` checks that the
-statuses of an epic, or of the whole open backlog, still tell the truth.
-
-```
-/task create <title>   /task list [filters]   /task show <id>
-/task do <id>          /task finish [id]      /task status <id> [status]   /task workflow
-/task health [epic]
-/task assign <id> [who]
-```
-
-Tasks can live in the repo or anywhere you point `.task-config.json` at. [More →](task/README.md)
-
-### task-roadmap
-
-**For:** seeing a task set as a plan: what blocks what, and which chain decides when it's done.
-
-Reads the same task files as `task` (`deps`, `estimate`, `epic` in frontmatter) and renders one
-self-contained `roadmap.html`. It schedules tasks by the critical-path method in relative units
-(no calendar dates), groups them by epic, outlines the critical path and colours tasks by status.
-A hook regenerates it whenever a task file changes. [More →](task-roadmap/README.md)
+## The plugins in detail
 
 ### docs-manager
 
-**For:** a `docs/` folder that stays navigable, consistent and current as it grows.
+**For:** project knowledge too big for the context: kept in `docs/`, in order as it grows, with a map that
+leads Claude to the part it needs.
 
 - **Navigation:** an auto-generated `_index.md` in every folder, listing its docs with
   descriptions taken from their frontmatter.
@@ -169,6 +168,46 @@ registry of dev ports. When the E2E tests run in a browser, it asks whether you 
 spec to build it.
 [More →](kickoff/README.md)
 
+### task
+
+**For:** keeping a project's work as tasks Claude can create, pick up and finish, with no tracker
+outside the repo.
+
+Each task is a `PREFIX-NNN.md` file with YAML frontmatter and a **workflow table**: the steps a
+task goes through (context, requirements, tests, implementation, reflection, …) and where it
+stands. The table *is* the state. `/task do` reads it and continues from the current step.
+Epics group sub-tasks, and `/task do` or `/task finish` on an epic works the whole of it. ID
+allocation is atomic and lock-guarded, so parallel sessions never take the same number; opt in to
+`idSource: git` and clones on other machines share one counter on the remote too.
+Listing is scripted, with filters, grouping, sorting and epic views that collapse closed work.
+Every new task records when it was created; the list shows it and `sort=created` orders by it.
+Optional tags label tasks across epics, and the list filters and groups by them; Claude can
+review the backlog to apply a tag, from a short digest instead of every file.
+Teams can opt in to assignees: the list then shows your tasks and the unassigned ones first, and
+`/task do` takes an unassigned task for you.
+Before work starts, the `context` step reads a short extract of what the register already says: the
+user's own words on the topic and in linked tasks and docs, pointers to the rest, related and rejected tasks,
+dependencies; `context-eval.sh` measures how many of a project's binding quotes it shows, and how many more it only points to. `/task health` checks that the
+statuses of an epic, or of the whole open backlog, still tell the truth.
+
+```
+/task create <title>   /task list [filters]   /task show <id>
+/task do <id>          /task finish [id]      /task status <id> [status]   /task workflow
+/task health [epic]
+/task assign <id> [who]
+```
+
+Tasks can live in the repo or anywhere you point `.task-config.json` at. [More →](task/README.md)
+
+### task-roadmap
+
+**For:** seeing a task set as a plan: what blocks what, and which chain decides when it's done.
+
+Reads the same task files as `task` (`deps`, `estimate`, `epic` in frontmatter) and renders one
+self-contained `roadmap.html`. It schedules tasks by the critical-path method in relative units
+(no calendar dates), groups them by epic, outlines the critical path and colours tasks by status.
+A hook regenerates it whenever a task file changes. [More →](task-roadmap/README.md)
+
 ### crew
 
 **For:** running several Claude Code sessions at once on **one clone and one branch**, without
@@ -220,24 +259,6 @@ Claude session, even across `/compact`.
 A SessionStart hook tells Claude its session id and the storage command. Values are kept per
 session and removed when the session ends; anything older than 24 hours is purged. `task` uses it,
 when present, to remember which tasks the session is working on. [More →](session-storage/README.md)
-
-## How they fit together
-
-The three at the core make spec-driven development work, and **the task is the spec**: task walks
-each change from requirements to implementation, docs-manager keeps `docs/` saying how the system
-works now, and crew runs several sessions in parallel, each on its own task.
-
-![Spec-driven development with Claude Code: docs-manager keeps the docs, the task is the spec, crew builds tasks in parallel sessions, and reflection updates the docs](docs/images/spec-driven-development.svg)
-
-```
-kickoff ──writes──▶ docs/project/ (laid out by docs-manager)  +  task config (task)
-task ──task files──▶ task-roadmap (the chart)
-task ──optional──▶ session-storage (this session's active tasks)
-crew + delay: parallel sessions share one tree; slow suites go to the night
-```
-
-Every link above is optional. A plugin reads another's config only when it's there and falls back
-to defaults when it isn't.
 
 ## Install
 
