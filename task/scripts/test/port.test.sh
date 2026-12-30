@@ -31,8 +31,8 @@ echo "-- packaging --"
 # T1  no absolute path anywhere in the shipped plugin (R2)
 check "no absolute /Users or /home path" "" "$(scan '(/Users/|/home/)[A-Za-z]')"
 
-# T2  the only permitted mention of the old repo is the README provenance line (R2)
-check "old repo named only in README" "README.md" "$(scan 'claude-skill-task')"
+# T2  the repo this plugin was developed in before is named nowhere, so a copy published elsewhere needs no cuts (PLUG-213)
+check "old repo named nowhere" "" "$(scan 'claude-skill-task')"
 
 # T3  no sibling plugin is sourced or executed (R4)
 check "no sibling plugin path" "" "$(scan 'session-storage/|docs-manager/|task-roadmap/' scripts)"

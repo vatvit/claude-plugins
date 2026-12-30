@@ -126,11 +126,6 @@ two targets differ in `diff` output shape and in userland flags, and only runnin
 it. `run.sh` runs every suite under each awk it finds (gawk, mawk, busybox awk in the image). The suite is also expected to pass from a copy of this directory placed outside the
 marketplace repo, with no sibling plugins present.
 
-## Provenance
-
-Previously developed at `vatvit/claude-skill-task` as a symlink-installed skill; this plugin
-is now the source of truth.
-
 ## Upgrading
 
 What a project needs after you update to a release. A release not listed here needs nothing beyond
