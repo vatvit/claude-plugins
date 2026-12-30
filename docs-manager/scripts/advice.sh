@@ -18,6 +18,7 @@ advice-doc-sections	8
 advice-folder-files	20
 advice-desc-words	4
 advice-desc-chars	200
+advice-verify	off
 advice	on'
 
 # advice_settings <dir> <root> -> `set<TAB>key<TAB>value` for every advice key, resolved for <dir>, and
@@ -29,7 +30,8 @@ advice_settings() {
     BEGIN { while ((getline l < defaults) > 0) { split(l, kv, "\t"); n++; key[n] = kv[1]; def[kv[1]] = kv[2] } }
     !($2 in def) || ($2 in val) { next }
     $2 == "advice" && ($3 == "on" || $3 == "off") { val[$2] = $3; next }
-    $2 != "advice" && $3 ~ /^[0-9]+$/ { val[$2] = $3 + 0; next }
+    $2 == "advice-verify" && ($3 == "human" || $3 == "off") { val[$2] = $3; next }
+    $2 != "advice" && $2 != "advice-verify" && $3 ~ /^[0-9]+$/ { val[$2] = $3 + 0; next }
     { print "bad\t" $1 "\t" $2 "\t" $3 }
     END { for (i = 1; i <= n; i++) print "set\t" key[i] "\t" (key[i] in val ? val[key[i]] : def[key[i]]) }'
   rm -f "$defaults"
@@ -114,7 +116,7 @@ advice_descriptions() {
 # advice_records <root> -> every finding as `<path><TAB><metric><TAB><line>`, then `excused<TAB><folders><TAB><docs>`
 advice_records() {
   local root="${1%/}" dir tmp entries descs kind a b c path label href descf own n_dirs=0 n_docs=0
-  local doc_chars doc_sections folder_files desc_words desc_chars on
+  local doc_chars doc_sections folder_files desc_words desc_chars on verify own_verify
   tmp="$(mktemp)"; entries="$(mktemp)"; descs="$(mktemp)"
   while IFS= read -r dir; do
     [ -n "$dir" ] || continue
@@ -128,6 +130,7 @@ advice_records() {
         advice-doc-chars) doc_chars="$b" ;; advice-doc-sections) doc_sections="$b" ;;
         advice-folder-files) folder_files="$b" ;; advice-desc-words) desc_words="$b" ;;
         advice-desc-chars) desc_chars="$b" ;; advice) on="$b" ;;
+        advice-verify) verify="$b" ;;
       esac
     done < "$tmp"
     [ "$(fm_field "$dir/_index.md" advice)" = off ] && n_dirs=$((n_dirs + 1))
@@ -139,6 +142,9 @@ advice_records() {
       [ "$own" = off ] && { n_docs=$((n_docs + 1)); continue; }
       if [ "$kind" = doc ] && { [ "$on" = on ] || [ "$own" = on ]; }; then
         advice_doc "$path" "$doc_chars" "$doc_sections"
+        own_verify="$(fm_field "$path" advice-verify)"
+        case "$own_verify" in human|off) ;; *) own_verify="$verify" ;; esac
+        advice_verify "$path" "$own_verify"
       fi
       [ "$on" = on ] && [ "$descf" != - ] && printf '%s\t%s\n' "$descf" "$(fm_field "$descf" description)" >> "$descs"
     done < "$entries"

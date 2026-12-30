@@ -1,7 +1,7 @@
 ---
 name: docs-manager
-description: Use when creating or maintaining a markdown documentation set treated as a product: per-folder _index.md navigation, link and anchor checks, its conventions (single source of truth, cross-links), diagrams kept as text beside their docs. Activate on "update the docs index", "check doc links", "broken anchor", "is this doc too big", "too many files in the docs folder", "search the docs", "find in the docs", "move, rename or split a doc", or after adding, moving or removing docs. Diagrams: "add a diagram", "explain this with a picture", "is the diagram still accurate", "bless the diagram", "render the diagram", and before drawing or changing an ERD ("draw an ERD", "diagram the data model"). External reference material under docs/: "catalogue the external docs", "ingest these documents", "NO CARD", "extract the external document", and before answering from a vendor spec, contract or spreadsheet kept there. The agent instruction file, and before adding to it: "CLAUDE.md is too long", "clean up AGENTS.md", "where does this rule belong". A legacy project: "onboard a legacy project", "survey the existing docs", "gather the scattered docs into docs/", "/docs-manager:docs-manager init".
-version: 1.11.0
+description: Use when creating or maintaining a markdown documentation set treated as a product: per-folder _index.md navigation, link and anchor checks, its conventions (single source of truth, cross-links), diagrams kept as text beside their docs. Activate on "update the docs index", "check doc links", "is this doc too big", "too many files in the docs folder", "search the docs", "find in the docs", "confirm this doc", "verified docs", "move, rename or split a doc", or after adding, moving or removing docs. Diagrams: "add a diagram", "explain this with a picture", "is the diagram still accurate", "bless the diagram", and before drawing or changing an ERD ("draw an ERD", "diagram the data model"). External reference material under docs/: "catalogue the external docs", "ingest these documents", "NO CARD", "extract the external document", and before answering from a vendor spec, contract or spreadsheet kept there. The agent instruction file, and before adding to it: "CLAUDE.md is too long", "clean up AGENTS.md", "where does this rule belong". A legacy project: "onboard a legacy project", "survey the existing docs", "gather the scattered docs into docs/", "/docs-manager:docs-manager init".
+version: 1.12.0
 ---
 
 # Docs Manager
@@ -95,6 +95,10 @@ bash <PLUGIN_ROOT>/scripts/docs.sh advice [root]
 # Find: each hit as its doc, description and the section to read, with line range; exit 1 when nothing
 bash <PLUGIN_ROOT>/scripts/docs.sh find <term>… [--in <folder>]
 
+# Record that someone confirmed a doc's current text; list each doc's tier (see Who confirmed a doc)
+bash <PLUGIN_ROOT>/scripts/docs.sh verify <doc>… --by <actor>
+bash <PLUGIN_ROOT>/scripts/docs.sh tiers [root]
+
 # Move or rename docs or folders, from the project root; every link re-pointed (see Moving docs)
 bash <PLUGIN_ROOT>/scripts/docs.sh move <old> <new> [<old> <new>]… [--skip <dir>]… [--also <dir>]… [--rewrite-mentions]
 
@@ -125,6 +129,7 @@ and what to do. It is advice: it never fails anything.
 | `advice-folder-files` | 20 | a folder listing more entries (sub-folders not counted) — groups of names that could be sub-folders |
 | `advice-desc-words` | 4 | a description with fewer words; missing, `TODO` and duplicates are always reported |
 | `advice-desc-chars` | 200 | a description longer than one index line |
+| `advice-verify` | `off` | `human`: every doc here needs a person's confirmation, and one without it is a finding; in a doc's frontmatter, that doc |
 | `advice` | `on` | `off` excuses the folder and everything under it; in a doc's frontmatter, that doc |
 
 The **folder card** is the folder's `_index.md` frontmatter (`index --write` keeps it). A key applies to the
@@ -138,6 +143,32 @@ folder and every folder under it until one sets it again; `0` turns a metric off
 - Writing a new doc → keep it under the thresholds from the start.
 - Write so grep finds the right place: file names and `##` headings that say what is there, the glossary's
   terms verbatim, one subject per `##` so a hit lands in a section that can be read alone.
+
+## Who confirmed a doc
+
+A page the user checked and a page nobody read look the same. Two optional frontmatter fields tell them apart:
+
+```yaml
+generated: { by: agent:claude, at: 2026-12-30T10:00:00Z }        # who made the text, when its meaning last changed
+verified:                                                       # written only by `docs.sh verify`
+  - { by: human:jane, at: 2026-12-30T11:00:00Z, digest: 123 }
+```
+
+The **tier** is derived, never stored: *human-reviewed* (a current event by `human:…`), *machine-confirmed* (current
+events by others only), *unverified*. An event stops being current when the doc's text changes. Generated blocks, blank
+lines and link targets do not count, so `index`, `diagram index` and `move` leave a confirmed doc confirmed; a
+reworded sentence, or a path in prose, does not.
+
+- **Never confirm on your own.** Run `verify --by human:<id>` only when that person said they checked **this** doc;
+  "looks good" about the work in general is not that. The id is the one they give for it: ask once, and never take it
+  from git, a login or an email. Never edit `verified:` by hand, and never re-record to silence a finding.
+- **`generated`: write it where the project uses these fields** (some doc has one, or the user asked). Set it on a
+  doc you write, and renew `at` (UTC, from `date -u`) when you change what a doc says, not for a typo or a link.
+- **Answering from a doc**: `find` shows its tier in brackets. When the answer matters and the doc is unverified or
+  *changed since* a confirmation, say so with the answer. A doc without the fields shows nothing; do not remark on it.
+- **After changing a confirmed doc**, tell the user its confirmation no longer covers the text, and show what changed.
+- **Ask for confirmations only where the project wants them**: `advice-verify: human` in a folder card (decisions,
+  requirements) or in one doc. `advice` lists what is missing there, and any confirmation the text has outgrown.
 
 ## Moving docs
 

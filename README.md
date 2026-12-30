@@ -104,6 +104,8 @@ leads Claude to the part it needs.
 - **Advice:** names docs too large or with too many sections, folders with too many files and weak
   descriptions, and says what to split or regroup; never fails a check. Thresholds live in the folder's
   `_index.md`.
+- **Confirmed docs:** `docs.sh verify` records who checked a doc, and the confirmation stops counting once its text
+  changes; optional, asked for only in the folders you mark.
 - **Find:** `docs.sh find` searches the docs for several words that meet in one section and names the doc
   and the lines to read.
 - **Move and split:** `docs.sh move` moves or renames docs and folders, and `docs.sh split` moves the sections of

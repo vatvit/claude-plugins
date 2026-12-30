@@ -22,6 +22,7 @@ docs-manager/
 │   ├── move.sh                  ← move: the mover, link rewriter and mention scanner (onboard uses them too)
 │   ├── split.sh                 ← split: headings of an oversized doc into parts, anchors re-pointed
 │   ├── advice.sh                ← advice: oversized docs, crowded folders, weak descriptions
+│   ├── verify.sh                ← verify / tiers: who confirmed a doc's current text
 │   ├── find.sh                  ← find: hits as doc + section to read; terms meet in one section
 │   └── test/
 │       ├── *.test.sh            ← the suites (no framework, no dependencies)
@@ -121,7 +122,7 @@ associative arrays.
 
 ## scripts/docs.sh
 
-Subcommands: `index [--write|--check]`, `links`, `diagram …`, `external …`, `check`, `advice`, `find`,
+Subcommands: `index [--write|--check]`, `links`, `diagram …`, `external …`, `check`, `advice`, `verify`, `tiers`, `find`,
 `survey [project]`, `onboard <plan> [project]`, `move …`. Default root `docs`.
 
 Key behaviors (don't regress these):
@@ -150,6 +151,22 @@ Key behaviors (don't regress these):
   thanks to the dedupe, and the inherited value applies.
 - **Size is the whole file in characters** (`doc_measure`, `AWK_CHARS`): what a reader pays to read it.
 - A file with no card is skipped by the description check: `external check` already reports it.
+
+## scripts/verify.sh
+
+`verify <doc>… --by <actor>`, `tiers [root]`, and the `verify` metric of `advice` (PLUG-214). Sourced by `docs.sh`.
+
+- **`verify` is the only writer of `verified:`**, as `bless` is of `stamp:`, and it needs an actor. It appends; an old
+  event is history and stays. Every other byte of the doc is kept, its mode and a missing final newline too (V7c, V7d).
+- **The digest decides, the dates only take away.** An event counts when its digest is the doc's; by date alone, an
+  edit that forgot `generated.at` would keep a false confirmation. One without a digest goes by the dates.
+- **`doc_digest` leaves out exactly what a command rewrites**: it blanks link targets through `md_link_dests` and
+  `apply_link_map`, the pair `move` uses. A new command that rewrites docs mechanically has to be left out here too, or
+  it voids every confirmation. Changing what is left out changes every digest: each confirmation then reads as lapsed.
+- **A tier is derived, never stored**, and not shown in `_index.md`: a confirmation would then change the index.
+- **`doc_events` reads the events from `fm_parse`'s records**, whichever way YAML wrote them; it is not a second reader.
+  `verify_append` refuses a form it cannot extend rather than rewriting it (V7f).
+- **No fields, no change**: such a doc is `none` inside, and `check`, `advice` and `find` print what they did before (V1).
 
 ## scripts/find.sh
 

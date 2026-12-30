@@ -117,6 +117,10 @@ bash scripts/docs.sh check
 # Advice: oversized docs, crowded folders, weak descriptions (never fails)
 bash scripts/docs.sh advice
 
+# Who confirmed a doc's current text, and each doc's tier
+bash scripts/docs.sh verify docs/decisions/pricing.md --by human:jane
+bash scripts/docs.sh tiers
+
 # Find: each hit as its doc and the section to read (with line range); several terms meet in one section
 bash scripts/docs.sh find retry backoff
 
@@ -147,6 +151,23 @@ doc whose description to rewrite. Advice never fails: `advice` exits 0, and `che
 Thresholds are keys in a **folder card** (the folder's `_index.md` frontmatter), inherited down the tree;
 `advice: off` excuses a folder and everything under it, or a single doc in its own frontmatter. The keys
 and their defaults are in [the skill](skills/docs-manager/SKILL.md#advice), which is what Claude reads.
+
+## Confirmed docs
+
+An agent writes most docs, and nothing in them says whether a person has checked them. `docs.sh verify <doc>…
+--by <actor>` records a confirmation in the doc's frontmatter (`verified:`), with a digest of its text. When the text
+changes later, the confirmation stops counting, and `advice` asks for a new one. `docs.sh tiers` lists each doc as
+human-reviewed (`human:<id>` confirmed it), machine-confirmed or unverified, and `find` shows it beside each doc that has the fields.
+
+- **Optional.** Docs without the fields are valid, and nothing changes for a project that does not use them.
+- **Mechanical edits do not void a confirmation**: a regenerated index or diagram, a link re-pointed by `move`. The
+  price is that a link re-pointed by hand is not noticed. A typo fix does void it.
+- **Ask for confirmations where they matter**: `advice-verify: human` in a folder card, or in one doc.
+- **The id is what the person chooses to publish**; it is never taken from git or an account.
+- The field names and tiers follow the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md),
+  and events written by its tools are read too; `digest` is an addition. A list must be indented under its key.
+
+How Claude uses it is in [the skill](skills/docs-manager/SKILL.md#who-confirmed-a-doc).
 
 ## Find
 

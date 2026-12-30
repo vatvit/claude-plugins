@@ -101,7 +101,7 @@ find_descriptions() {
 }
 
 cmd_find() {
-  local root="$ROOT_DEFAULT" t dir kind path label href descf terms descs files hits matched
+  local root="$ROOT_DEFAULT" t tiers dir kind path label href descf terms descs files hits matched
   local -a term_list=() file_list=()
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -154,26 +154,38 @@ $(list_entries "$root")
 EOF
     rm -f "$terms" "$descs"; return 1
   fi
-  find_format "$descs" "$matched" "$hits"
-  rm -f "$terms" "$descs"
+  # a doc's tier, only for the docs shown, and only where a doc carries the fields (PLUG-214)
+  tiers="$(mktemp)"
+  while IFS= read -r path; do
+    [ -f "$path" ] || continue
+    t="$(doc_tier "$path")"
+    case "$t" in none*) ;; *) printf '%s\t%s\n' "$path" "$(tier_text "$t")" ;; esac
+  done > "$tiers" <<EOF
+$(printf '%s\n%s\n' "$matched" "$hits" | cut -f1 | csort -u)
+EOF
+  find_format "$descs" "$matched" "$hits" "$tiers"
+  rm -f "$terms" "$descs" "$tiers"
   return 0
 }
 
-# find_format <descs-file> <matched descriptions> <section records> -> the report
+# find_format <descs-file> <matched descriptions> <section records> <tiers-file> -> the report. A doc in the
+# tiers file (`path<TAB>text`) has its tier in brackets after the description
 find_format() {
   local m h; m="$(mktemp)"; h="$(mktemp)"
   printf '%s\n' "$2" | awk 'NF' > "$m"; printf '%s\n' "$3" | awk 'NF' > "$h"
-  awk -F'\t' -v max="$FIND_MAX_SECTIONS" -v mfile="$m" -v hfile="$h" '
+  awk -F'\t' -v max="$FIND_MAX_SECTIONS" -v mfile="$m" -v hfile="$h" -v tfile="$4" '
+    function tier(p) { return (p in T) ? " [" T[p] "]" : "" }
     FILENAME == ARGV[1] { desc[$1] = $2; next }
     END {
+      while ((getline l < tfile) > 0) { split(l, f, "\t"); T[f[1]] = f[2] }
       nd = 0; while ((getline l < mfile) > 0) { md[++nd] = l }
       ns = 0; while ((getline l < hfile) > 0) { split(l, f, "\t"); ns++; P[ns] = f[1]; R[ns] = f[4] " (" f[2] "–" f[3] ") · " f[5] " hits · " f[6] ": " f[7]; if (!(f[1] in docs)) { docs[f[1]] = 1; nds++ } }
       printf "find: %d descriptions, %d sections in %d docs\n", nd, ns, nds
-      if (nd) { print "descriptions:"; for (i = 1; i <= nd; i++) { split(md[i], f, "\t"); print "  " f[1] " — " f[2] } }
+      if (nd) { print "descriptions:"; for (i = 1; i <= nd; i++) { split(md[i], f, "\t"); print "  " f[1] " — " f[2] tier(f[1]) } }
       if (ns) print "sections:"
       shown = 0; prev = ""
       for (i = 1; i <= ns && shown < max; i++) {
-        if (P[i] != prev) { print P[i] " — " desc[P[i]]; prev = P[i] }
+        if (P[i] != prev) { print P[i] " — " desc[P[i]] tier(P[i]); prev = P[i] }
         print "  " R[i]; shown++
       }
       if (ns > shown) {

@@ -11,6 +11,8 @@
 #   external outline|text <file>      headings, sheets or slides / plain text; see extract.sh
 #   check  [root]                     Run every --check above + links; non-zero exit on any issue
 #   advice [root]                     Oversized docs, crowded folders, weak descriptions; never fails; see advice.sh
+#   verify <doc>… --by <actor>        Record who confirmed a doc (the only writer of verified:); see verify.sh
+#   tiers [root]                      Each doc: human-reviewed, machine-confirmed or unverified
 #   find <term>… [--in <folder>]      Each hit as its doc, description and the section to read; see find.sh
 #   survey [project]                  Legacy project: list its doc sources as a plan; writes nothing
 #   onboard <plan> [project]          Apply an approved plan: build docs/ from those sources; see survey.sh
@@ -45,6 +47,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/survey.sh"
 # shellcheck source=advice.sh
 . "$SCRIPT_DIR/advice.sh"
+# shellcheck source=verify.sh
+. "$SCRIPT_DIR/verify.sh"
 # shellcheck source=find.sh
 . "$SCRIPT_DIR/find.sh"
 
@@ -289,10 +293,12 @@ case "$sub" in
   external) cmd_external "$@" ;;
   check)    cmd_check "$@" ;;
   advice)   cmd_advice "$@" ;;
+  verify)   cmd_verify "$@" ;;
+  tiers)    cmd_tiers "$@" ;;
   find)     cmd_find "$@" ;;
   survey)   cmd_survey "$@" ;;
   onboard)  cmd_onboard "$@" ;;
   move)     cmd_move "$@" ;;
   split)    cmd_split "$@" ;;
-  *) echo "Usage: docs.sh {index [--write|--check]|links|diagram index [--write|--check]|external {status|check|stamp|move|related|outline|text}|check|advice} [root] | find <term>… [--in <folder>] | survey [project] | onboard <plan> [project] | move <old> <new>… [--plan <tsv>] [--skip <dir>]… [--also <dir>]… [--rewrite-mentions] | split --outline <doc> | split <doc> --plan <tsv> […]" >&2; exit 2 ;;
+  *) echo "Usage: docs.sh {index [--write|--check]|links|diagram index [--write|--check]|external {status|check|stamp|move|related|outline|text}|check|advice|tiers} [root] | verify <doc>… --by <actor> | find <term>… [--in <folder>] | survey [project] | onboard <plan> [project] | move <old> <new>… [--plan <tsv>] [--skip <dir>]… [--also <dir>]… [--rewrite-mentions] | split --outline <doc> | split <doc> --plan <tsv> […]" >&2; exit 2 ;;
 esac
