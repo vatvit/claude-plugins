@@ -7,7 +7,9 @@
 # the loop report each one once per silenceMin instead of every round, and --wait once until it clears
 # (PLUG-103: a repeated finding ended every --wait at once, so coordinators stopped running it). Findings:
 #   - a session silent longer than silenceMin while it owns something (a hold, a slot, dirty paths), unless
-#     it waits in the slot queue or runs its own slot within the estimate: that is waiting, not silence;
+#     it waits in the slot queue or runs its own slot within the estimate: that is waiting, not silence.
+#     A silent worker that owns nothing but has a task is one too. The coordinator's own silence is not: it
+#     is the one who would be woken, and the wake ended the silence, so it woke itself every silenceMin (PLUG-217);
 #   - mail unread longer than silenceMin (when the mailbox area is installed);
 #   - a stale slot (running past its estimate + slotGraceMin; slot.sh owns that rule);
 #   - a slot of this crew waiting longer than slotWaitMin, with what holds the machine;
@@ -16,10 +18,13 @@
 # A loop or --wait run leaves $STATE/watch.pid, so SessionStart and status can tell a coordinator that
 # nothing watches (PLUG-105).
 #
+# --max is a heartbeat, one per state of the crew (watch_state), remembered in $STATE/watch.beat: an unchanged
+# crew has nothing new to say, and each wake costs the coordinator its whole context twice (PLUG-217).
+#
 # Sourced (status, whoami, SessionStart): watch_stamp, last_seen, watch_findings, watch_status.
 # Executed (via crew.sh): the CLI below.
 # help: watch [--once | --wait [--max MIN]] [--every SEC] — silence watchdog: one line per finding (--once: one pass;
-# help:   --wait: exit 2 at the first new finding, to wake an idle coordinator from a background run; --max: exit 0 after MIN quiet minutes)
+# help:   --wait: exit 2 at the first new finding, to wake an idle coordinator from a background run; --max: exit 0 after MIN quiet minutes, once per state of the crew)
 
 [ -n "${CREW_LIB_DIR:-}" ] || . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
 load_area slot; load_area inbox; load_area time
@@ -58,6 +63,35 @@ watch_owns() { # <name> -> "hold a.txt b.txt · slot #3 · dirty c.txt" (empty w
     printf '%s\n' "$out"
 }
 
+# watch_sig <name> [owns] — a checksum of what <name> owns (as watch_owns prints it), since when it holds, its task
+watch_sig() {
+    { printf '%s\n' "${2-$(watch_owns "$1")}"; sess_get "$1" task
+      awk -F'\t' -v n="$1" '($2 "") == n { print $1 "\t" $3 }' "$STATE/holds" 2>/dev/null || true; } | cksum | tr ' \t' '--'
+}
+# watch_state — a checksum of what the heartbeat watches: every member's watch_sig and unread mail, this crew's slots
+watch_state() {
+    local n
+    { for n in $(sess_names); do
+          printf '%s\t%s\n' "$n" "$(watch_sig "$n")"
+          if declare -F mail_ids >/dev/null; then mail_ids "$n" || true; fi
+      done
+      watch_plan | awk -F'\t' '$15 { print $1 "\t" $7 }'; } | cksum
+}
+# watch_kept <mem> — the reported silences that are still the same one: the member owns the same and has done no
+# more than answer since. Activity later than WATCH_ANSWER_MIN after the report is work, so its next silence is new.
+WATCH_ANSWER_MIN=5
+watch_kept() {
+    local key at n
+    while IFS=$'\t' read -r key at; do
+        case "$key" in silent:*:*) ;; *) continue ;; esac
+        n="${key#silent:}"; n="${n%:*}"
+        [ -f "$STATE/sessions/$n" ] || continue
+        [ "$(last_seen "$n")" -le $(( at + WATCH_ANSWER_MIN * 60 )) ] || continue
+        [ "${key##*:}" = "$(watch_sig "$n")" ] || continue
+        printf '%s\t%s\n' "$key" "$at"
+    done < "$1"
+}
+
 # watch_plan — slots_plan, or nothing without the slot area
 watch_plan() { declare -F slots_plan >/dev/null && slots_plan; return 0; }
 # watch_waits <plan> <name> — what <name> waits on in the queue: "slot #4 waiting 17m, ETA 12:10" or
@@ -72,15 +106,20 @@ watch_waits() {
 
 # watch_findings — every finding now, "<key>\t<text>"
 watch_findings() {
-    local t lim n age own c first f plan
+    local t lim n age own c first f plan task next
     t="$(now)"; lim=$(( $(silence_min) * 60 )); plan="$(watch_plan)"
     for n in $(sess_names); do
+        [ "$(sess_get "$n" role)" != coordinator ] || continue
         age=$(( t - $(last_seen "$n") ))
         [ "$age" -gt "$lim" ] || continue
-        own="$(watch_owns "$n")"; [ -n "$own" ] || continue
+        own="$(watch_owns "$n")"; task="$(sess_get "$n" task)"
+        [ -n "$own$task" ] || continue
         [ -z "$(watch_waits "$plan" "$n")" ] || continue
-        printf 'silent:%s\t%s silent %sm while owning: %s — next: ask them (msg … --to %s --send); if the session is gone, drop/release what it owns and reassign\n' \
-            "$n" "$(display_of "$n")" $((age / 60)) "$own" "$n"
+        c="$(watch_sig "$n" "$own")"
+        if [ -n "$own" ]; then own="while owning: $own"; next="if the session is gone, drop/release what it owns and reassign"
+        else own="with task $task, owning nothing"; next="if the task is landed or the session is gone, task --clear --for $n"; fi
+        printf 'silent:%s:%s\t%s silent %sm %s — next: ask them (msg … --to %s --send); %s\n' \
+            "$n" "$c" "$(display_of "$n")" $((age / 60)) "$own" "$n" "$next"
     done
     if declare -F mail_ids >/dev/null; then
         for n in $(sess_names); do
@@ -129,7 +168,7 @@ watch_status() {
 # --- CLI -------------------------------------------------------------------------------------------
 watch_main() {
     crew_init; need_active
-    local mode=loop every=60 rounds="${CREW_WATCH_ROUNDS:-0}" i=0 lim f mem new cur t max="" t0
+    local mode=loop every=60 rounds="${CREW_WATCH_ROUNDS:-0}" i=0 lim f mem new cur t max="" t0 state="" last_state=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --once) mode=once ;; --wait) mode=wait ;;
@@ -147,8 +186,8 @@ watch_main() {
         return 0
     fi
     # loop: report a finding when it first appears, and again once it has lasted silenceMin.
-    # wait: report a finding once, until it clears; the memory outlives the run, so the next --wait does not
-    # exit on what woke the last one. $mem: "<key>\t<epoch reported>"; $new: this round's findings to report
+    # wait: report a finding once, until it clears (a silence: until watch_kept drops it); the memory outlives
+    # the run, so the next --wait does not exit on what woke the last one. $mem: "<key>\t<epoch reported>"; $new: this round's findings to report
     new="$STATE/watch.$$.new"; cur="$STATE/watch.$$.cur"
     if [ "$mode" = wait ]; then mem="$STATE/watch.reported"; touch "$mem"
     else mem="$STATE/watch.$$"; : > "$mem"; fi
@@ -159,8 +198,11 @@ watch_main() {
         t="$(now)"
         watch_findings > "$cur"
         if [ "$mode" = wait ]; then
+            watch_kept "$mem" > "$new"
+            { cat "$new"; grep -v '^silent:' "$mem" || true; } | replace_file "$mem"
             awk -F'\t' -v mf="$mem" 'FILENAME == mf { last[$1] = 1; next } !($1 in last)' "$mem" "$cur" > "$new"
-            awk -F'\t' -v mf="$mem" -v now="$t" 'FILENAME == mf { last[$1] = $2; next }
+            awk -F'\t' -v mf="$mem" -v now="$t" 'FILENAME == mf { last[$1] = $2; if ($1 ~ /^silent:/) print; next }
+                $1 ~ /^silent:/ && ($1 in last) { next }
                 { print $1 "\t" (($1 in last) ? last[$1] : now) }' "$mem" "$cur" | replace_file "$mem"
         else
             awk -F'\t' -v mf="$mem" -v now="$t" -v lim="$lim" '
@@ -173,7 +215,13 @@ watch_main() {
             cut -f2- "$new"
             [ "$mode" = wait ] && exit 2
         fi
-        if [ -n "$max" ] && [ $(( t - t0 )) -ge $(( max * 60 )) ]; then
+        if [ -n "$max" ]; then      # the quiet minutes count from the last change of state
+            state="$(watch_state)"
+            [ -z "$last_state" ] || [ "$state" = "$last_state" ] || t0="$t"
+            last_state="$state"
+        fi
+        if [ -n "$max" ] && [ $(( t - t0 )) -ge $(( max * 60 )) ] && [ "$state" != "$(cat "$STATE/watch.beat" 2>/dev/null)" ]; then
+            printf '%s\n' "$state" | replace_file "$STATE/watch.beat"
             echo "watch: no new finding for ${max}m; open: $(grep -c . "$cur") (watch --once lists them)"
             return 0
         fi

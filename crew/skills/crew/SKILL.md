@@ -38,7 +38,8 @@ to it. Names must be unique on the machine, because another repo may run its own
 - owns machine time (the slot queue) and tells waiting sessions their new times and why;
 - keeps `watch --wait --max 20` running in the background at all times, restarts it after every wake and
   after a compaction (SessionStart says when none runs), and reports to the user on every wake where something
-  changed (`references/watch.md`);
+  changed. It wakes you per new finding, and once after 20 quiet minutes per state of the crew: hours
+  without a wake are normal (`references/watch.md`);
 - reviews where the crew's time goes with `crew time`, at least once a working day and after a long
   stretch of queue waits (`watch` reminds), reports it to the user and proposes levers, never
   applying one that changes how the crew works without the user's word (`references/time.md`);

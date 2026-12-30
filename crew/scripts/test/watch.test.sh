@@ -105,7 +105,7 @@ crew_as s2 "$R" release a.txt --unchanged >/dev/null
 
 echo "-- --wait reports a finding once, until it clears (PLUG-103)"
 crew_as s2 "$R" hold a.txt >/dev/null
-out="$(CREW_NOW="$(at 17)" crew_as s1 "$R" watch --wait --every 0 2>&1)"; rc=$?
+out="$(CREW_NOW="$(at 17)" CREW_WATCH_ROUNDS=2 crew_as s1 "$R" watch --wait --every 0 2>&1)"; rc=$?
 check "the first --wait exits 2 on the finding" 2:yes "$rc:$(has "s2 silent" "$out")"
 out="$(CREW_NOW="$(at 18)" CREW_WATCH_ROUNDS=2 crew_as s1 "$R" watch --wait --every 0 2>&1)"; rc=$?
 check "the next --wait does not exit on the same finding" 0:no "$rc:$(has "s2 silent" "$out")"
@@ -115,7 +115,7 @@ check "…counting what is still open" yes "$(has "open: 1" "$out")"
 crew_as s2 "$R" release a.txt --unchanged >/dev/null
 CREW_NOW="$(at 19)" CREW_WATCH_ROUNDS=1 crew_as s1 "$R" watch --wait --every 0 >/dev/null 2>&1
 crew_as s2 "$R" hold a.txt >/dev/null
-out="$(CREW_NOW="$(at 40)" crew_as s1 "$R" watch --wait --every 0 2>&1)"; rc=$?
+out="$(CREW_NOW="$(at 40)" CREW_WATCH_ROUNDS=2 crew_as s1 "$R" watch --wait --every 0 2>&1)"; rc=$?
 check "a finding that cleared fires again when it comes back" 2 "$rc"
 crew_as s2 "$R" release a.txt --unchanged >/dev/null
 
@@ -137,6 +137,64 @@ check "watch leaves no pid file behind" no "$( [ -f "$ST/watch.pid" ] && echo ye
 sleep 2
 check "a running watch is seen" no "$(has "watch is not running" "$(hook session-start.sh "$(payload sid-s1 "$R" x x x)")")"
 wait
+
+echo "-- nights on a fake clock (PLUG-217)"
+# night <from> <to> <args> — `watch --wait <args>` as s1 from minute <from>, a round every
+# $STEP minutes; `event <minute>` runs before each. Prints what watch printed and "exit=<code> at=<minute>"; "at" is <to> when nothing woke it.
+night() {
+    local from="$1" to="$2"; shift 2
+    ( cd "$R" && export CREW_AS=s1; CREW_NOW="$(at "$from")"; export CREW_NOW
+      set -- --wait --every 1 "$@"
+      . "$S/lib.sh"; . "$S/watch.sh"
+      m="$from"
+      sleep() { m=$((m + STEP)); [ "$m" -lt "$to" ] || exit 9; CREW_NOW="$(at "$m")"; event "$m"; }
+      trap 'echo "exit=$? at=$m"' EXIT
+      event "$m"; set -euo pipefail; watch_main "$@"; exit 0 ) 2>&1
+}
+event() { :; }
+STEP=4
+seen() { touch -t "$(date -r "$(at "$2")" +%Y%m%d%H%M.%S 2>/dev/null || date -d "@$(at "$2")" +%Y%m%d%H%M.%S)" "$ST/seen/sid-$1"; }   # seen <name> <minute>
+fresh() { rm -f "$ST/watch.beat" "$ST/watch.reported"; seen s1 0; seen s2 0; seen s3 0; }
+
+rm -f "$ST/holds"; git -C "$R" checkout -q -- .; fresh
+out="$(night 0 60 --max 20)"
+check "an idle crew: one heartbeat, after the quiet minutes" yes:yes "$(has "no new finding for 20m" "$out"):$(has "exit=0 at=20" "$out")"
+out="$(STEP=20 night 21 381 --max 20)"
+check "…then no wake for 6 hours" "exit=9 at=381" "$out"
+edit "$R" s1 b.txt "waiting for the user's commit"; fresh
+night 0 60 --max 20 >/dev/null
+out="$(STEP=20 night 21 381 --max 20)"
+check "uncommitted files of the coordinator: no wake for 6 hours either" "exit=9 at=381" "$out"
+event() { [ "$1" != 29 ] || crew_as s2 "$R" task T-1 >/dev/null; seen s2 "$1"; }
+out="$(night 21 381 --max 20)"
+check "a change of state arms it again, 20m from the change" yes "$(has "exit=0 at=49" "$out")"
+out="$(STEP=20 night 50 410 --max 20)"
+check "…once" "exit=9 at=410" "$out"
+event() { :; }
+
+echo "-- a silent worker with a task that owns nothing (PLUG-217)"
+fresh
+out="$(night 0 60)"
+check "it is a finding after silenceMin" yes:yes "$(has "s2 silent 16m with task T-1, owning nothing" "$out"):$(has "exit=2 at=16" "$out")"
+check "…with the way to close it" yes "$(has "task --clear --for s2" "$out")"
+crew_as s2 "$R" task --clear >/dev/null
+
+echo "-- the coordinator's own silence is no finding (PLUG-217)"
+crew_as s1 "$R" hold a.txt >/dev/null; crew_as s1 "$R" task T-2 >/dev/null; fresh
+check "a coordinator with a hold, a dirty file and a task" "exit=9 at=60" "$(night 0 60)"
+crew_as s1 "$R" release a.txt --unchanged >/dev/null; crew_as s1 "$R" task --clear >/dev/null
+
+echo "-- an answer does not make the same silence new (PLUG-217)"
+crew_as s2 "$R" hold a.txt >/dev/null; fresh
+check "the silence wakes once" yes "$(has "exit=2 at=16" "$(night 0 60)")"
+seen s2 18
+check "it answers and goes quiet, owning the same: no second wake" "exit=9 at=379" "$(STEP=20 night 19 379)"
+seen s2 390
+check "it worked on, then stalled: a new wake" yes "$(has "exit=2 at=407" "$(night 391 500)")"
+seen s2 408; night 409 413 >/dev/null
+crew_as s2 "$R" hold b.txt >/dev/null 2>&1; crew_as s2 "$R" task T-3 >/dev/null; seen s2 409
+check "it answers but owns something else: a new wake" yes "$(has "exit=2 at=428" "$(night 420 500)")"
+crew_as s2 "$R" task --clear >/dev/null; rm -f "$ST/holds"; git -C "$R" checkout -q -- .
 
 echo "-- without the mailbox"
 mkdir -p "$TMP/solo"; cp -R "$S/.." "$TMP/solo/crew"; rm -f "$TMP/solo/crew/scripts/inbox.sh"

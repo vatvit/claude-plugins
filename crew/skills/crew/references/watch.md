@@ -10,7 +10,8 @@ while work is waiting, and it can wake an idle coordinator to deal with it.
 
 | Finding | Reported when |
 |---------|---------------|
-| `<name> silent Nm while owning: hold … · slot #… · dirty …` | the session has made no tool call for longer than `silenceMin`, **and** it holds a hold, has a slot, or has claimed dirty paths. An idle session that owns nothing is fine, and is not reported. Neither is one that waits in the slot queue or runs its own slot within the estimate: that is waiting, and `status` shows it (`s2 4m ago (slot #7 waiting 17m, ETA 12:10)`) |
+| `<name> silent Nm while owning: hold … · slot #… · dirty …` | the session has made no tool call for longer than `silenceMin`, **and** it holds a hold, has a slot, or has claimed dirty paths. An idle session that owns nothing and has no task is fine, and is not reported. The coordinator's own silence never is: it is the one who would be woken. Neither is one that waits in the slot queue or runs its own slot within the estimate: that is waiting, and `status` shows it (`s2 4m ago (slot #7 waiting 17m, ETA 12:10)`) |
+| `<name> silent Nm with task <ID>, owning nothing` | a worker has a task (`crew task`) but no hold, slot or dirty path, and has been silent longer than `silenceMin`: it finished its turn without a word, or never started. If the task is landed, clear it: `task --clear --for <name>` |
 | `slot #N of <name> has waited Nm in the queue (ETA …) behind #…` | a slot of this crew has waited longer than `slotWaitMin` (20). Tell the user how long and why |
 | `slot #N of <name> [crew] can start but has not (…)` | a slot of any crew is STUCK: the queue passes it ([slots.md](slots.md)). Tell its owner, or its crew's coordinator |
 | `<name> has N unread for Nm` | its oldest unread mail is older than `silenceMin`. This check needs the mailbox area (`inbox.sh`) |
@@ -28,7 +29,7 @@ shows `activity: <name> Nm ago` for every session.
 | Command | Use |
 |---------|-----|
 | `watch --once` | one pass: the findings, or `watch: quiet` |
-| `watch --wait [--max MIN] [--every SEC]` | stays silent until a **new** finding, prints it and **exits 2**. With `--max`, it exits 0 after MIN minutes with no new finding, printing `watch: no new finding for MINm; open: N`, a heartbeat. **Run this in the background as the coordinator** (below) |
+| `watch --wait [--max MIN] [--every SEC]` | stays silent until a **new** finding, prints it and **exits 2**. With `--max`, it exits 0 after MIN quiet minutes, printing `watch: no new finding for MINm; open: N`: a heartbeat, **once per state of the crew** (below). **Run this in the background as the coordinator** (below) |
 | `watch [--every SEC]` | runs forever, one line per finding. Each finding is reported again only after it has lasted another `silenceMin`. Built for Monitor-style line streams |
 
 ## Coordinator setup: what wakes an idle session
@@ -55,8 +56,17 @@ nothing while the crew is busy.
 **A finding wakes you once (PLUG-103).** `--wait` remembers what it reported in `watch.reported`, so the
 next `--wait` does not exit on the same finding again. Before this, a coordinator restarted it and was
 woken at once on the same line, and stopped running it. A finding that clears and comes back wakes you
-again. `--max 20` still wakes you every 20 quiet minutes, so a crew stalled on something that is no finding
-is noticed too. Use `watch --once` to list what is still open.
+again. Use `watch --once` to list what is still open.
+
+**A member that only answers is not a new silence (PLUG-217).** When you ask a silent member and it replies "waiting
+for the user", its next silence is the same one while it owns the same things, and does not wake you. It is new once
+the member worked on (it was still active more than 5 minutes after the report) or owns something else.
+
+**The heartbeat fires once per state (PLUG-217).** `--max 20` wakes you after 20 quiet minutes, so a crew stalled on
+something that is no finding is noticed too. It does so only when the holds, slots, claimed dirty files, unread mail
+or tasks differ from those at the last heartbeat, and the minutes count from the last change. An unchanged crew has
+nothing new to tell, and every wake re-reads your whole context: one idle night cost about 6 M cache-read tokens for no
+finding. So a watch that runs for hours without a word is working. Keep it running: it still wakes you at a finding.
 
 **Nothing watching is reported (PLUG-105).** A running watch leaves `watch.pid`. When none runs, the
 coordinator's SessionStart line (at start, resume and after `/compact`) and `status` say

@@ -195,9 +195,15 @@ crew/
   and drops a key once it clears; the loop keeps its per-run memory. A member waiting in the queue or running
   its own slot within the estimate is waiting, not silent (`watch_waits`). A loop or `--wait` leaves
   `$STATE/watch.pid`; `watch_off_note` is the one test SessionStart and `status` use (PLUG-105).
+- **A wake must carry something new (PLUG-217).** Each one makes the coordinator re-read its whole context, twice.
+  So the `--max` heartbeat fires once per `watch_state` (remembered in `$STATE/watch.beat`; the minutes count from the
+  last change), the coordinator's own silence is no finding (the wake ended it, so it came back every `silenceMin`),
+  and a silence stays the same one while `watch_kept` says so: same `watch_sig`, no activity later than
+  `WATCH_ANSWER_MIN` after the report. That last limit matters: without it a worker that worked on and then stalled
+  over the same files would never be reported. A new finding whose own wake can clear it needs the same care.
 - **Silence is measured, not guessed.** Every tool call bumps `<state>/seen/<sid>` (fast.sh: `crew_fast_seen`,
   a redirection on a builtin, so no fork), and `watch.sh` reads its mtime. A session counts as silent only
-  while it owns something (hold, slot, claimed dirty path). An idle session that owns nothing is just idle.
+  while it owns something (hold, slot, claimed dirty path) or has a task. An idle session with neither is just idle.
   The stale-slot rule lives once, in `slots_plan` (field 14); `slot list` and `watch` both read it.
 - **Mail is a file before it is a message.** `msg --send` files a copy under `<state>/mail/<name>/`,
   and the mail hooks repeat the notice until it is read. They find "no mail for me" without a fork:
