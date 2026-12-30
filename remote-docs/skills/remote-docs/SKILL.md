@@ -15,6 +15,9 @@ provider.
 refreshing, copying or answering from a remote document**, and work from that file. This file deliberately
 states neither the card format nor the procedures.
 
+**A card always matches its file.** Update it right after changing the file, and as soon as you notice a
+mismatch, whatever the task is, without asking (the how-to's *Keeping cards current*).
+
 ## Commands
 
 ```bash

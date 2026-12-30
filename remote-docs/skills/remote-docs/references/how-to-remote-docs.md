@@ -20,6 +20,36 @@ six sentences, a `## Where to look` table (topic → location) and, where useful
 a spreadsheet (`Q3!A1:F40`), slide numbers for a deck. Every row must be something you actually found in
 the file: a plausible location that is wrong is worse than none.
 
+### Keeping cards current
+
+**A card always matches its file.** Claude finds its way by the cards, so a card that is behind sends it to
+the wrong place, or past the right one. Two moments, no exceptions:
+
+- **After changing a file**, update its card at once: the text where what the file holds changed, and the
+  stamp always. The change is not done until the card matches.
+- **On noticing a mismatch**, whatever the task at hand is, refresh the card right then: the provider has a
+  newer version, the file was renamed or moved, or the card is simply wrong. Never leave it for later, and
+  never only report it.
+
+How:
+
+- **Re-read the file, then write the card, then `stamp` it** with the time of the version you read. Never
+  stamp without reading: that hides the mismatch. A wrong card whose file has not changed gets its text
+  fixed and keeps its stamp. However many cards are behind, refresh them all; above a few,
+  delegate the reading to sub-agents. (Carding *new* files is another matter: *Refreshing a Drive folder*.)
+- **No approval is needed**, in a `writes: never` or `propose` folder, a team or company scope, and for
+  cards on Drive too: a card describes the file and changes nothing in it. Say which cards you updated.
+  The file itself still follows its folder's `writes`.
+- **With `cards: pointer`** the folder's one card is what has to match: re-read what changed, and update its
+  text only where what it says about the folder is no longer true.
+- **Another session is refreshing the same attachment** (*Several sessions at once*): leave the cards to it
+  and tell it, or the user, what you saw. That is the one case where you do not refresh the card yourself.
+- **Look at the related cards**: one that repeats what changed (a template's beside its instruction's) is
+  now wrong as well.
+- **The file is gone:** `remote.sh gone <card>` and ask; never delete the card on your own.
+- **The file cannot be read** (no connector, no access): leave the card and its stamp, tell the user which
+  card may be behind and why, and never guess.
+
 ### Reading a file
 
 Read only as much as the card needs: the first pages and any table of contents, then the sections they
@@ -363,8 +393,7 @@ container it compares only carded ids, so the hundreds of artifacts the project 
   `_index.md` never shows for a git-ignored folder.
 - **Open Drive only when the card says the answer is there**, and only the part `## Where to look` names.
 - **Compare `modifiedTime`.** When you open the file and Drive's `modifiedTime` is newer than the card's
-  `remote-modified`, tell the user the card is out of date and offer to refresh it (re-read, rewrite
-  the card, `remote.sh stamp`), as for a `changed` local file.
+  `remote-modified`, refresh the card now (*Keeping cards current*).
 - **A local copy** (sixth field of `remote.sh list`) can be read without Drive. When you answer from it,
   say so and give its date: "from the local copy of 2026-11-11; Drive may be newer".
 - **Drive not reachable** (no MCP, signed out, no access): say so. Never answer from the card as if
@@ -375,7 +404,7 @@ container it compares only carded ids, so the hundreds of artifacts the project 
 A card and its copy carry the provider version they were written from (`remote-modified`, `copy-modified`).
 `LOCAL COPY STALE` proves a copy is behind its card; **no warning proves nothing**, because the provider may
 have changed since the card was written. Asking the provider for modified times is cheap (metadata, no
-content); refreshing a card is not. So check often, and re-read only what changed.
+content); re-reading a file is not. So check often, and re-read only the files that changed.
 
 1. **Before you search or read remote material, run `remote.sh due [root]`.** It prints each attachment not
    checked within its `check-every` (`.source.md` key, inherited down the tree like the others: `30m`, `1h`,
@@ -390,8 +419,8 @@ content); refreshing a card is not. So check often, and re-read only what change
    check for every session of this project and prints `new` and `changed` as `diff` does, never `gone`: a
    filtered listing cannot show a deletion; the full refresh does.
 3. **`changed` is a card behind its file**; `check` reports it as `REMOTE CHANGED` until the card is
-   re-read and stamped. Re-read it when the material is needed now, as in *Refreshing*; otherwise say it is
-   behind. `new` in a folder attachment: offer to card it.
+   re-read and stamped. Refresh every `changed` card now, needed for the task or not (*Keeping cards
+   current*). `new` in a folder attachment: offer to card it.
 4. **No provider reachable** (no connector, offline): never block. Answer from the card or copy and say
    "not checked since <time>" (what `due` printed).
 
@@ -425,7 +454,8 @@ connectors differ in what they can do, and in how well they protect a teammate's
    - `READ-ONLY` (exit 3): no write. If the user wants one, the folder's purpose has to change first:
      propose that, never write around it.
    - `STALE` (exit 1): the file changed since the card was written. Tell the user, read what changed,
-     and re-plan the edit against the current text. Never apply an edit planned on the old one.
+     refresh the card (*Keeping cards current*), and re-plan the edit against the current text.
+     Never apply an edit planned on the old one.
    - `PROPOSE`: show the exact change and apply it only when the user approves (`writes: propose`, or a
      team or company folder, where `writes: free` still proposes).
    - `OK`: write, and say what you changed.
@@ -441,8 +471,9 @@ connectors differ in what they can do, and in how well they protect a teammate's
    | Google Slides | Slides connector | **not tested yet**: treat it as unguarded, like a Sheet, until it is. |
    | Office file (`.docx`, `.xlsx`, `.pptx` …) | **nothing**: no connector edits one in place | see *Converting* below |
 
-5. **Stamp the card** with the file's new modified time (`remote.sh stamp`), and update the card's text
-   if what the file holds changed. A local copy, if any, is rewritten and `copy-stamp`ed too.
+5. **Update the card at once** (*Keeping cards current*): its text if what the file holds changed, and
+   `remote.sh stamp` with the file's new modified time; with `cards-at: drive`, push it (*Cards on Drive*).
+   A local copy, if any, is rewritten and `copy-stamp`ed too. The write is not done before this.
 
 A write refused by the connector with *"requires additional permissions"* means the connector needs
 reconnecting with full access (`/mcp` or the connector settings), not that the write is impossible.

@@ -707,6 +707,19 @@ check "FC14 how-to folder example: include is a list" "specs/*,*.pdf" \
   "$( . "$LIB"; fm_list "$R/src.md" include | paste -sd, - )"
 check "FC15 how-to folder example: recursive is true" "true" "$( . "$LIB"; fm_field "$R/src.md" recursive )"
 
+echo "== the instructions keep cards current without asking (PLUG-216) =="
+# Prose, so only its shape can be held: one section with the rule, links to it from each place a mismatch or a
+# write comes up, and none of the wordings that made Claude ask or postpone.
+SKILL="$(dirname "$HOWTO")/../SKILL.md"
+sect() { awk -v h="### $1" '$0 == h { on = 1; next } /^##/ { on = 0 } on' "$HOWTO"; }   # sect <heading> -> its text
+links() { case "$(sect "$1" | tr '\n' ' ' | tr -s ' ')" in *"*Keeping cards current*"*) echo yes ;; *) echo no ;; esac; }
+check "KC1 the rule has one section" "1" "$(grep -c '^### Keeping cards current$' "$HOWTO")"
+check "KC2 reading, checking and writing link to it" "yesyesyes" \
+  "$(links "Finding and reading remote material")$(links "Checking for changes")$(links "Writing to a remote file")"
+check "KC3 SKILL.md carries it" "yes" "$(has "$(tr '\n' ' ' < "$SKILL")" "A card always matches its file.")"
+check "KC4 nothing says to offer a refresh or only report" "" \
+  "$(cat "$HOWTO" "$SKILL" | tr '\n' ' ' | tr -s ' ' | grep -o -i -E 'offer to refresh|otherwise say it is behind|tell the user the card is out of date' || true)"
+
 echo "== the card contract shared with docs-manager (PLUG-144) =="
 
 # --- CT1: the names and fields this plugin reads. docs-manager lists the same names; a change

@@ -13,7 +13,7 @@ its `_index.md` navigation and checks their links.
 With a Google Drive MCP connected (`/mcp`), Claude can attach a Drive doc as reference material without
 copying it: it writes a **remote card**, `pricing-model.gdrive.md`, with a summary, a *where to look*
 table, and the Drive file id, URL and the `modifiedTime` it was written from. Claude opens Drive only when
-the card says the answer is there, and tells you when Drive has a newer version than the card.
+the card says the answer is there, and refreshes the card as soon as Drive has a newer version.
 
 - **Scripts never touch Drive.** Only Claude does, through the MCP; `remote.sh stamp` is the one
   writer of the recorded Drive version.
@@ -53,8 +53,9 @@ the card says the answer is there, and tells you when Drive has a newer version 
   modified times, one query per attached folder, and runs when the last one is older than `check-every`
   (default an hour): `remote.sh due` says which folders and prints the query, `remote.sh checked` records
   the answer for every session of the project, never in a card. A card behind its file fails `check` with
-  `REMOTE CHANGED`. `remote.sh find` searches local copies in docs-manager's `find` format, marks stale
-  ones, and prints the provider queries for the rest.
+  `REMOTE CHANGED`, and Claude refreshes it right away, as it does after changing a file itself.
+  `remote.sh find` searches local copies in docs-manager's `find` format, marks stale ones, and prints
+  the provider queries for the rest.
 - The procedure and the card format: [`how-to-remote-docs.md`](skills/remote-docs/references/how-to-remote-docs.md).
 
 ## Commands

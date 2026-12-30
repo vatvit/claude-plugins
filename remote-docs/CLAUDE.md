@@ -156,6 +156,14 @@ the scripts stay offline.
   the file makes `check` fail with `EXTRACT?` again (EX1e). It is an extra `status` row (`extract`),
   printed after the card's own, and never for an incomplete card.
 
+## Cards kept current (PLUG-216)
+
+- **The rule lives once, in the how-to's *Keeping cards current***; `SKILL.md` carries it in one sentence, and
+  every other passage links to it. Its point is that Claude neither asks nor postpones: a wording such as "offer
+  to refresh" or "say it is behind" anywhere brings the old behaviour back. `remote.test.sh` KC1-KC4 pin that.
+- **No limit on `changed` cards** (reading is delegated instead); the "more than 20: ask first" limit is for
+  *new* files, which no card misdescribes yet.
+
 ## Checks and search (PLUG-183)
 
 - **A check never writes a card.** What a check saw is one clone's observation: per-project state
