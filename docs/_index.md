@@ -11,6 +11,7 @@ description: This repository's own docs: user guides and the README picture.
 - [`guides/`](guides/_index.md) — User guides for the plugins, one folder per language, with the PDF build (build.sh).
 - [`images/`](images/_index.md) — Pictures used by the root README.
 - [`process/`](process/_index.md) — The removed process-lifecycle plugin: why it went, the lessons and the cross-team ideas that outlive it.
+- [`role/`](role/_index.md) — TODO
 
 ### Documents
 - _(none)_

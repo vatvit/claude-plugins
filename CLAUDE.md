@@ -41,6 +41,7 @@ claude-plugins/
 ├── delay/                     ← plugin
 ├── crew/                      ← plugin
 ├── kickoff/                   ← plugin
+├── role/                      ← plugin
 ├── .tasks/                    ← this repo's own task files (NOT a plugin; local, not in git)
 ├── docs/                      ← this repo's own docs (NOT a plugin): README picture, user guides + PDF build (docs/guides/building.md)
 ├── scripts/                   ← repo tooling (release checks), NOT a plugin; no plugin sources it
@@ -67,6 +68,7 @@ marketplace, and treat `tasks` / `.tasks` as reserved directory names.
 | delay | `delay/` | Queue approved per-project jobs (autotests) for the user's run window; user-started runner wakes the Mac, runs them in docker, unloads itself |
 | crew | `crew/` | Several Claude sessions on one working tree and branch: coordinator/worker playbook, identity, status by owner, hand-offs, guard hooks |
 | kickoff | `kickoff/` | New-project questionnaire: branching questions with options and defaults, answers recorded in the project, charter generated from them |
+| role | `role/` | Sessions started as a project specialist: role in the system prompt, own memory, warning when resumed without it |
 
 ## Shell Conventions
 
@@ -267,7 +269,9 @@ tonight / run at night / wake* and says *job*, never *task*, crew owns *crew / c
 hand off / hold / hot spot / slot / stuck slot / land / copy / snapshot / inbox / mailbox / watchdog / progress report / adopt / import holds / end the crew / disband / working solo / crew active / crew task* and says *slot*, never *job* or *queue* alone,
 kickoff owns *kickoff / kick off / new project / start a project / bootstrap / questionnaire / charter /
 quality level / quality gate / existing project / close the gaps / e2e viewer / test viewer / replay a test / watch a test run /
-what to do next after kickoff / which tasks after kickoff*
+what to do next after kickoff / which tasks after kickoff*,
+role owns *role / new role / specialist / start a session in a role / forgets its role after compact / role.md* (crew's coordinator and
+worker are places in a team, never *a role* in a trigger phrase)
 (docs-manager says *extract the external document*, remote-docs *extract decisions*; delay says *run the tests later*; kickoff says *which tests to have* and *seeing* a run, delay *timing* it; crew says *assign tasks to sessions*, task says *assignee* / *assign a task to a person* /
 *my tasks*, PLUG-138).
 No plugin puts a bare *init* in its trigger phrases: that is the built-in `/init`. An explicit

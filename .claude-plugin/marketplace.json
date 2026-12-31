@@ -51,6 +51,12 @@
       "source": "./kickoff",
       "description": "Kick off a new or existing project with a branching questionnaire, then turn the answers into a charter, a quality level with its checks, and the project's CLAUDE.md.",
       "version": "0.12.3"
+    },
+    {
+      "name": "role",
+      "source": "./role",
+      "description": "Start a Claude session as a specialist of your project (reviewer, art director) and have it stay one after compaction, with rules and a memory of its own, kept apart from other roles.",
+      "version": "0.1.0"
     }
   ]
 }

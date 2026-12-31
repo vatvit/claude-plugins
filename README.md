@@ -33,6 +33,7 @@ the docs.
 | **Work** | [task](task/) | Markdown task files with a built-in workflow, epics and parallel-safe IDs |
 | | [task-roadmap](task-roadmap/) | An abstract Gantt chart of your task set, regenerated when tasks change |
 | **Running it** | [crew](crew/) | Several Claude sessions on one working tree and branch without lost edits |
+| | [role](role/) | Sessions that work as a specialist, reviewer or art director, and stay one after compaction |
 | | [delay](delay/) | Queue slow test suites to run overnight in docker while the Mac sleeps |
 | **Helper** | [session-storage](session-storage/) | Key-value storage scoped to one Claude session, cleaned up automatically |
 
@@ -72,7 +73,7 @@ to defaults when it isn't.
 - **Config is optional.** Every setting has a working default. Where a plugin reads config, it's
   one flat JSON file at the project root, named after the plugin.
 - **The project folder is enough.** In a sandbox with no usable home directory (Claude Desktop's
-  Cowork, a container), task, task-roadmap, docs-manager, remote-docs, kickoff and crew keep everything in the
+  Cowork, a container), task, task-roadmap, docs-manager, remote-docs, kickoff, crew and role keep everything in the
   project and say so where they fall back: crew names get a project prefix and its slot queue moves
   into the repo, and kickoff's dev-port list does too. `delay` is the exception: it runs jobs on the
   Mac it's installed on, so it can't queue from a sandbox, and it says so.
@@ -241,6 +242,15 @@ A session that hasn't joined works as usual, and in a repo with no crew the plug
 `crew end` closes a crew when the parallel work is over, and rules that apply only while a crew
 runs can live in their own file, shown to members only. Requires git 2.31 or later. [More →](crew/README.md)
 
+### role
+
+**For:** a session that works as a specialist of your project, and is still one after compaction.
+
+Ask Claude to *create a role for this project* and it writes a short `role.md`: the role's zone, where its
+word is final, its rules. `bash .roles/start.sh reviewer` then starts a session with that role in the system prompt
+and a memory of its own, so one specialist's experience does not leak into another's. A session resumed without its
+role is told so. [More →](role/README.md)
+
 ### delay
 
 **For:** a test suite too slow to run while you work. Claude queues it, and it runs at night.
@@ -277,6 +287,7 @@ From within Claude Code:
 /plugin install remote-docs@vatvit-plugins
 /plugin install kickoff@vatvit-plugins
 /plugin install crew@vatvit-plugins
+/plugin install role@vatvit-plugins
 /plugin install delay@vatvit-plugins          # then follow delay/README.md: a one-time sudo setup
 /plugin install session-storage@vatvit-plugins
 ```
