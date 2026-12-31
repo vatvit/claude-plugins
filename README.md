@@ -217,7 +217,7 @@ A hook regenerates it whenever a task file changes. [More →](task-roadmap/READ
 one session's `git add -A` or `git stash` wiping out another's work.
 
 Sessions opt in with `crew whoami "<name>" [worker|coordinator]`. crew then adds:
-- roles: one coordinator, the rest workers; with one worker the coordinator works on a task of its own
+- positions: one coordinator, the rest workers; with one worker the coordinator works on a task of its own
   and the worker helps with separate tasks in parallel;
 - **one task, one session**: `crew task <ID>` records which task a session works on and refuses one
   another session owns, and `crew status` shows each session's task; to work on a task in parallel,
@@ -225,6 +225,8 @@ Sessions opt in with `crew whoami "<name>" [worker|coordinator]`. crew then adds
 - **no commit or push without you**: by default `land` prints the commit for you and you push;
   the coordinator asks you once per project whether the crew may do either;
 - `crew status`: one screen showing every dirty path and who owns it;
+- each member's role, when it was started with the [role](#role) plugin: the coordinator assigns by it, and every
+  message says who speaks;
 - hand-off messages with a durable mailbox;
 - **holds** on hot-spot files, and a **slot** queue for heavy runs, shared by every repo's crew
   on the machine, with a memory budget and named groups for runs that only clash on memory; a slot

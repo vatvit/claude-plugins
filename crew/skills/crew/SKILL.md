@@ -30,11 +30,13 @@ it your session id. Use the name your peers address you by in SendMessage. Space
 user puts this session in the crew. A session outside the crew works as usual, and no guard applies
 to it. Names must be unique on the machine, because another repo may run its own crew. `whoami` refuses a name that is taken and suggests `<crew>-<name>`. Without a usable HOME (no machine registry) `whoami` adds that `<crewId>-` prefix itself and says so; use the name it prints.
 
-## Roles
+## Positions
+
+A member may also have a **role**, its speciality (`w2 worker (reviewer)`): `references/roles.md`.
 
 **Coordinator.** There is one per crew. It:
 - relays the user's words to the crew verbatim, and relays every hold and release;
-- assigns each task to one session; a task too big for one is split into sub-tasks first;
+- assigns each task to one session, by role when members have one; a task too big for one is split into sub-tasks first;
 - owns machine time (the slot queue) and tells waiting sessions their new times and why;
 - keeps `watch --wait --max 20` running in the background at all times, restarts it after every wake and
   after a compaction (SessionStart says when none runs), and reports to the user on every wake where something
@@ -121,6 +123,7 @@ Read only the reference for the area you are working in:
 | Land, the git guard, pushing | `references/land.md` |
 | Mailbox: `msg --send`, `inbox`, the unread notice | `references/inbox.md` |
 | Adopting crew in a running project: hot spots, holds import, what to cut from CLAUDE.md | `references/adopt.md` |
+| Members with a role: assigning by zone, a missing role, how a disagreement ends | `references/roles.md` |
 | Watchdog: silent sessions, unread mail, stale slots; what wakes an idle coordinator | `references/watch.md` |
 | Where the crew's time goes: `crew time`, reading it, levers, the report | `references/time.md` |
 

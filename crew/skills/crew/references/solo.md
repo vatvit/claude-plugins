@@ -6,7 +6,7 @@ alone again. crew is built for that: with no crew in the repo it prints nothing 
 ## Is a crew running here?
 
 `crew active` answers it for scripts and hooks: exit 0 and one line (`crew <id>: <members>`, plus
-`you: <name> (<role>)` when the caller is in it), or exit 1 and no output, outside git too.
+`you: <name> (<position>)` when the caller is in it), or exit 1 and no output, outside git too.
 
 ```
 if crew active >/dev/null; then crew slot run exclusive 15 -- ./e2e.sh; else ./e2e.sh; fi

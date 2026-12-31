@@ -5,8 +5,8 @@ description: Agreed design of the role plugin: a session is started in a role, w
 
 # role plugin — design
 
-**Status: agreed with the user on 2026-12-31. The plugin is built (`role/`, 0.1.0, PLUG-220); crew's part is
-not yet (PLUG-221). Epic: PLUG-219.**
+**Status: agreed with the user on 2026-12-31. Built: the plugin (`role/`, 0.1.0, PLUG-220) and
+crew's part (crew 2.11.0, PLUG-221). Epic: PLUG-219.**
 
 ## Goal
 

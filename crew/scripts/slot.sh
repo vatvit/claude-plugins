@@ -277,7 +277,7 @@ _slot_mail() {
     c="$(coordinator)"; [ -n "$c" ] && [ "$c" != "$1" ] || return 0
     load_area inbox; declare -F mail_send >/dev/null || return 0
     l="$(_slot_get "$2")"; [ -n "$l" ] || return 0
-    printf '%s\n' "$l" | awk -F'\t' -v h="[$(crew_id)] $(display_of "$1") → $(display_of "$c"): SLOT" -v id="$2" -v w="$3" \
+    printf '%s\n' "$l" | awk -F'\t' -v h="$(head_of "$1" "$c"): SLOT" -v id="$2" -v w="$3" \
         -v e="$(hhmm "$(( $(printf '%s' "$l" | cut -f8) + $(printf '%s' "$l" | cut -f4) * 60 ))")" \
         '{ printf "%s — #%s %s (%s %sm, ends ~%s%s)\n", h, id, w, $3, $4, e, ($9 != "" ? " — " $9 : "") }' \
         | mail_send "$1" "$c" slot 2>/dev/null

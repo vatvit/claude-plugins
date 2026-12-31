@@ -31,7 +31,7 @@ guard_reason() {
     committer="$(cfg committer)"; br="$(shared_branch)"
     # with no coordinator, a hand-off goes to nobody: name the way out instead of a dead end
     local coord; coord="$(coordinator)"
-    way_out() { echo "this crew has no coordinator: take the role (crew whoami ${n:-<name>} coordinator), or ask the user"; }
+    way_out() { echo "this crew has no coordinator: become it (crew whoami ${n:-<name>} coordinator), or ask the user"; }
     pre="$(prefix_for "${n:-<name>}")"
     any() { local x p; for x in ${args[@]+"${args[@]}"}; do for p in "$@"; do
         # shellcheck disable=SC2254

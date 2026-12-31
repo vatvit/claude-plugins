@@ -16,4 +16,10 @@ out="$(cat "$K/references/playbook.md")"
 check "playbook: one task, one session" yes "$(contains "One task, one session" "$out")"
 check "playbook: ownership moves by an explicit hand-over" yes "$(contains "never has two owners" "$out")"
 
+echo "-- coordinator/worker is a position; a role is a speciality (PLUG-221)"
+hits="$(grep -rnE '^## Roles|^- roles:|take the role|coordinator role|skill, Roles|name, role|<role>\)' "$K" "$S/../README.md" "$S" "$S/../hooks" | grep -v '/test/' || true)"
+check "no text calls a position a role" "" "$hits"
+check "SKILL.md: Positions" yes "$(contains "## Positions" "$(cat "$K/SKILL.md")")"
+check "SKILL.md points to the roles reference" yes "$(contains "references/roles.md" "$(cat "$K/SKILL.md")")"
+
 finish

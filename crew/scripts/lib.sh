@@ -386,6 +386,16 @@ task_owner() { # <task id> -> the session that owns it (PLUG-061: one task, one 
     for n in $(sess_names); do [ "$(sess_get "$n" task)" = "$1" ] && { echo "$n"; return 0; }; done
     return 0
 }
+# role_get <name> <key> — the member's role from the role plugin, by session id: role, title, zone, decides
+# (PLUG-221). Its file is a data contract (docs/role/design.md), never code. Empty without it; role= in
+# crew's own file is the member's position, coordinator or worker.
+role_get() {
+    local f; f="${STATE%/crew}/role/sessions/$(sess_get "$1" sid)"
+    [ -f "$f" ] && valid_name "$(sed -n 's/^role=//p' "$f" | head -1)" || return 0
+    sed -n "s/^$2=//p" "$f" | head -1
+}
+speaker_of() { local r; r="$(role_get "$1" role)"; printf '%s\n' "$(display_of "$1")${r:+ ($r)}"; }   # "W2 (art-director)"
+head_of() { printf '[%s] %s → %s\n' "$(crew_id)" "$(speaker_of "$1")" "$(display_of "$2")"; }        # <from> <to> — how every message starts
 display_of() { local d; d="$(sess_get "$1" display)"; printf '%s\n' "${d:-$1}"; }
 sess_names() { [ -d "$STATE/sessions" ] && ls "$STATE/sessions" 2>/dev/null; return 0; }
 name_of_sid() { # <sid> -> name, empty when unbound
@@ -400,11 +410,11 @@ coordinator() {
     for n in $(sess_names); do [ "$(sess_get "$n" role)" = coordinator ] && { echo "$n"; return 0; }; done
     return 0
 }
-crew_line() { # "Max Coordinator coordinator · PLUG-W1 worker on PLUG-61"
-    local n t out=""
+crew_line() { # "Max Coordinator coordinator · PLUG-W1 worker (reviewer) on PLUG-61"
+    local n t r out=""
     for n in $(sess_names); do
-        t="$(sess_get "$n" task)"
-        out="$out${out:+ · }$(display_of "$n") $(sess_get "$n" role)${t:+ on $t}"
+        t="$(sess_get "$n" task)"; r="$(role_get "$n" role)"
+        out="$out${out:+ · }$(display_of "$n") $(sess_get "$n" role)${r:+ ($r)}${t:+ on $t}"
     done
     printf '%s\n' "$out"
 }
@@ -415,7 +425,7 @@ working_note() {
     local n w=0
     [ "$(sess_get "$1" role)" = coordinator ] && [ -z "$(sess_get "$1" task)" ] || return 0
     for n in $(sess_names); do [ "$(sess_get "$n" role)" = worker ] && w=$((w + 1)); done
-    [ "$w" -eq 1 ] && echo "one worker: take a task of your own too ($(prefix_for "$1") task <ID>) and give the worker only separate tasks that run in parallel — the crew skill, Roles"
+    [ "$w" -eq 1 ] && echo "one worker: take a task of your own too ($(prefix_for "$1") task <ID>) and give the worker only separate tasks that run in parallel — the crew skill, Positions"
     return 0
 }
 # caller_name — the caller's crew name, empty when unknown: CREW_AS (name or display name) wins,

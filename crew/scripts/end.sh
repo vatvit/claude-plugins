@@ -55,7 +55,7 @@ if crew_home_ok; then
 printf '%s\t%s\t%s\t%s\t%s holds, %s slots\tby %s\n' "$(fmt_epoch "$(now)" '%Y-%m-%d %H:%M')" "$id" "$ROOT" \
     "${names:-none}" "$holds" "$slots" "${by:-the user (--force)}" >> "$CREW_HOME/ended"
 fi
-from="${by:+$(display_of "$by")}"
+from="${by:+$(speaker_of "$by")}"
 rm -rf "$STATE" "$CREW_PENDING"
 
 plural() { [ "$1" -eq 1 ] && echo "$1 $2" || echo "$1 ${2}s"; }

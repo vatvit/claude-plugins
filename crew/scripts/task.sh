@@ -23,7 +23,7 @@ _task_assign() {
         sess_set "$owner" task
         load_area inbox
         declare -F mail_send >/dev/null && mail_send "$me" "$owner" task <<EOF
-[$(crew_id)] $(display_of "$me") → $(display_of "$owner"): TASK — $(display_of "$me") took over $id$([ "$who" = "$me" ] || echo " for $(display_of "$who")"). It is no longer yours: stop work on it and tell the coordinator where you left it.
+$(head_of "$me" "$owner"): TASK — $(display_of "$me") took over $id$([ "$who" = "$me" ] || echo " for $(display_of "$who")"). It is no longer yours: stop work on it and tell the coordinator where you left it.
 EOF
     fi
     sess_set "$who" task "$id"

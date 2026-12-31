@@ -17,7 +17,7 @@ crew/
 │   ├── pre-bash.sh         whoami id pick-up → git guard (land area)
 │   └── mail.sh             post | stop: unread-mail notice after a tool call, one held Stop per message
 ├── skills/crew/
-│   ├── SKILL.md            roles + non-negotiables + pointer table (keep it under ~120 lines)
+│   ├── SKILL.md            positions + non-negotiables + pointer table (keep it under ~120 lines)
 │   └── references/         one file per area, read only when that area is in play
 └── scripts/
     ├── crew.sh             the one entry point; `help` is built from each script's `# help:` lines
@@ -90,7 +90,7 @@ crew/
   never auto-joins (that was PLUG-042, reversed), because not every session on a repo belongs to its
   crew. The guards key on `NAME`: a session with none gets no git guard and no holds or hot-spot
   denial, only snapshots and claims. A member of a crew with no coordinator is told how to take the
-  role, never sent to hand off to nobody.
+  position, never sent to hand off to nobody.
 - **Commits and pushes are the user's call, per project (PLUG-057).** The defaults commit and push
   nothing: `committer=human-approved` and `push=human`, the guard denying every member's push.
   `git_policy_note` (lib.sh) is the one test for "not decided yet" (neither layer sets the key);
@@ -110,6 +110,10 @@ crew/
   The coordinator may own a task under the worker rules (no guard exempts it). `working_note` (lib.sh)
   is the one test for the hint — coordinator, no task, exactly one worker — shown by `status` and
   SessionStart. Guidance, not a mode: no config key.
+- **Position and role are two things (PLUG-221).** Coordinator/worker is a *position*, in every text; the stored key
+  stays `role=`, so a running crew survives the update. A *role* is the member's speciality from the role plugin, read by
+  `role_get` from `<git common dir>/role/sessions/<sid>`. It is a data contract: crew works the same without the plugin.
+  `head_of` is the one way to start a message, and `crew_line` the one members' line, so a role shows everywhere at once.
 - **A crew name is the identity.** Holds, slots and claims are all keyed by name. The Claude
   session id only maps a hook payload to a name (`sessions/<name>`: `sid= role= since= display=`, and `task=` when set).
   Scripts learn the caller via `caller_name`, which takes `CREW_AS` (a name or a display name) when it
