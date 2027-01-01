@@ -5,10 +5,7 @@
 R="$TMP/repo"; new_repo "$R"
 join "$R" s1 coordinator; join "$R" s2; join "$R" s3
 ST="$R/.git/crew"
-T0="$(date +%s)"
-at() { echo $((T0 + $1 * 60)); }                       # at <minutes from T0> -> epoch
-W() { CREW_NOW="$(at "$1")" crew_as s1 "$R" watch --once 2>&1; }   # W <minutes> -> findings
-has() { contains "$1" "$2"; }
+. "$(dirname "$0")/clock.sh"
 
 echo "-- activity stamps"
 check "joining stamps the session" yes "$( [ -f "$ST/seen/sid-s2" ] && echo yes || echo no)"
@@ -21,6 +18,35 @@ check "…without a fork" "" "$out"
 check "…and still stamped" yes "$( [ -f "$ST/seen/sid-s2" ] && echo yes || echo no)"
 hook session-start.sh "$(payload sid-s3 "$R" x x x)" >/dev/null
 check "SessionStart stamps too" yes "$( [ -f "$ST/seen/sid-s3" ] && echo yes || echo no)"
+
+echo "-- a call from a linked worktree stamps the main tree's crew (PLUG-218)"
+stamps() { # stamps <cwd> — yes when a tool call there stamps s2, with no fork and no output
+    local out
+    rm -f "$ST/seen/sid-s2"
+    out="$(printf '%s' "$(payload sid-s2 "$1" Bash command ls)" | env PATH="" "$BASH" "$H/mail.sh" post 2>&1)"
+    [ -f "$ST/seen/sid-s2" ] && echo "yes$out" || echo "no$out"
+}
+crew_as s2 "$R" copy new c1 >/dev/null 2>&1; W1="$R/.worktrees/repo-c1"; mkdir -p "$W1/deep/er"
+check "a crew copy" yes "$(stamps "$W1")"
+check "…a folder inside it" yes "$(stamps "$W1/deep/er")"
+git -C "$R" worktree add -q --detach "$TMP/out" 2>/dev/null     # a fixture repo, removed with TMP
+check "a worktree outside the main tree" yes "$(stamps "$TMP/out")"
+cp "$W1/.git" "$TMP/gitfile"; printf 'gitdir: ../../.git/worktrees/repo-c1\n' > "$W1/.git"
+check "a relative gitdir (git's worktree.useRelativePaths)" yes "$(stamps "$W1/deep")"
+cp "$TMP/gitfile" "$W1/.git"
+new_repo "$TMP/other"; git -C "$TMP/other" worktree add -q --detach "$TMP/other-wt" 2>/dev/null
+check "another repo" no "$(stamps "$TMP/other")"
+check "…its worktree" no "$(stamps "$TMP/other-wt")"
+P="$TMP/worktrees/p"; mkdir -p "$P/sub"; echo "gitdir: $P/.git/modules/sub" > "$P/sub/.git"   # the project itself lies under a folder "worktrees"
+unsure() { (. "$H/fast.sh"; PAYLOAD="$(payload sid-s2 "$1" x x x)"; crew_fast_skip; echo "$?:$CREW_FAST_STATE"); }
+check "a submodule stays unsure: the slow path decides" "1:" "$(unsure "$P/sub")"
+check "a worktree of a repo with no crew is skipped" "0:" "$(unsure "$TMP/other-wt")"
+( cd "$W1" && CREW_AS=s1 bash "$C" msg status --to s2 --send hi ) >/dev/null 2>&1
+check "unread mail is noticed from the copy" yes "$(has "1 unread crew message" "$(mailhook post "$(payload sid-s2 "$W1" Bash command ls)")")"
+crew_as s2 "$R" inbox >/dev/null
+check "…and costs nothing once read" "" "$(printf '%s' "$(payload sid-s2 "$W1" Bash command ls)" | env PATH="" "$BASH" "$H/mail.sh" post 2>&1)"
+crew_as s2 "$R" copy remove c1 >/dev/null 2>&1; git -C "$R" worktree remove --force "$TMP/out"
+rm -f "$R/.gitignore"
 
 echo "-- silent while holding"
 crew_as s2 "$R" hold a.txt >/dev/null
@@ -139,21 +165,6 @@ check "a running watch is seen" no "$(has "watch is not running" "$(hook session
 wait
 
 echo "-- nights on a fake clock (PLUG-217)"
-# night <from> <to> <args> — `watch --wait <args>` as s1 from minute <from>, a round every
-# $STEP minutes; `event <minute>` runs before each. Prints what watch printed and "exit=<code> at=<minute>"; "at" is <to> when nothing woke it.
-night() {
-    local from="$1" to="$2"; shift 2
-    ( cd "$R" && export CREW_AS=s1; CREW_NOW="$(at "$from")"; export CREW_NOW
-      set -- --wait --every 1 "$@"
-      . "$S/lib.sh"; . "$S/watch.sh"
-      m="$from"
-      sleep() { m=$((m + STEP)); [ "$m" -lt "$to" ] || exit 9; CREW_NOW="$(at "$m")"; event "$m"; }
-      trap 'echo "exit=$? at=$m"' EXIT
-      event "$m"; set -euo pipefail; watch_main "$@"; exit 0 ) 2>&1
-}
-event() { :; }
-STEP=4
-seen() { touch -t "$(date -r "$(at "$2")" +%Y%m%d%H%M.%S 2>/dev/null || date -d "@$(at "$2")" +%Y%m%d%H%M.%S)" "$ST/seen/sid-$1"; }   # seen <name> <minute>
 fresh() { rm -f "$ST/watch.beat" "$ST/watch.reported"; seen s1 0; seen s2 0; seen s3 0; }
 
 rm -f "$ST/holds"; git -C "$R" checkout -q -- .; fresh

@@ -17,6 +17,7 @@ fi
 if [ "$1" = --leave ]; then
     need_active; n="$(name_for "${2:-}")"; valid_name "$n" && [ -f "$STATE/sessions/$n" ] || die "no session '$n'"
     load_area slot; declare -F slots_drop >/dev/null && slots_drop "$n" >/dev/null   # its slots leave with it
+    load_area lead; declare -F lead_left >/dev/null && with_lock sessions lead_left "$n"
     reg_drop "$n"; rm -f "$STATE/sessions/$n"; echo "crew: $n left"; exit 0
 fi
 
@@ -46,7 +47,7 @@ fi
 mkdir -p "$STATE/sessions"          # only now: a failed join must not switch crew on for the repo
 
 bind() {
-    local old cur c o t
+    local old cur c o t l p
     old="$(sess_get "$name" sid)"
     o="$(reg_other "$name")"
     if [ -n "$o" ] && [ "$take" -eq 0 ]; then
@@ -56,6 +57,12 @@ bind() {
         die "'$name' belongs to another session (since $(hhmm "$(sess_get "$name" since)")) — add --take if that session is gone"
     fi
     cur="$(name_of_sid "$sid")"
+    l="$(sess_get "$name" lead)"     # a re-join keeps the lead; a rename takes it along, and its people follow
+    if [ -n "$cur" ] && [ "$cur" != "$name" ]; then
+        l="$(sess_get "$cur" lead)"
+        for p in $(people_of "$cur"); do sess_set "$p" lead "$name"; done
+    fi
+    [ "$role" != coordinator ] && [ "$l" != "$name" ] || l=""      # the coordinator answers to the user
     [ -n "$cur" ] && [ "$cur" != "$name" ] && reg_drop "$cur" && rm -f "$STATE/sessions/$cur" && note "renamed $cur → $name (holds and claims stay under $cur until released)"
     if [ "$role" = coordinator ]; then
         c="$(coordinator)"
@@ -66,7 +73,7 @@ bind() {
         fi
     fi
     t="$(sess_get "$name" task)"     # a re-join (restart, --take) keeps the name's task
-    { printf 'sid=%s\nrole=%s\nsince=%s\ndisplay=%s\n' "$sid" "$role" "$(now)" "$display"; [ -z "$t" ] || printf 'task=%s\n' "$t"; } \
+    { printf 'sid=%s\nrole=%s\nsince=%s\ndisplay=%s\n' "$sid" "$role" "$(now)" "$display"; [ -z "$t" ] || printf 'task=%s\n' "$t"; [ -z "$l" ] || printf 'lead=%s\n' "$l"; } \
         | replace_file "$STATE/sessions/$name"
     reg_set "$name" "$sid"
     # every session id a name has had, for `crew time` (PLUG-097): a /clear or restart changes the id
@@ -77,6 +84,7 @@ bind() {
 with_lock sessions bind
 echo "crew $(crew_id): you are $name ($role). Prefix every crew call with: $(prefix_for "$name")"
 echo "crew: $(crew_line)"
+tm="$(team_note "$name")"; [ -z "$tm" ] || echo "crew: $tm"
 crew_rules_print
 load_area watch; declare -F watch_stamp >/dev/null && watch_stamp "$sid"   # the watchdog counts silence from here
 # mail waiting for this name (sent before it joined, or to its previous session): say so, arm the notice

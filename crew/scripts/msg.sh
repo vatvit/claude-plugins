@@ -21,6 +21,12 @@ TO=""; send=0; args=()
 while [ $# -gt 0 ]; do
     case "$1" in --to) TO="${2:-}"; shift 2 ;; --send) send=1; shift ;; *) args+=("$1"); shift ;; esac
 done
+# without --to: what a lead answers for goes to the sender's lead; holds and slots, the shared tree's, go to the
+# coordinator, and so does work a lead has accepted (handoff --for)
+case "$kind:${TO:+to}: ${args[*]:-} " in
+    handoff::*" --for "*) ;;
+    handoff::*|status::*|decision::*|ask::*) TO="$(boss_of "$FROM")" ;;
+esac
 [ -n "$TO" ] || TO="$(coordinator)"; [ -n "$TO" ] || TO="all"
 if [ "$send" -eq 0 ]; then "msg_$kind" ${args[@]+"${args[@]}"}; exit 0; fi
 # --send: the same text, plus a durable copy in the recipient's mailbox (inbox.sh)

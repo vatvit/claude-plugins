@@ -23,7 +23,7 @@ crew/
     ├── crew.sh             the one entry point; `help` is built from each script's `# help:` lines
     ├── lib.sh              the ONE place for project/state, config layers, identity, claims, locks, hook decisions
     ├── whoami.sh config.sh status.sh msg.sh active.sh end.sh
-    ├── holds.sh slot.sh copy.sh tree.sh snapshot.sh land.sh inbox.sh watch.sh task.sh time.sh one area each: functions when sourced, CLI when executed
+    ├── holds.sh slot.sh copy.sh tree.sh snapshot.sh land.sh inbox.sh watch.sh task.sh lead.sh time.sh one area each: functions when sourced, CLI when executed
     ├── time.awk            crew time's transcript reader and report (events | sort | report)
     ├── compose-report.awk  copy new's read-only Docker report (compose_report in lib.sh; fixtures in test/compose/)
     ├── status.d/  msg.d/   per-area parts, so adding an area never edits status.sh / msg.sh
@@ -114,8 +114,16 @@ crew/
   stays `role=`, so a running crew survives the update. A *role* is the member's speciality from the role plugin, read by
   `role_get` from `<git common dir>/role/sessions/<sid>`. It is a data contract: crew works the same without the plugin.
   `head_of` is the one way to start a message, and `crew_line` the one members' line, so a role shows everywhere at once.
+- **Leads are an overlay on one crew (PLUG-222).** `lead=` in `sessions/<name>`, written by `lead.sh` (and carried by `whoami`);
+  `boss_of` (lib.sh) is the one answer to "who assigns, accepts and answers", and returns the coordinator when nobody has a
+  lead, so a crew without leads is unchanged. No nested crews: the tree is shared. At most lead → worker-lead → worker.
+  The coordinator keeps git, holds, slots and the only `watch`. A lead is never derived from a role, and `role` knows
+  nothing of leads. The rules live in `references/teams.md` only; `roles.md` and the others link to it.
+- **Waiting for a member is not silence (PLUG-222).** `watch_waiting` follows whom a silent member waits for (its open
+  `msg ask` in the mail files, a lead's people with a task). `lead=` stays out of `watch_sig` and `watch_state`. The test to keep:
+  the same events wake a coordinator no more often with leads than without (`watchlead.test.sh`).
 - **A crew name is the identity.** Holds, slots and claims are all keyed by name. The Claude
-  session id only maps a hook payload to a name (`sessions/<name>`: `sid= role= since= display=`, and `task=` when set).
+  session id only maps a hook payload to a name (`sessions/<name>`: `sid= role= since= display=`, and `task=`, `lead=` when set).
   Scripts learn the caller via `caller_name`, which takes `CREW_AS` (a name or a display name) when it
   is set, and otherwise `CREW_SID`. SessionStart exports `CREW_SID` through `CLAUDE_ENV_FILE`, the
   preamble Claude Code runs before every Bash command. It is documented for SessionStart hooks, not
@@ -206,7 +214,9 @@ crew/
   `WATCH_ANSWER_MIN` after the report. That last limit matters: without it a worker that worked on and then stalled
   over the same files would never be reported. A new finding whose own wake can clear it needs the same care.
 - **Silence is measured, not guessed.** Every tool call bumps `<state>/seen/<sid>` (fast.sh: `crew_fast_seen`,
-  a redirection on a builtin, so no fork), and `watch.sh` reads its mtime. A session counts as silent only
+  a redirection on a builtin, so no fork), and `watch.sh` reads its mtime. From a copy or a task worktree too:
+  `crew_fast_skip` follows the worktree's `.git` file to the common dir, still with no fork. Before PLUG-218 such a call
+  stamped nothing, so members working in copies were reported silent, each time at the cost of a coordinator's wake. A session counts as silent only
   while it owns something (hold, slot, claimed dirty path) or has a task. An idle session with neither is just idle.
   The stale-slot rule lives once, in `slots_plan` (field 14); `slot list` and `watch` both read it.
 - **Mail is a file before it is a message.** `msg --send` files a copy under `<state>/mail/<name>/`,
@@ -224,6 +234,8 @@ crew/
   denial texts came about.
 
 ## Testing
+
+The runner runs 4 suites at a time (`CREW_TEST_JOBS`), so a suite keeps everything in its own `$TMP`.
 
 ```bash
 bash crew/scripts/test/run.sh                                   # host: bash 3.2 + BSD userland, each awk it has

@@ -107,8 +107,9 @@ That id is unchanged by `/compact` (seen in 82 compactions of 4 sessions).
 | `since` | epoch |
 
 Crew shows the role in `status` and in the sender line of a message. The coordinator sees `zone` and `decides`,
-never the full rules of other roles. A dispute gets one reply per side, then the coordinator decides; goal and scope
-go to the user. In crew's own texts coordinator/worker becomes *position*.
+never the full rules of other roles. The role declares `zone` and `decides`; what follows from them (who is asked, who gets a
+task, how a dispute ends) is crew's: [teams.md](../../crew/skills/crew/references/teams.md). Who leads whom never comes from a role
+either way. In crew's own texts coordinator/worker is a *position*.
 
 ## Not in the first version
 

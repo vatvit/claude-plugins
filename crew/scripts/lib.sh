@@ -410,6 +410,33 @@ coordinator() {
     for n in $(sess_names); do [ "$(sess_get "$n" role)" = coordinator ] && { echo "$n"; return 0; }; done
     return 0
 }
+# --- leads (PLUG-222): `lead=` in sessions/<name> names the member's lead, set by lead.sh. Who answers to whom
+# is crew's own and never follows from a role. A lead is simply a member somebody's lead= names.
+lead_of() { # <name> -> the lead it names, while that lead is in the crew
+    local l; l="$(sess_get "$1" lead)"
+    [ -n "$l" ] && [ -f "$STATE/sessions/$l" ] && echo "$l"
+    return 0
+}
+leads_any() { [ -d "$STATE/sessions" ] && grep -q '^lead=' "$STATE"/sessions/* 2>/dev/null; }   # does this crew have teams?
+people_of() { # <name> -> the members that name it as their lead, one per line
+    [ -d "$STATE/sessions" ] || return 0
+    grep -l -x "lead=$1" "$STATE"/sessions/* 2>/dev/null | sed 's|.*/||' || true
+}
+# boss_of <name> — who gives it tasks and answers it: its lead; without one the coordinator; nobody (the user)
+# for the coordinator and for a lead with no lead of its own
+boss_of() {
+    local l; l="$(lead_of "$1")"
+    [ -z "$l" ] || { echo "$l"; return 0; }
+    [ "$(sess_get "$1" role)" != coordinator ] && [ -z "$(people_of "$1")" ] || return 0
+    coordinator
+}
+team_note() { # <name> -> "your lead: Max · your people: w1 (dba), w2"; empty in a crew without teams
+    local b n p=""
+    leads_any || return 0
+    b="$(boss_of "$1")"
+    for n in $(people_of "$1"); do p="$p${p:+, }$(speaker_of "$n")"; done
+    echo "your lead: $([ -n "$b" ] && speaker_of "$b" || echo "the user")${p:+ · your people: $p}"
+}
 crew_line() { # "Max Coordinator coordinator · PLUG-W1 worker (reviewer) on PLUG-61"
     local n t r out=""
     for n in $(sess_names); do

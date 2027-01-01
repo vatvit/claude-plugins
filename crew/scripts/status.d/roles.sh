@@ -1,7 +1,7 @@
-# status part: members' roles, for the coordinator, who assigns by them (PLUG-221). Sourced by status.sh.
+# status part: members' roles, for those who assign by them: the coordinator and every lead (PLUG-221, PLUG-222). Sourced by status.sh.
 roles_status() {
     local n r z d out=""
-    [ -n "$ME" ] && [ "$(sess_get "$ME" role)" = coordinator ] || return 0
+    [ -n "$ME" ] && { [ "$(sess_get "$ME" role)" = coordinator ] || [ -n "$(people_of "$ME")" ]; } || return 0
     for n in $(sess_names); do
         r="$(role_get "$n" role)"; [ -n "$r" ] || continue
         z="$(role_get "$n" zone)"; d="$(role_get "$n" decides)"

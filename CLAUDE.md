@@ -266,12 +266,12 @@ remote-docs owns *Google Drive doc as reference / Drive folder / refresh the Dri
 remote card / Claude artifact as reference / artifact card / folder purpose / what is this Drive folder for / team folder / company folder / scope of the folder / write to the Drive doc / update the shared sheet / convert to Google Docs / create a file on Drive / which file type on Drive / two sessions writing the same Drive file / share the cards with the team / cards on Drive / extract decisions / origin of a folder / folder cloned from git / folder copied by hand / search the Drive docs / is the Drive doc current / check the Drive for changes* (moved from docs-manager in PLUG-144; purpose PLUG-145), task-roadmap owns *roadmap / gantt /
 timeline*, session-storage owns *storage / session data*, delay owns *delay / run later / run
 tonight / run at night / wake* and says *job*, never *task*, crew owns *crew / coordinator / worker /
-hand off / hold / hot spot / slot / stuck slot / land / copy / snapshot / inbox / mailbox / watchdog / progress report / adopt / import holds / end the crew / disband / working solo / crew active / crew task* and says *slot*, never *job* or *queue* alone,
+hand off / hold / hot spot / slot / stuck slot / land / copy / snapshot / inbox / mailbox / watchdog / progress report / adopt / import holds / end the crew / disband / working solo / crew active / crew task / team lead / worker lead / several teams* and says *slot*, never *job* or *queue* alone,
 kickoff owns *kickoff / kick off / new project / start a project / bootstrap / questionnaire / charter /
 quality level / quality gate / existing project / close the gaps / e2e viewer / test viewer / replay a test / watch a test run /
 what to do next after kickoff / which tasks after kickoff*,
 role owns *role / new role / specialist / start a session in a role / forgets its role after compact / role.md* (crew's coordinator and
-worker are places in a team, never *a role* in a trigger phrase)
+worker, and a lead, are places in a team, never *a role* in a trigger phrase)
 (docs-manager says *extract the external document*, remote-docs *extract decisions*; delay says *run the tests later*; kickoff says *which tests to have* and *seeing* a run, delay *timing* it; crew says *assign tasks to sessions*, task says *assignee* / *assign a task to a person* /
 *my tasks*, PLUG-138).
 No plugin puts a bare *init* in its trigger phrases: that is the built-in `/init`. An explicit

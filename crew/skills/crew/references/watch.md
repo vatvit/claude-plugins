@@ -10,7 +10,7 @@ while work is waiting, and it can wake an idle coordinator to deal with it.
 
 | Finding | Reported when |
 |---------|---------------|
-| `<name> silent Nm while owning: hold … · slot #… · dirty …` | the session has made no tool call for longer than `silenceMin`, **and** it holds a hold, has a slot, or has claimed dirty paths. An idle session that owns nothing and has no task is fine, and is not reported. The coordinator's own silence never is: it is the one who would be woken. Neither is one that waits in the slot queue or runs its own slot within the estimate: that is waiting, and `status` shows it (`s2 4m ago (slot #7 waiting 17m, ETA 12:10)`) |
+| `<name> silent Nm while owning: hold … · slot #… · dirty …` | the session has made no tool call for longer than `silenceMin`, **and** it holds a hold, has a slot, or has claimed dirty paths. An idle session that owns nothing and has no task is fine, and is not reported. The coordinator's own silence never is: it is the one who would be woken. Neither is one that waits in the slot queue or runs its own slot within the estimate: that is waiting, and `status` shows it (`s2 4m ago (slot #7 waiting 17m, ETA 12:10)`). Nor is one that waits for another member (below) |
 | `<name> silent Nm with task <ID>, owning nothing` | a worker has a task (`crew task`) but no hold, slot or dirty path, and has been silent longer than `silenceMin`: it finished its turn without a word, or never started. If the task is landed, clear it: `task --clear --for <name>` |
 | `slot #N of <name> has waited Nm in the queue (ETA …) behind #…` | a slot of this crew has waited longer than `slotWaitMin` (20). Tell the user how long and why |
 | `slot #N of <name> [crew] can start but has not (…)` | a slot of any crew is STUCK: the queue passes it ([slots.md](slots.md)). Tell its owner, or its crew's coordinator |
@@ -20,9 +20,17 @@ while work is waiting, and it can wake an idle coordinator to deal with it.
 
 Every line ends with `next:`, the step to take.
 
-Activity is the time of the session's last tool call. Every tool call stamps it, at no cost to
-the hook. A session that has made no tool call since it joined counts from its join. `status`
+Activity is the time of the session's last tool call. Every tool call stamps it, also
+from a crew copy or a task worktree, at no cost to the hook. A session that has made no tool call since it joined counts from its join. `status`
 shows `activity: <name> Nm ago` for every session.
+
+**Waiting for a member is not silence (PLUG-222).** A session that sent `msg ask --send` waits until the one it asked mails
+it back, and a lead waits for its people that have a task. Neither is reported while the one waited for is active. When that
+one is silent too, only it is reported, not everybody behind it. A question sent without `--send` is unknown to crew, so the
+asker is reported. The price: a question its lead has read and forgotten wakes nobody while the lead is active.
+
+**In a crew with leads the coordinator alone runs `watch`.** One watch per lead would multiply every wake. Ask the silent
+member directly, and tell its lead only when it is really stuck or gone.
 
 ## Commands
 

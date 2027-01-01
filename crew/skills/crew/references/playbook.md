@@ -108,6 +108,7 @@ scene or router file, and similar. List them in `hotSpots`.
 
 ## 8. Communication habits
 
+- With several teams, tasks, questions and hand-offs go through each member's lead ([teams.md](teams.md)).
 - Every message starts with `<from> → <to>: <KIND>` and says what it is. `msg` prints the common
   kinds pre-filled.
 - Relay the user's words verbatim. Record decisions in the task file as "the coordinator's" or

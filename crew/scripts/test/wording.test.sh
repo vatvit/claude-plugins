@@ -22,4 +22,11 @@ check "no text calls a position a role" "" "$hits"
 check "SKILL.md: Positions" yes "$(contains "## Positions" "$(cat "$K/SKILL.md")")"
 check "SKILL.md points to the roles reference" yes "$(contains "references/roles.md" "$(cat "$K/SKILL.md")")"
 
+echo "-- leads: one place for the rules, and the role plugin knows nothing of them (PLUG-222)"
+check "the table and the dispute rules are in teams.md only" "teams.md" "$(cd "$K" && grep -rlE '^\| Assigns tasks|No second round' . | sed 's|.*/||' | paste -sd' ' -)"
+check "SKILL.md, roles.md, watch.md, playbook.md point there" 4 "$(cd "$K" && grep -lE 'teams\.md|lead leads|crew with leads' SKILL.md references/roles.md references/watch.md references/playbook.md | grep -c .)"
+check "crew never reads role.md or a role's memory" "" "$(grep -nE '\.roles/|role\.md' "$S"/*.sh "$S"/*.d/*.sh "$S"/../hooks/*.sh || true)"
+P="$S/../../role"     # absent when crew is tested alone
+check "the role plugin names no lead or team" "" "$([ ! -d "$P" ] || grep -rniE '\bteam lead|worker-lead|lead=|your lead' "$P" || true)"
+
 finish

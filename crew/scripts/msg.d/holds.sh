@@ -19,11 +19,11 @@ msg_release() {
     printf '%s\n' "$l" | awk -F'\t' '{ printf "  released at %s by %s → %s\n", $5, $3, ($4 == "-" ? "free" : "now held by " $4) }'
 }
 
-# extra hand-off lines: the holds to release once the change has landed
+# extra hand-off lines <whose work>: the holds to release once the change has landed
 msg_handoff_extra_holds() {
     [ -s "$STATE/holds" ] || return 0
     local mine
-    mine="$(awk -F'\t' -v n="$FROM" '($2 "") == n { print $1 }' "$STATE/holds")"
+    mine="$(awk -F'\t' -v n="$1" '($2 "") == n { print $1 }' "$STATE/holds")"
     [ -n "$mine" ] || return 0
-    echo "holds I release once this lands: $(printf '%s\n' "$mine" | paste -sd' ' -)  (release <path> --sha <landed sha>)"
+    echo "holds $([ "$1" = "$FROM" ] && echo "I release" || echo "$1 releases") once this lands: $(printf '%s\n' "$mine" | paste -sd' ' -)  (release <path> --sha <landed sha>)"
 }

@@ -5,7 +5,7 @@
 #
 # Sourced (by tree.sh): task_assign. Executed (via crew.sh): the CLI below.
 # help: task — the task this session works on
-# help: task <ID> [--take] [--for NAME] — work on <ID> (one task per session); --take moves it from its owner; --for: coordinator assigns
+# help: task <ID> [--take] [--for NAME] — work on <ID> (one task per session); --take moves it from its owner; --for: a lead assigns to its people, the coordinator to its own
 # help: task --clear [--for NAME] — this session (or NAME) works on no task
 
 [ -n "${CREW_LIB_DIR:-}" ] || . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
@@ -33,7 +33,7 @@ EOF
 task_assign() { with_lock sessions _task_assign "$1" "$2" "$3" "${4:-0}"; }
 
 task_main() {
-    local me who="" id="" take=0 clear=0
+    local me who="" id="" take=0 clear=0 boss
     crew_init; need_active
     me="$(caller_name)"
     [ -n "$me" ] && [ -f "$STATE/sessions/$me" ] || die "this session has not joined the crew: crew whoami <name>, or prefix CREW_AS=<name>"
@@ -48,8 +48,15 @@ task_main() {
         shift
     done
     if [ -n "$who" ] && [ "$who" != "$me" ]; then
-        [ "$(sess_get "$me" role)" = coordinator ] || die "only the coordinator assigns tasks to other sessions"
+        [ "$(sess_get "$me" role)" = coordinator ] || [ -n "$(people_of "$me")" ] \
+            || die "only the coordinator assigns tasks to other sessions, and a lead to its own people"
         [ -f "$STATE/sessions/$who" ] || die "no session '$who' in this crew"
+        boss="$(boss_of "$who")"
+        # clearing is tidying up after a session, so the coordinator may do it in any team
+        if [ "$boss" != "$me" ] && ! { [ "$clear" -eq 1 ] && [ "$(sess_get "$me" role)" = coordinator ]; }; then
+            [ -n "$boss" ] || die "$(display_of "$who") leads a team of its own: its tasks come from the user"
+            die "$(display_of "$who") is in the team of $(display_of "$boss"), who assigns its tasks"
+        fi
     fi
     who="${who:-$me}"
     if [ "$clear" -eq 1 ]; then

@@ -15,6 +15,8 @@ that safe:
   or pushes, and the coordinator asks the user once (`committer`, `push`);
 - each member's role, its speciality, in `status` and in every message, when sessions are started with the
   role plugin; the coordinator assigns by it ([roles.md](skills/crew/references/roles.md));
+- several teams in one crew: a member may have a lead, who assigns its tasks, accepts its work and answers its questions,
+  while one coordinator keeps commits and the shared tree ([teams.md](skills/crew/references/teams.md));
 - one screen showing who changed what;
 - pre-filled hand-off messages;
 - guard hooks that stop the git commands which wreck a shared index.

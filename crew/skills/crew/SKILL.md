@@ -1,6 +1,6 @@
 ---
 name: crew
-description: Use when several Claude Code sessions work on one working tree and one branch at once and must not lose each other's edits: running a crew as coordinator or worker, assigning tasks to sessions, handing off a change, landing paths, holding a hot-spot file, asking for a slot before heavy runs, working in a copy and applying it back, restoring an edit from a snapshot, reviewing where the crew's time goes. Activate on "parallel sessions", "run a crew", "join the crew", "you are the coordinator", "you are a worker", "assign tasks to sessions", "crew task", "crew status", "hand off", "land these paths", "hold this file", "hot spot", "ask for a slot", "slot queue", "stuck slot", "work in a copy", "apply the copy", "task worktree", "restore from snapshot", "who holds", "inbox", "mailbox", "adopt crew mid-project", "import the holds", "crew watch", "watchdog", "who commits", "end the crew", "disband the crew", "working solo", "crew active", "progress report to the coordinator", "where does the crew's time go", or /crew. Also activate when a crew SessionStart line ("crew: you are …") is in context and the session is about to edit, commit, push or start a long run.
+description: Use when several Claude Code sessions work on one working tree and one branch at once and must not lose each other's edits: running a crew as coordinator or worker, assigning tasks to sessions, handing off a change, landing paths, holding a hot-spot file, asking for a slot before heavy runs, working in a copy and applying it back, restoring an edit from a snapshot, reviewing where the crew's time goes. Activate on "parallel sessions", "run a crew", "join the crew", "you are the coordinator", "you are a worker", "assign tasks to sessions", "team lead", "worker lead", "several teams in one crew", "crew task", "crew status", "hand off", "land these paths", "hold this file", "hot spot", "ask for a slot", "slot queue", "stuck slot", "work in a copy", "task worktree", "restore from snapshot", "who holds", "inbox", "mailbox", "adopt crew", "import the holds", "crew watch", "watchdog", "end the crew", "disband the crew", "working solo", "crew active", "progress report to the coordinator", "where does the crew's time go", or /crew. Also activate when a crew SessionStart line ("crew: you are …") is in context and the session is about to edit, commit, push or start a long run.
 ---
 
 # crew — parallel Claude sessions on one working tree
@@ -32,7 +32,10 @@ to it. Names must be unique on the machine, because another repo may run its own
 
 ## Positions
 
-A member may also have a **role**, its speciality (`w2 worker (reviewer)`): `references/roles.md`.
+A member may also have a **role**, its speciality (`w2 worker (reviewer)`): `references/roles.md`. It may have a
+**lead** other than the coordinator, who then assigns its tasks, accepts its work and answers it. When SessionStart or
+`status` says `your lead: …`, or the user wants several teams, read `references/teams.md`: it overrides the
+coordinator's part in assigning and accepting below.
 
 **Coordinator.** There is one per crew. It:
 - relays the user's words to the crew verbatim, and relays every hold and release;
@@ -123,7 +126,8 @@ Read only the reference for the area you are working in:
 | Land, the git guard, pushing | `references/land.md` |
 | Mailbox: `msg --send`, `inbox`, the unread notice | `references/inbox.md` |
 | Adopting crew in a running project: hot spots, holds import, what to cut from CLAUDE.md | `references/adopt.md` |
-| Members with a role: assigning by zone, a missing role, how a disagreement ends | `references/roles.md` |
+| Members with a role: assigning by zone, a missing role | `references/roles.md` |
+| Several teams: leads, worker-leads, who assigns and accepts, where questions go, how a dispute ends | `references/teams.md` |
 | Watchdog: silent sessions, unread mail, stale slots; what wakes an idle coordinator | `references/watch.md` |
 | Where the crew's time goes: `crew time`, reading it, levers, the report | `references/time.md` |
 

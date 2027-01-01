@@ -7,7 +7,8 @@
 # the loop report each one once per silenceMin instead of every round, and --wait once until it clears
 # (PLUG-103: a repeated finding ended every --wait at once, so coordinators stopped running it). Findings:
 #   - a session silent longer than silenceMin while it owns something (a hold, a slot, dirty paths), unless
-#     it waits in the slot queue or runs its own slot within the estimate: that is waiting, not silence.
+#     it waits in the slot queue or runs its own slot within the estimate: that is waiting, not silence. So is
+#     waiting for a member (watch_waiting, PLUG-222): for the answer to a `msg ask`, or a lead for its people.
 #     A silent worker that owns nothing but has a task is one too. The coordinator's own silence is not: it
 #     is the one who would be woken, and the wake ended the silence, so it woke itself every silenceMin (PLUG-217);
 #   - mail unread longer than silenceMin (when the mailbox area is installed);
@@ -104,6 +105,56 @@ watch_waits() {
         $7 == "running" { printf "%sslot #%s running %dm of %sm", (k++ ? ", " : ""), $1, (now - $8) / 60, $4 }'
 }
 
+# watch_asked <name> — whom it waits for: the addressee of its newest `msg ask`, until that one has mailed it since, or
+# <name> worked on for more than WATCH_ANSWER_MIN after asking (then its silence is no longer about the question)
+watch_asked() {
+    local f id last=0 to="" at=0
+    for f in $(grep -r -l -x "from=$1" "$STATE/mail" 2>/dev/null | sed "s|^$STATE/||"); do     # names and ids hold no spaces
+        f="$STATE/$f"
+        mail_msg "$f" && [ "$(mail_field "$f" kind)" = ask ] && [ "$(mail_field "$f" from)" = "$1" ] || continue
+        id=$((10#${f##*/})); [ "$id" -gt "$last" ] || continue
+        last="$id"; at="$(mail_field "$f" at)"; to="${f%/*/*}"; to="${to##*/}"
+    done
+    [ -n "$to" ] && [ -f "$STATE/sessions/$to" ] && [ "$(last_seen "$1")" -le $(( ${at:-0} + WATCH_ANSWER_MIN * 60 )) ] || return 0
+    for f in "$STATE/mail/$1"/new/* "$STATE/mail/$1"/cur/*; do
+        mail_msg "$f" && [ $((10#${f##*/})) -gt "$last" ] && [ "$(mail_field "$f" from)" = "$to" ] && return 0
+    done
+    echo "$to"
+}
+# watch_waits_for <name> — the members it waits for: whom it asked, and its people that have a task, except one that
+# waits for <name> itself
+watch_waits_for() {
+    local p
+    if declare -F mail_msg >/dev/null; then watch_asked "$1"; fi
+    for p in $(people_of "$1"); do
+        [ -n "$(sess_get "$p" task)" ] || continue
+        if declare -F mail_msg >/dev/null && [ "$(watch_asked "$p")" = "$1" ]; then continue; fi
+        echo "$p"
+    done
+    return 0
+}
+# watch_waiting <name> <plan> <now> <limit> — true when its silence needs no finding: along the chain of whom it waits
+# for, somebody is active (the coordinator counts: it is the one a finding would wake), or the one at the end is silent
+# and has a finding of its own. A circle of silent members has no end, so each of them is reported.
+watch_waiting() {
+    local todo n w next seen=" $1 "
+    todo="$(watch_waits_for "$1")"
+    while [ -n "$todo" ]; do
+        next=""
+        for n in $todo; do
+            case "$seen" in *" $n "*) continue ;; esac
+            seen="$seen$n "
+            [ "$(sess_get "$n" role)" != coordinator ] && [ $(( $3 - $(last_seen "$n") )) -gt "$4" ] \
+                && [ -z "$(watch_waits "$2" "$n")" ] || return 0
+            w="$(watch_waits_for "$n")"
+            [ -n "$w" ] || [ -z "$(watch_owns "$n")$(sess_get "$n" task)" ] || return 0
+            next="$next${w:+ $w}"
+        done
+        todo="$next"
+    done
+    return 1
+}
+
 # watch_findings — every finding now, "<key>\t<text>"
 watch_findings() {
     local t lim n age own c first f plan task next
@@ -115,6 +166,7 @@ watch_findings() {
         own="$(watch_owns "$n")"; task="$(sess_get "$n" task)"
         [ -n "$own$task" ] || continue
         [ -z "$(watch_waits "$plan" "$n")" ] || continue
+        if watch_waiting "$n" "$plan" "$t" "$lim"; then continue; fi
         c="$(watch_sig "$n" "$own")"
         if [ -n "$own" ]; then own="while owning: $own"; next="if the session is gone, drop/release what it owns and reassign"
         else own="with task $task, owning nothing"; next="if the task is landed or the session is gone, task --clear --for $n"; fi

@@ -5,16 +5,28 @@
 crew_fast_read() { PAYLOAD=""; IFS= read -r -d '' PAYLOAD || true; }
 
 # crew_fast_skip — true when no crew can be active for the payload's cwd: the nearest .git is a
-# directory without crew/ in it, or there is no repo at all. A .git FILE (submodule) is "unsure".
+# directory without crew/ in it, or there is no repo at all. A linked worktree (a crew copy, a task
+# worktree) has a .git FILE, "gitdir: <common dir>/worktrees/<id>", and its crew is the common dir's
+# (PLUG-218: left unsure, work in a copy was never stamped). Any other .git file (submodule) is "unsure".
 # When it finds the crew, CREW_FAST_STATE is its state dir (empty when unsure).
 crew_fast_skip() {
     local re='"cwd"[[:space:]]*:[[:space:]]*"([^"]*)"' d=""
     CREW_FAST_STATE=""
     [[ $PAYLOAD =~ $re ]] && d="${BASH_REMATCH[1]}"
     [ -n "$d" ] || d="${CLAUDE_PROJECT_DIR:-$PWD}"
+    local g=""
     while :; do
         if [ -d "$d/.git" ]; then [ -d "$d/.git/crew" ] && { CREW_FAST_STATE="$d/.git/crew"; return 1; }; return 0; fi
-        [ -e "$d/.git" ] && return 1
+        if [ -e "$d/.git" ]; then
+            IFS= read -r g 2>/dev/null < "$d/.git" || [ -n "$g" ] || return 1
+            case "$g" in "gitdir: "*/worktrees/*) g="${g#gitdir: }" ;; *) return 1 ;; esac
+            case "${g##*/worktrees/}" in */*) return 1 ;; esac     # "worktrees" is a folder further up
+            case "$g" in /*) ;; *) g="$d/$g" ;; esac               # worktree.useRelativePaths
+            g="${g%/worktrees/*}"
+            [ -d "$g" ] || return 1
+            [ -d "$g/crew" ] && { CREW_FAST_STATE="$g/crew"; return 1; }
+            return 0
+        fi
         [ -z "$d" ] || [ "$d" = / ] && return 0
         d="${d%/*}"
     done
